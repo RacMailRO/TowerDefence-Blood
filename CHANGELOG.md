@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.9.0 (2026-12-31)
+
+- Trei arme noi: Generator (turelele din jur trag mai repede), Mine (mină drumul și între valuri) și Hangar cu drone, fiecare cu trei direcții și șase niveluri
+- Lista de arme stă pe două rânduri pe calculator
+- Etichetele traseelor nu mai acoperă panoul turelei
+
 ## 0.8.0 (2026-12-31)
 
 - La începutul partidei și în pauză se văd toate traseele, pe sol și aeriene, fiecare cu valul din care se folosește

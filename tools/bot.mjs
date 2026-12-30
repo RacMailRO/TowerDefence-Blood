@@ -52,6 +52,9 @@ const PLANS = {
   "radar + rail A + tesla C": plan([[0, 3], [5, 3], [8, 3], [9, 1], [10, 1], [5, 3], [8, 3], [10, 1], [10, 1], [5, 3], [8, 3], [10, 1]]),
   "third ways": plan([[0, 3], [1, 3], [8, 3], [2, 3], [6, 3], [3, 3], [8, 3], [7, 3], [4, 3], [3, 3], [8, 3], [6, 3]]),
   "to level 6": plan([[0, 2], [5, 1], [8, 2], [3, 1], [5, 1], [3, 1], [8, 2], [9, 1], [10, 1], [7, 2], [8, 2], [3, 1]], 5),
+  "hangar A + mines A + generator A": plan([[0, 1], [12, 1], [8, 1], [13, 1], [11, 1], [0, 1], [8, 1], [13, 1], [13, 1], [12, 1], [8, 1], [13, 1]]),
+  "hangar B + mines B + generator C": plan([[0, 2], [12, 2], [8, 2], [11, 3], [13, 2], [0, 2], [8, 2], [13, 2], [13, 2], [12, 2], [8, 2], [13, 2]]),
+  "hangar C + mines C + generator B": plan([[0, 3], [12, 3], [13, 3], [8, 2], [5, 1], [11, 2], [8, 2], [13, 3], [5, 1], [12, 3], [8, 2], [13, 3]]),
 };
 const some = process.argv[4]?.split(",").map(Number);   // which plans, by number
 for (const m of maps) for (const [name, p] of Object.entries(PLANS).filter((_, i) => !some || some.includes(i))) await play(name, p, m);

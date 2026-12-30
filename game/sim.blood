@@ -19,6 +19,9 @@ pub const ARTY: u32 = 7
 pub const FLAK: u32 = 8
 pub const RADAR: u32 = 9
 pub const RAIL: u32 = 10
+pub const GENERATOR: u32 = 11
+pub const MINER: u32 = 12
+pub const HANGAR: u32 = 13
 
 pub const READY: u32 = 0
 pub const PLAYING: u32 = 1
@@ -111,6 +114,7 @@ pub struct Enemy {
 
 @derive(Copy)
 pub struct Tower {
+    pub id: u32
     pub kind: u32
     pub level: u32
     pub x: f32
@@ -151,8 +155,8 @@ pub struct Sound { pub kind: u32, pub x: f32, pub y: f32 }
 pub struct Shell {
     pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub target: u32, pub damage: f32, pub splash: f32, pub angle: f32
     pub pierce: f32, pub stun: f32, pub speed: f32, pub wait: f32, pub big: f32
-    /// It lands as a mine.
-    pub mine: bool
+    /// It lands as a mine. `owner` is the id of the minelayer that sent it, 0 for none.
+    pub mine: bool, pub owner: u32
     /// Whole flight and what is left of it, for the arc of artillery shells.
     pub far: f32, pub left: f32
 }
@@ -168,7 +172,15 @@ pub const MINE: u32 = 2
 
 /// `force` is damage a second for fire, the slowing factor for ice and the damage of the blast for a mine. `size` is its radius, for a mine that of the blast.
 @derive(Copy)
-pub struct Patch { pub kind: u32, pub x: f32, pub y: f32, pub left: f32, pub force: f32, pub size: f32 }
+pub struct Patch { pub kind: u32, pub x: f32, pub y: f32, pub left: f32, pub force: f32, pub size: f32, pub pierce: f32, pub stun: f32, pub owner: u32 }
+
+/// A drone that belongs to the hangar with the id `home`; `slot` tells the drones of one hangar apart.
+@derive(Copy)
+pub struct Craft {
+    pub home: u32, pub slot: u32, pub x: f32, pub y: f32, pub angle: f32, pub target: u32, pub cooldown: f32
+    /// On its pad.
+    pub parked: bool
+}
 
 @derive(Copy)
 pub struct Span { pub from: f32, pub to: f32 }
@@ -205,6 +217,7 @@ pub struct World {
     pub shells: Vec<Shell>
     pub rays: Vec<Ray>
     pub patches: Vec<Patch>
+    pub crafts: Vec<Craft>
     pub fx: Fx
     pub sounds: Vec<Sound>
     pub money: u32
@@ -259,7 +272,7 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let lives = level.lives
     let seed = level.seed
     let w = World {
-        level: move level, ways: move ways, rules, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], fx: new_fx(), sounds: [],
+        level: move level, ways: move ways, rules, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], fx: new_fx(), sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
@@ -375,7 +388,8 @@ pub fn build(mut w: World, kind: u32, x: f32, y: f32) -> u32 {
     let spent = pay(mut w, cost)
     let raising = w.state != READY
     let work = if raising { w.level.towers[kind.to_u64()].work[0] } else { 0.0 }
-    w.towers.push(Tower { kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y) })
+    w.next_id += 1
+    w.towers.push(Tower { id: w.next_id, kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y) })
     w.fx.dust(x, y)
     hear(mut w, SND_BUILD, x, y)
     0
@@ -424,7 +438,7 @@ pub fn step_work(mut w: World, i: u64) -> bool {
     let t = w.towers[i]
     if t.work <= 0.0 { return false }
     let before = t.work
-    t.work -= DT
+    t.work -= DT * (1.0 + help_for(w, t).work)
     t.recoil = 0.0
     if (before * 5.0).to_u32() != (std.f32.max(t.work, 0.0) * 5.0).to_u32() { w.fx.weld(t.x, t.y) }
     if (before / 1.6).to_u32() != (std.f32.max(t.work, 0.0) / 1.6).to_u32() && t.work > 0.8 { hear(mut w, SND_WORK, t.x, t.y) }
@@ -449,6 +463,7 @@ pub fn sell(mut w: World, i: u64) -> u32 {
     for k in 0..w.towers.len() { if k != i { left.push(w.towers[k]) } }
     w.towers = move left
     w.selected = NONE
+    clear_mines(mut w, t.id)
     w.fx.dust(t.x, t.y)
     hear(mut w, SND_SELL, t.x, t.y)
     0
@@ -803,6 +818,7 @@ pub fn step(mut w: World) {
     if w.state == LOST { return }
     step_powers(mut w)
     step_towers(mut w)
+    step_crafts(mut w)
     step_shells(mut w)
     step_patches(mut w)
     step_rays(mut w)

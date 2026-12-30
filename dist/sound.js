@@ -1,8 +1,8 @@
 // Plays the samples that game/sound.blood computes. The browser allows sound only after the first click or key.
-export const S = { mg: 0, cannon: 1, hit: 2, boom: 3, cryo: 4, build: 5, work: 6, ready: 7, sell: 8, wave: 9, leak: 10, won: 11, lost: 12, denied: 13, wind: 14, heavy: 15, laser: 16, rocket: 17, tesla: 18, flame: 19, arty: 20, boss: 21, shield: 22, jam: 23, flak: 24, rail: 25, pulse: 26 };
+export const S = { mg: 0, cannon: 1, hit: 2, boom: 3, cryo: 4, build: 5, work: 6, ready: 7, sell: 8, wave: 9, leak: 10, won: 11, lost: 12, denied: 13, wind: 14, heavy: 15, laser: 16, rocket: 17, tesla: 18, flame: 19, arty: 20, boss: 21, shield: 22, jam: 23, flak: 24, rail: 25, pulse: 26, toss: 27, buzz: 28 };
 //                gain, shortest gap between two (s), voices at once
 const MIX = [[.20, .055, 5], [.55, .05, 5], [.42, .05, 5], [.75, .08, 4], [.32, .12, 3], [.5, 0, 3], [.28, .08, 3], [.42, .05, 3], [.4, 0, 2], [.34, 0, 1], [.34, .3, 1], [.42, 0, 1], [.42, 0, 1], [.25, .1, 1], [.10, 0, 1],
-  [.36, .06, 5], [.12, .16, 3], [.36, .09, 4], [.30, .08, 4], [.26, .18, 3], [.62, .08, 4], [.6, 1, 1], [.38, .1, 2], [.45, .3, 2], [.3, .07, 4], [.5, .08, 3], [.3, .08, 3]];
+  [.36, .06, 5], [.12, .16, 3], [.36, .09, 4], [.30, .08, 4], [.26, .18, 3], [.62, .08, 4], [.6, 1, 1], [.38, .1, 2], [.45, .3, 2], [.3, .07, 4], [.5, .08, 3], [.3, .08, 3], [.3, .1, 3], [.13, .07, 4]];
 const INTERFACE = new Set([S.wave, S.leak, S.won, S.lost, S.denied, S.sell, S.boss]);   // heard the same from anywhere
 const RATE = 44100, TAKES = 3;
 

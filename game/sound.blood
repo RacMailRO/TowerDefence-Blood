@@ -28,7 +28,9 @@ pub const SND_JAM: u32 = 23
 pub const SND_FLAK: u32 = 24
 pub const SND_RAIL: u32 = 25
 pub const SND_PULSE: u32 = 26
-pub const SOUND_COUNT: u32 = 27
+pub const SND_TOSS: u32 = 27
+pub const SND_BUZZ: u32 = 28
+pub const SOUND_COUNT: u32 = 29
 
 /// Two-pole filter; `low` and `band` hold its state.
 @derive(Copy)
@@ -92,12 +94,14 @@ fn seconds(kind: u32) -> f32 {
         24 => 0.5
         25 => 1.1
         26 => 0.6
+        27 => 0.4
+        28 => 0.14
         _ => 0.0
     }
 }
 
 /// Loudness that each sound is levelled to.
-fn level_of(kind: u32) -> f32 { if kind == SND_WIND { 0.5 } else if kind == SND_MG || kind == SND_LASER || kind == SND_FLAME { 0.8 } else { 0.95 } }
+fn level_of(kind: u32) -> f32 { if kind == SND_WIND { 0.5 } else if kind == SND_MG || kind == SND_LASER || kind == SND_FLAME || kind == SND_BUZZ { 0.8 } else { 0.95 } }
 
 /// Fills `out` with one take of a sound (takes differ slightly) and returns its length in samples.
 pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
@@ -205,6 +209,12 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
             26 => {   // a laser pulse
                 let zip = tone(drop(t, 3200.0 * bend, 260.0, 0.07))
                 (zip + 0.5 * tone(drop(t, 1600.0 * bend, 130.0, 0.09))) * decay(t, 0.12) + noise * decay(t, 0.01) * 0.6
+            }
+            27 => {   // a mine thrown out of its tube: a hollow thump and a spring
+                tone(drop(t, 260.0 * bend, 90.0, 0.04)) * decay(t, 0.09) + clank(t - 0.05, 640.0 * bend, 0.08) * 0.35 + a.run(noise, 1100.0, 0.6, rate) * decay(t, 0.05) * 0.6
+            }
+            28 => {   // a drone's light gun
+                a.run(noise, 2600.0 + 2600.0 * bend * decay(t, 0.02), 0.6, rate) * decay(t, 0.025) + tone(drop(t, 900.0 * bend, 260.0, 0.02)) * decay(t, 0.03) * 0.6
             }
             _ => {
                 // gusts repeat exactly after 6 s

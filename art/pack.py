@@ -32,7 +32,7 @@ late = ["heli", "repair", "guard", "mastodon", "bastion", "gunship"]; load = lam
 x, y, r = grid(288); a = np.arctan2(y, x); blade = np.zeros_like(r)
 for q in range(4): d = (a - q * np.pi / 2 + np.pi) % (2 * np.pi) - np.pi; blade = np.maximum(blade, np.where(d < 0, np.exp(d / .3) * .5, 0) + (np.abs(d) * r < .035) * 1.0)   # each blade drags a blur behind it
 rotor = img(1, np.clip(blade * (r > .05) + .13, 0, 1) * (1 - ss(.94, .98, r)))
-ES = load(extra); newer = ["drone", "jammer", "carrier", "ghost"]; heads = [f"flak{v}" for v in range(6)] + [f"{k}{v}" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak") for v in (6, 7)] + [f"{k}{v}" for k in ("radar", "rail") for v in range(8)]; allv = S + fx + ES + [arrow] + load(late) + [rotor] + load(newer + heads); bumps = dict(enumerate(NR[:len(S)])) | {len(S) + len(fx) + i: n for i, n in enumerate(NR[len(S):])} | {len(S) + len(fx) + len(ES) + 1 + i: n for i, n in enumerate(load(late, "_n"))} | {len(S) + len(fx) + len(ES) + 2 + len(late) + i: n for i, n in enumerate(load(newer + heads, "_n"))}
+ES = load(extra); newer = ["drone", "jammer", "carrier", "ghost"]; heads = [f"flak{v}" for v in range(6)] + [f"{k}{v}" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak") for v in (6, 7)] + [f"{k}{v}" for k in ("radar", "rail", "generator", "miner", "hangar") for v in range(8)] + [f"craft{i}" for i in range(3)]; allv = S + fx + ES + [arrow] + load(late) + [rotor] + load(newer + heads); bumps = dict(enumerate(NR[:len(S)])) | {len(S) + len(fx) + i: n for i, n in enumerate(NR[len(S):])} | {len(S) + len(fx) + len(ES) + 1 + i: n for i, n in enumerate(load(late, "_n"))} | {len(S) + len(fx) + len(ES) + 2 + len(late) + i: n for i, n in enumerate(load(newer + heads, "_n"))}
 W, H, PAD = 4096, 4096, 8; col = Image.new("RGBA", (W, H)); nor = Image.new("RGB", (W, H), (128, 128, 255)); uv = [None] * len(allv)
 x = y = rowh = 0
 for i in sorted(range(len(allv)), key=lambda i: -allv[i].height):
@@ -57,14 +57,14 @@ for name, MP in (a.split("=") for a in sys.argv[3:]):
     c = Image.open(f"{MP}/canopy.png").convert("RGBA"); g = grade(c); g.putalpha(c.getchannel("A")); g.save(f"{D}/canopy.webp", quality=86, method=6)
     small(D)
     s = np.asarray(Image.open(f"{MP}/shadow.png").convert("L")).astype(np.float32); s = np.clip(gaussian_filter(s, 1) / np.percentile(s, 90), 0, 1); Image.fromarray((s * 255).astype(np.uint8)).save(f"{D}/shadow.webp", quality=90); Image.open(f"{MP}/water.png").save(f"{D}/water.webp", quality=80)
-for n in (k + "0" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail")):   # shop pictures: base + head pointing up
+for n in (k + "0" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail", "generator", "miner", "hangar")):   # shop pictures: base + head pointing up
     b = Image.open(f"{SP}/base0.png").convert("RGBA"); t = Image.open(f"{SP}/{n}.png").convert("RGBA").rotate(90, 3); b.alpha_composite(t); b.crop(b.getbbox()).resize((160, 160), 1).save(f"{OUT}/shop-{n[:-1]}.webp", quality=90)
 DYE = [None, (.62, .24, 1.0), (1.0, .13, .09)]
 def dye(im, n):
     """Gold to violet or red, the way the sprite shader in web/render.js does it for levels 5 and 6."""
     a = np.asarray(im).astype(np.float32) / 255; r, g, b = a[..., 0], a[..., 1], a[..., 2]; top = a[..., :3].max(-1) + 1e-4; k = g / (r + 1e-4)
     m = (ss(.25, .5, 1 - b / top) * ss(.5, .6, k) * (1 - ss(1.02, 1.12, k)))[..., None]; a[..., :3] = a[..., :3] * (1 - m) + top[..., None] * np.array(DYE[n]) * 1.05 * m; return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
-for n in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail"):   # every variant, for the guide
+for n in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail", "generator", "miner", "hangar"):   # every variant, for the guide
     for v in range(14):
         m = v if v < 8 else 3 + (v - 8) // 2 * 2; b = Image.open(f"{SP}/base{m if m < 2 else 2 + m % 2}.png").convert("RGBA"); t = Image.open(f"{SP}/{n}{m}.png").convert("RGBA").rotate(90, 3); b.alpha_composite(t)
         if v >= 8: b = dye(b, 1 + v % 2)
