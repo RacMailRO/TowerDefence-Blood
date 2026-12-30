@@ -73,7 +73,7 @@ let renderer = await makeRenderer(), lost = false;
 view.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });   // phones take the graphics away from a page in the background
 view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(MAPS[current].id), [LEVEL.w, LEVEL.h], MAPS[current].weather); lost = false; } catch (err) { console.error(err); location.reload(); } });
 let lab, labPtr;   // the sounds come from their own instance, so its scratch memory never touches a match
-const sound = createSound((kind, take, rate) => { const n = lab.td_synth(kind, take, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); });
+const sound = createSound((kind, take, rate) => { const n = lab.td_synth(kind, take, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); }, (kind, rate) => { const n = lab.td_voice(kind, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); });
 lab = await fresh(); labPtr = lab.blood_alloc(SYNTH * 4, 16) >>> 0;
 
 // ---- state the page owns ----
@@ -114,7 +114,7 @@ const stars = (n, of = 3) => { const s = document.createElement("span"); s.class
 async function choose(i, difficulty = hard, own = mode === "campanie") {
   sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own;
   try {
-    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; }
+    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; sound.tune(i); }
     LEVEL = tour ? campaign.equip(BASE) : BASE;
     await open();
   } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
@@ -231,15 +231,22 @@ view.oncontextmenu = e => e.preventDefault();
 view.addEventListener("wheel", e => { e.preventDefault(); const px = e.deltaY * [1, 33, 400][e.deltaMode]; camera.zoomBy(Math.exp(-Math.max(-240, Math.min(240, px)) * .0016), ...spot(e)); }, { passive: false });
 $("in").onclick = () => camera.zoomBy(1.35); $("out").onclick = () => camera.zoomBy(1 / 1.35);
 
-$("volume").value = sound.volume; let before = sound.volume || .7;
-$("volume").oninput = e => { sound.start(); sound.volume = +e.target.value; };
-function mute() { sound.start(); if (sound.volume) { before = sound.volume; sound.volume = 0; } else sound.volume = before; $("volume").value = sound.volume; showMute(); say(sound.volume ? "Sunet pornit" : "Sunet oprit"); }
+$("volume").value = sound.volume; $("music").value = sound.music; let before = [sound.volume || .7, sound.music || .6];
+$("music").oninput = e => { sound.start(); sound.music = +e.target.value; showMute(); };
+$("volume").oninput = e => { sound.start(); sound.volume = +e.target.value; showMute(); };
+/** The M key silences both or brings both back; on a phone each has a button. */
+function mute(what = "both") {
+  sound.start(); const fx = what !== "music", tune = what !== "fx", on = fx && sound.volume || tune && sound.music;
+  if (on) { if (fx && sound.volume) before[0] = sound.volume; if (tune && sound.music) before[1] = sound.music; }
+  if (fx) sound.volume = on ? 0 : before[0]; if (tune) sound.music = on ? 0 : before[1];
+  $("volume").value = sound.volume; $("music").value = sound.music; showMute(); say(`${what === "both" ? "Sunet" : tune ? "Muzică" : "Efecte"}: ${on ? "oprit" : "pornit"}`.replace(/(Muzică: opri|Muzică: porni)t/, "$1tă").replace(/Efecte: (opri|porni)t/, "Efecte: $1te"));
+}
 
 function setPaused(v) { paused = v; $("pause").setAttribute("aria-pressed", v); text($("pause"), v ? "Continuă" : "Pauză"); awake(); }
 // Phones: keep the screen on during a match, and offer the whole screen where the browser can give it.
 let lock = null;
 async function awake() { const on = playing && !paused && !over && !document.hidden; try { if (on && !lock) { lock = await navigator.wakeLock?.request("screen") ?? null; lock?.addEventListener("release", () => { lock = null; }); } else if (!on && lock) await lock.release(); } catch { lock = null; } }
-$("mute").onclick = mute; const showMute = () => $("mute").setAttribute("aria-pressed", sound.volume > 0); showMute();
+$("mute").onclick = () => mute("fx"); $("hush").onclick = () => mute("music"); const showMute = () => { $("mute").setAttribute("aria-pressed", sound.volume > 0); $("hush").setAttribute("aria-pressed", sound.music > 0); }; showMute();
 $("full").hidden = !touch || !document.fullscreenEnabled || installed();
 $("full").onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); await screen.orientation?.lock?.("landscape"); } } catch { /* the phone keeps its own orientation */ } };
 document.addEventListener("fullscreenchange", () => text($("full"), document.fullscreenElement ? "Micșorează" : "Ecran complet"));
@@ -260,7 +267,7 @@ addEventListener("keyup", e => held.delete(e.key.toLowerCase())); addEventListen
 addEventListener("keydown", e => {
   if (!playing || over || $("menu").open || $("guide").open || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = KEYS.indexOf(k);
-  if (ARROWS[k] && e.target !== $("volume")) { e.preventDefault(); held.add(k); return; }
+  if (ARROWS[k] && e.target.type !== "range") { e.preventDefault(); held.add(k); return; }
   if (k === "+" || k === "=") return camera.zoomBy(1.2);
   if (k === "-") return camera.zoomBy(1 / 1.2);
   if (e.repeat) return;
@@ -475,6 +482,7 @@ function frame(now) {
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
     playing = false; console.error(err); finish("Jocul s-a oprit", "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
   }
+  sound.play_on(playing && !over && !lost ? floats(hudPtr, HUD)[47] : 0, playing && !over && paused);
   requestAnimationFrame(frame);
 }
 menu(); if (touch) offerInstall();

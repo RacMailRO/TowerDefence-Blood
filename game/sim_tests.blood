@@ -690,3 +690,29 @@ test "bombers leave aircraft alone and a sold hangar takes its drones along" {
     step(mut w)
     assert w.crafts.is_empty()
 }
+
+test "the music grows tense with the number of enemies, their distance and a boss" {
+    let w = arena([[Group { kind: 0, count: 30, gap: 0.05, start: 0.0 }]])
+    assert tension(w) == 0.0
+    assert next_wave(mut w)
+    let quiet = tension(w)
+    run(mut w, 2)
+    let many = tension(w)
+    run(mut w, 6)
+    assert quiet < 0.1 && many > quiet + 0.15 && tension(w) > many && tension(w) <= 1.0
+    let b = arena(one(5, 1))
+    assert next_wave(mut b)
+    run(mut b, 1)
+    assert tension(b) > 0.4
+}
+
+test "every instrument is audible, finite and ends quietly" {
+    for kind in 0..VOICES {
+        let out = Vec.filled<f32>(44100 * 7, 0.0)
+        let n = voice(kind, 44100.0, mut out.items.slice_mut(0, 44100 * 7)).to_u64()
+        assert n > 2000
+        let peak: f32 = 0.0
+        for i in 0..n { assert std.f32.is_finite(out[i]); peak = std.f32.max(peak, out[i].abs()) }
+        assert peak > 0.8 && peak <= 1.0 && out[n - 1].abs() < 0.02
+    }
+}

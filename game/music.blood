@@ -1,0 +1,98 @@
+/// The orchestra: one note of each instrument, computed when the page loads. web/music.js plays them higher and lower and puts them together.
+/// All of them sound a D, so that the browser only has to change their speed.
+namespace td
+
+pub const VOICES: u32 = 11
+
+/// Several bows or horns on the same note, never quite together.
+fn section(t: f32, hz: f32, wide: f32) -> f32 {
+    let sum: f32 = 0.0
+    for k in 0..6u32 {
+        let off = k.to_f32() - 2.5
+        let sway = 0.0011 * std.f32.sin(t * (4.1 + 0.37 * k.to_f32()) + k.to_f32() * 1.7) / 4.5
+        sum += saw((t + sway) * hz * (1.0 + off * wide) + k.to_f32() * 0.381)
+    }
+    sum / 6.0
+}
+
+fn length_of(kind: u32) -> f32 {
+    match kind {
+        0 => 6.8
+        1 => 0.6
+        2 => 1.6
+        3 => 1.0
+        4 => 0.45
+        5 => 0.12
+        6 => 3.2
+        7 => 4.0
+        8 => 3.4
+        9 => 3.0
+        10 => 0.5
+        _ => 0.0
+    }
+}
+
+/// Fills `out` with one note and returns its length in samples.
+pub fn voice(kind: u32, rate: f32, mut out: [f32]) -> u32 {
+    let n = std.num.min((length_of(kind) * rate).to_u64(), out.len())
+    if n == 0 { return 0 }
+    let whole = length_of(kind)
+    let rng = Rng { s: 5501 + kind * 7919 }
+    let a = Filter { low: 0.0, band: 0.0 }
+    let b = Filter { low: 0.0, band: 0.0 }
+    let peak: f32 = 0.0001
+    for i in 0..n {
+        let t = i.to_f32() / rate
+        let noise = rng.next() * 2.0 - 1.0
+        let v = match kind {
+            0 => a.run(section(t, 146.83, 0.0024) + section(t, 73.42, 0.002) * 0.6, 620.0 + 260.0 * std.f32.sin(t * 0.9), 0.9, rate) * rise(t, 1.1) * rise(whole - t, 2.2)   // strings, D3, bowed slowly
+            1 => (a.run(section(t, 73.42, 0.003), 260.0 + 2300.0 * decay(t, 0.05), 0.7, rate) + b.run(noise, 1700.0, 0.7, rate) * decay(t, 0.012) * 0.5) * rise(t, 0.006) * decay(t, 0.13)   // cellos, D2, struck short
+            2 => grit(thump(t, 118.0, 55.0, 0.05, 0.42) * 1.5 + a.run(noise, 420.0 + 1900.0 * decay(t, 0.02), 0.8, rate) * decay(t, 0.05) * 1.1, 1.7) + b.run(noise, 130.0, 0.7, rate) * decay(t, 0.4) * 0.5   // great drum
+            3 => grit(thump(t, 210.0, 104.0, 0.035, 0.2) * 1.3 + a.run(noise, 900.0 + 2200.0 * decay(t, 0.015), 0.8, rate) * decay(t, 0.035), 1.5)   // small drum
+            4 => {   // snare
+                let _ = a.run(noise, 2900.0, 0.5, rate)
+                grit((a.band * 0.9 + noise * 0.3) * decay(t, 0.075) + thump(t, 230.0, 172.0, 0.02, 0.05) * 0.8, 1.6)
+            }
+            5 => {   // sand and metal, for the pulse
+                let _ = a.run(noise, 6500.0, 0.4, rate)
+                a.band * rise(t, 0.004) * decay(t, 0.022)
+            }
+            6 => grit(a.run(section(t, 73.42, 0.0035) + section(t, 36.71, 0.003) * 0.8, 130.0 + 1500.0 * rise(t, 0.22) * decay(std.f32.max(t - 0.22, 0.0), 0.8), 0.6, rate) * 1.4, 2.4) * rise(t, 0.05) * rise(whole - t, 1.8)   // low brass, D2, opening up
+            7 => (a.run(section(t, 36.71, 0.0015), 190.0, 0.8, rate) + tone(t * 36.71) * 0.5) * rise(t, 0.35) * rise(whole - t, 1.2)   // basses, D1
+            8 => a.run(section(t, 146.83, 0.0012) + b.run(noise, 1500.0, 0.8, rate) * 0.05, 1050.0 + 300.0 * rise(t, 0.6), 0.8, rate) * rise(t, 0.16) * rise(whole - t, 0.9)   // the theme: cellos and horns, D3
+            9 => {   // a cymbal rolled backwards, up to a downbeat
+                let _ = a.run(noise, 2600.0 + 3800.0 * t / whole, 0.5, rate)
+                a.band * (t / whole) * (t / whole) * (t / whole) * rise(whole - t, 0.05)
+            }
+            _ => a.run(section(t, 293.66, 0.004), 1900.0, 0.8, rate) * rise(t, 0.03) * rise(whole - t, 0.18) * (0.7 + 0.3 * std.f32.sin(t * 82.0))   // violins, D4, trembling
+        }
+        out[i] = v
+        peak = std.f32.max(peak, v.abs())
+    }
+    let fade = std.num.min(n / 6, (rate * 0.04).to_u64())
+    for i in 0..n { out[i] = out[i] * 0.9 / peak * (if i + fade >= n { (n - 1 - i).to_f32() / fade.to_f32() } else { 1.0 }) }
+    n.to_u32()
+}
+
+/// How dramatic things are on the map, 0 to 1: how much is coming, how close it is, a boss, a base about to fall.
+pub fn tension(w: World) -> f32 {
+    if w.state != PLAYING { return 0.0 }
+    let load: f32 = 0.0
+    let near: f32 = 0.0
+    let boss: f32 = 0.0
+    for i in 0..w.enemies.len() {
+        let e = w.enemies[i]
+        let k = e.kind.to_u64()
+        let r = e.route.to_u64()
+        let way = std.f32.clamp((e.dist - w.ways[r].entry) / std.f32.max(w.ways[r].path.length - w.ways[r].entry, 1.0), 0.0, 1.0)
+        let left = std.f32.clamp(e.hp / e.max_hp, 0.0, 1.0)
+        load += w.level.enemies[k].lives.to_f32() * (0.35 + 0.65 * left) * (0.6 + way)
+        near = std.f32.max(near, way)
+        if w.level.enemies[k].boss == 1 { boss = 1.0 }
+    }
+    let crowd = 1.0 - std.f32.exp(0.0 - load / 26.0)
+    let close = std.f32.max(near - 0.55, 0.0) / 0.45
+    let weak: f32 = if w.lives * 4 <= w.level.lives { 1.0 } else { 0.0 }
+    let calm = if w.enemies.is_empty() { 0.08 } else { 0.16 }
+    std.f32.clamp(calm + 0.55 * crowd + 0.2 * close + 0.25 * boss + 0.1 * weak * crowd, 0.0, 1.0)
+}
