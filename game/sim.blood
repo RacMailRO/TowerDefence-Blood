@@ -1,0 +1,761 @@
+/// Game rules: waves, movement, targeting, damage and money. One `step` is 1/60 s.
+namespace td
+
+pub const DT: f32 = 0.016666668
+pub const TOWER_R: f32 = 42.0
+pub const MAX_LEVEL: u32 = 3
+const WAVE_BREAK: f32 = 20.0
+const SELL_PERCENT: u32 = 70
+
+pub const MG: u32 = 0
+pub const CANNON: u32 = 1
+pub const CRYO: u32 = 2
+pub const LASER: u32 = 3
+pub const ROCKET: u32 = 4
+pub const TESLA: u32 = 5
+pub const FLAME: u32 = 6
+pub const ARTY: u32 = 7
+pub const FLAK: u32 = 8
+
+pub const READY: u32 = 0
+pub const PLAYING: u32 = 1
+pub const WON: u32 = 2
+pub const LOST: u32 = 3
+
+// The enemies that the rules name, as numbered in levels/balans.json.
+const E_SOLDIER: u32 = 0
+const E_BUGGY: u32 = 1
+const E_TANK: u32 = 2
+const E_HELI: u32 = 3
+const E_REPAIR: u32 = 4
+const E_GUARD: u32 = 5
+const E_MASTODON: u32 = 6   // then the other two bosses
+const E_DRONE: u32 = 9
+const E_JAMMER: u32 = 10
+const E_APC: u32 = 11
+const E_GHOST: u32 = 12
+
+pub const NONE: u32 = 4294967295
+
+pub const EASY: u32 = 0
+pub const NORMAL: u32 = 1
+pub const HARD: u32 = 2
+/// Like HARD, but the waves never end.
+pub const INSANE: u32 = 3
+
+/// What a difficulty changes, as factors on the level's own numbers.
+@derive(Copy)
+pub struct Rules { pub hp: f32, pub speed: f32, pub money: f32, pub rest: f32 }
+
+pub fn rules_for(difficulty: u32) -> Rules {
+    if difficulty == EASY { Rules { hp: 0.72, speed: 0.94, money: 1.3, rest: 1.3 } }
+    else if difficulty == INSANE { Rules { hp: 1.1, speed: 1.03, money: 1.0, rest: 0.6 } }
+    else if difficulty == HARD { Rules { hp: 1.1, speed: 1.03, money: 0.95, rest: 0.75 } }
+    else { Rules { hp: 1.0, speed: 1.0, money: 1.0, rest: 1.0 } }
+}
+
+const REPAIR_GAP: f32 = 0.25
+/// Lightning does this many times its damage to a shield.
+pub const SHOCK: f32 = 3.0
+pub const RAY_REPAIR: u32 = 20
+
+const MAX_SOUNDS: u64 = 64
+
+@derive(Copy)
+pub struct Enemy {
+    pub id: u32
+    pub kind: u32
+    pub dist: f32
+    pub lane: f32
+    pub hp: f32
+    pub max_hp: f32
+    pub slow: f32
+    pub slow_left: f32
+    pub x: f32
+    pub y: f32
+    pub angle: f32
+    pub hit: f32
+    /// Seconds it stands still for, and seconds until it can be stopped again.
+    pub stun: f32
+    pub steady: f32
+    pub burn: f32
+    pub burn_left: f32
+    /// Damage it takes is multiplied by this while `brittle_left` lasts.
+    pub brittle: f32
+    pub brittle_left: f32
+    /// Armour burnt away for good.
+    pub melt: f32
+    pub shield: f32
+    pub max_shield: f32
+    /// Seconds until the shield starts to come back.
+    pub mend: f32
+    /// Fades after a hit on the shield.
+    pub flare: f32
+    /// Runs down to the next repair pulse or the next brood.
+    pub timer: f32
+    /// When somebody last repaired it: repairs from two vehicles don't add up.
+    pub mended: f32
+    /// Let out by another enemy, so it is worth nothing.
+    pub poor: bool
+    /// In a tunnel: out of sight and out of reach.
+    pub under: bool
+    /// Which way it takes, and seconds it stays visible for if it is a stealthy one.
+    pub route: u32
+    pub seen: f32
+    pub veiled: bool
+}
+
+@derive(Copy)
+pub struct Tower {
+    pub kind: u32
+    pub level: u32
+    pub x: f32
+    pub y: f32
+    pub angle: f32
+    pub cooldown: f32
+    pub recoil: f32
+    pub spent: u32
+    pub side: u32
+    /// Seconds left of the work under way, 0 when there is none. The turret can't fire meanwhile.
+    pub work: f32
+    /// The work is the first construction, not an upgrade.
+    pub raising: bool
+    /// The direction chosen at level 3: 0 = not yet, 1 or 2.
+    pub branch: u32
+    /// Enemy it has kept firing at, and for how long: spin-up and beam heat build on it.
+    pub mark: u32
+    pub heat: f32
+    pub shots: u32
+    /// Seconds left of a jamming pulse.
+    pub jam: f32
+    /// It stands on the mountain over a tunnel.
+    pub high: bool
+}
+
+/// 0 and 1 are the first two levels, then two for each direction.
+pub fn variant(level: u32, branch: u32) -> u64 {
+    if level < 2 || branch < 2 { level.to_u64() } else { level.to_u64() + 2 }
+}
+
+/// Something the player should hear, and where.
+@derive(Copy)
+pub struct Sound { pub kind: u32, pub x: f32, pub y: f32 }
+
+/// A round in flight. Rockets chase their target; shells from artillery fall where they were aimed.
+@derive(Copy)
+pub struct Shell {
+    pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub target: u32, pub damage: f32, pub splash: f32, pub angle: f32
+    pub pierce: f32, pub stun: f32, pub speed: f32, pub wait: f32, pub big: f32
+    /// Whole flight and what is left of it, for the arc of artillery shells.
+    pub far: f32, pub left: f32
+}
+
+/// Light that exists for a moment between two points: a laser beam or a lightning arc.
+@derive(Copy)
+pub struct Ray { pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub heat: f32, pub left: f32 }
+
+/// Burning ground.
+@derive(Copy)
+pub struct Patch { pub x: f32, pub y: f32, pub left: f32, pub burn: f32 }
+
+@derive(Copy)
+pub struct Span { pub from: f32, pub to: f32 }
+
+/// One way across the map, with what never changes about it.
+pub struct Way {
+    pub path: Path
+    /// Where the enemy comes onto the map, as a distance along the road.
+    pub entry: f32
+    /// Tunnels, as stretches of the road.
+    pub tunnels: Vec<Span>
+    /// Added to a distance along this way, so that the same number means equally far from the base on all of them.
+    pub lead: f32
+    pub wave: u32
+    pub air: bool
+}
+
+/// What a wave sends along a way.
+pub const IDLE: u32 = 0
+pub const GROUND: u32 = 1
+pub const AIR: u32 = 2
+pub const WITH_BOSS: u32 = 3
+
+pub struct World {
+    pub level: Level
+    pub ways: Vec<Way>
+    pub rules: Rules
+    pub endless: bool
+    /// Test mode: everything is free. A match that used it even once earns no medal.
+    pub free: bool
+    pub tested: bool
+    pub enemies: Vec<Enemy>
+    pub towers: Vec<Tower>
+    pub shells: Vec<Shell>
+    pub rays: Vec<Ray>
+    pub patches: Vec<Patch>
+    pub fx: Fx
+    pub sounds: Vec<Sound>
+    pub money: u32
+    pub lives: u32
+    pub state: u32
+    /// Waves started so far.
+    pub wave: u32
+    pub wave_time: f32
+    /// The groups of the current wave, and how many of each have come.
+    pub plan: Vec<Group>
+    pub spawned: Vec<u32>
+    /// Seconds until the next wave starts by itself; negative while one is still arriving.
+    pub countdown: f32
+    pub kills: u32
+    /// Seconds since the first wave was called.
+    pub clock: f32
+    /// Points for enemies destroyed and waves called early.
+    pub points: u32
+    pub time: f32
+    next_id: u32
+    pub rng: Rng
+    pub selected: u32
+    pub ghost: u32
+    pub ghost_x: f32
+    pub ghost_y: f32
+}
+
+pub fn new_world(move level: Level, difficulty: u32) -> World {
+    let rules = rules_for(difficulty)
+    rules.speed *= level.pace
+    let money = (level.money.to_f32() * rules.money + 0.5).to_u32()
+    let ways: Vec<Way> = []
+    let longest: f32 = 0.0
+    for r in 0..level.routes.len() {
+        let path = build_path(level.routes[r].px, level.routes[r].py)
+        let entry = find_entry(path, level.w, level.h)
+        let tunnels: Vec<Span> = []
+        for i in 0..level.tunnels.len() {   // only the tunnels this way goes through
+            let t = level.tunnels[i]
+            if level.routes[r].air == 1 || road_distance(path, t.x, t.y) > 30.0 || road_distance(path, t.tx, t.ty) > 30.0 { continue }
+            tunnels.push(Span { from: along(path, t.x, t.y), to: along(path, t.tx, t.ty) })
+        }
+        longest = std.f32.max(longest, path.length)
+        ways.push(Way { path: move path, entry, tunnels: move tunnels, lead: 0.0, wave: level.routes[r].wave, air: level.routes[r].air == 1 })
+    }
+    for r in 0..ways.len() { ways[r].lead = longest - ways[r].path.length }
+    let lives = level.lives
+    let seed = level.seed
+    World {
+        level: move level, ways: move ways, rules, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], fx: new_fx(), sounds: [],
+        money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
+        next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0,
+    }
+}
+
+fn find_entry(p: Path, w: f32, h: f32) -> f32 {
+    let d: f32 = 0.0
+    while d < p.length {
+        let q = pose(p, d)
+        if q.x >= 0.0 && q.x <= w && q.y >= 0.0 && q.y <= h { return d }
+        d += 8.0
+    }
+    0.0
+}
+
+pub fn hear(mut w: World, kind: u32, x: f32, y: f32) {
+    if w.sounds.len() < MAX_SOUNDS { w.sounds.push(Sound { kind, x, y }) }
+}
+
+// ---- building ----
+
+pub fn set_free(mut w: World, on: bool) {
+    w.free = on
+    if on { w.tested = true }
+}
+
+pub fn affords(w: World, cost: u32) -> bool { w.free || w.money >= cost }
+
+/// Takes the money and returns what was really paid.
+fn pay(mut w: World, cost: u32) -> u32 {
+    if w.free { return 0 }
+    w.money -= cost
+    cost
+}
+
+fn blocked_ground(w: World, x: f32, y: f32) -> bool {
+    if w.level.cols == 0 { return false }
+    let i = (y / w.level.cell).to_u64() * w.level.cols.to_u64() + (x / w.level.cell).to_u64()
+    i < w.level.blocked.len() && w.level.blocked[i] == 1
+}
+
+/// Distance to the part of a road that lies in the open: the mountain over a tunnel is free ground.
+fn open_distance(v: Way, x: f32, y: f32) -> f32 {
+    let best: f32 = 1000000.0
+    let from: f32 = 0.0
+    for i in 0..v.tunnels.len() {
+        best = std.f32.min(best, stretch_distance(v.path, x, y, from, v.tunnels[i].from + 30.0))
+        from = v.tunnels[i].to - 30.0
+    }
+    std.f32.min(best, stretch_distance(v.path, x, y, from, v.path.length))
+}
+
+/// True where the mountain over a tunnel is painted above the road, so a turret has to be drawn above it too.
+fn on_mountain(w: World, x: f32, y: f32) -> bool {
+    for r in 0..w.ways.len() {
+        for i in 0..w.ways[r].tunnels.len() { if stretch_distance(w.ways[r].path, x, y, w.ways[r].tunnels[i].from, w.ways[r].tunnels[i].to) < w.level.road_half + 90.0 { return true } }
+    }
+    false
+}
+
+pub fn site_free(w: World, x: f32, y: f32) -> bool {
+    let r = TOWER_R
+    if x < r + 4.0 || x > w.level.w - r - 4.0 || y < w.level.top + r || y > w.level.bottom - r { return false }
+    if blocked_ground(w, x, y) { return false }
+    for i in 0..w.ways.len() { if !w.ways[i].air && open_distance(w.ways[i], x, y) < w.level.road_half + r - 4.0 { return false } }
+    for i in 0..w.level.circles.len() {
+        let dx = w.level.circles[i].x - x
+        let dy = w.level.circles[i].y - y
+        let d = w.level.circles[i].r + r
+        if dx * dx + dy * dy < d * d { return false }
+    }
+    for i in 0..w.level.rects.len() {
+        let dx = x - w.level.rects[i].x
+        let dy = y - w.level.rects[i].y
+        let (s, c) = std.f32.sin_cos(w.level.rects[i].rot)
+        let u = std.f32.max((dx * c + dy * s).abs() - w.level.rects[i].w * 0.5, 0.0)
+        let v = std.f32.max((dy * c - dx * s).abs() - w.level.rects[i].h * 0.5, 0.0)
+        if u * u + v * v < r * r { return false }
+    }
+    for i in 0..w.towers.len() {
+        let dx = w.towers[i].x - x
+        let dy = w.towers[i].y - y
+        if dx * dx + dy * dy < r * r * 4.0 { return false }
+    }
+    true
+}
+
+/// Turrets placed before the first wave stand at once; later ones take time to raise.
+/// 0 = built, 1 = the site is blocked, 2 = not enough money, 3 = the match is over.
+pub fn build(mut w: World, kind: u32, x: f32, y: f32) -> u32 {
+    if w.state >= WON || kind.to_u64() >= w.level.towers.len() { return 3 }
+    if !site_free(w, x, y) { return 1 }
+    let cost = w.level.towers[kind.to_u64()].cost[0]
+    if !affords(w, cost) { return 2 }
+    let spent = pay(mut w, cost)
+    let raising = w.state != READY
+    let work = if raising { w.level.towers[kind.to_u64()].work[0] } else { 0.0 }
+    w.towers.push(Tower { kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y) })
+    w.fx.dust(x, y)
+    hear(mut w, SND_BUILD, x, y)
+    0
+}
+
+/// The variant a turret would become. At level 2 the player has to name a direction, 1 or 2; before and after, it is ignored.
+fn next_variant(t: Tower, branch: u32) -> u64 { variant(t.level + 1, if t.branch > 0 { t.branch } else { branch }) }
+
+pub fn upgrade_cost(w: World, i: u64, branch: u32) -> u32 {
+    let t = w.towers[i]
+    if t.level >= MAX_LEVEL { return 0 }
+    w.level.towers[t.kind.to_u64()].cost[next_variant(t, branch)]
+}
+
+/// Full length of the work under way, or of the next upgrade.
+pub fn work_time(w: World, i: u64) -> f32 {
+    let t = w.towers[i]
+    let k = t.kind.to_u64()
+    if t.raising { return w.level.towers[k].work[0] }
+    if t.level >= MAX_LEVEL { return 0.0 }
+    w.level.towers[k].work[next_variant(t, 1)]
+}
+
+/// Pays for an upgrade and starts it.
+/// 0 = started, 1 = can't be upgraded, 2 = not enough money, 3 = already under way, 4 = a direction has to be chosen.
+pub fn upgrade(mut w: World, i: u64, branch: u32) -> u32 {
+    if w.state >= WON || i >= w.towers.len() || w.towers[i].level >= MAX_LEVEL { return 1 }
+    if w.towers[i].work > 0.0 { return 3 }
+    let choosing = w.towers[i].level == 1
+    if choosing && (branch == 0 || branch > 2) { return 4 }
+    let cost = upgrade_cost(w, i, branch)
+    if !affords(w, cost) { return 2 }
+    let paid = pay(mut w, cost)
+    let t = w.towers[i]
+    if choosing { t.branch = branch }
+    w.towers[i] = t
+    t.work = work_time(w, i)
+    t.spent += paid
+    w.towers[i] = t
+    hear(mut w, SND_WORK, t.x, t.y)
+    0
+}
+
+/// Moves an upgrade forward; true while the turret is out of action.
+pub fn step_work(mut w: World, i: u64) -> bool {
+    let t = w.towers[i]
+    if t.work <= 0.0 { return false }
+    let before = t.work
+    t.work -= DT
+    t.recoil = 0.0
+    if (before * 5.0).to_u32() != (std.f32.max(t.work, 0.0) * 5.0).to_u32() { w.fx.weld(t.x, t.y) }
+    if (before / 1.6).to_u32() != (std.f32.max(t.work, 0.0) / 1.6).to_u32() && t.work > 0.8 { hear(mut w, SND_WORK, t.x, t.y) }
+    if t.work <= 0.0 {
+        t.work = 0.0
+        if t.raising { t.raising = false } else { t.level += 1 }
+        t.cooldown = 0.2
+        w.fx.ring(t.x, t.y, 70.0, 1.0, 0.75, 0.3)
+        hear(mut w, SND_READY, t.x, t.y)
+    }
+    w.towers[i] = t
+    true
+}
+
+pub fn sell_value(t: Tower) -> u32 { t.spent * SELL_PERCENT / 100 }
+
+pub fn sell(mut w: World, i: u64) -> u32 {
+    if w.state >= WON || i >= w.towers.len() { return 1 }
+    let t = w.towers[i]
+    w.money += sell_value(t)
+    let left: Vec<Tower> = []
+    for k in 0..w.towers.len() { if k != i { left.push(w.towers[k]) } }
+    w.towers = move left
+    w.selected = NONE
+    w.fx.dust(t.x, t.y)
+    hear(mut w, SND_SELL, t.x, t.y)
+    0
+}
+
+// ---- waves ----
+
+fn arriving(w: World) -> bool {
+    for g in 0..w.spawned.len() { if w.spawned[g] < w.plan[g].count { return true } }
+    false
+}
+
+/// Seconds of the break the player gives up turn into money.
+pub fn early_bonus(w: World) -> u32 {
+    if w.countdown <= 0.0 { return 0 }
+    (w.countdown * 2.0).to_u32()
+}
+
+pub fn can_call(w: World) -> bool {
+    w.state < WON && (w.endless || w.wave.to_u64() < w.level.waves.len()) && !arriving(w)
+}
+
+pub fn next_wave(mut w: World) -> bool {
+    if !can_call(w) { return false }
+    w.money += early_bonus(w)
+    w.points += early_bonus(w) * 5
+    w.wave += 1
+    w.state = PLAYING
+    w.wave_time = 0.0
+    w.countdown = -1.0
+    w.plan = wave_plan(w, w.wave)
+    let n = w.plan.len()
+    w.spawned = Vec.filled<u32>(n, 0)
+    let p = pose(w.ways[0].path, 60.0)
+    hear(mut w, SND_WAVE, p.x, p.y)
+    true
+}
+
+/// How many times stronger enemies are in wave `n`. Past the level's own waves it also compounds, so no defence holds forever.
+fn strength(w: World, n: u32) -> f32 {
+    let k = 1.0 + w.level.hp_growth * (n - 1).to_f32()
+    for _i in w.level.waves.len()..std.num.max(n.to_u64(), w.level.waves.len()) { k *= 1.06 }
+    k
+}
+
+/// The groups of wave `n`, counted from 1. The level lists the first ones; the endless mode makes up the rest, always the same.
+pub fn wave_plan(w: World, n: u32) -> Vec<Group> {
+    let out: Vec<Group> = []
+    let own = w.level.waves.len()
+    if n == 0 { return move out }
+    if n.to_u64() <= own {
+        for g in 0..w.level.waves[n.to_u64() - 1].len() { out.push(w.level.waves[n.to_u64() - 1][g]) }
+        return move out
+    }
+    if !w.endless { return move out }
+    let past = n - own.to_u32()
+    let more = 1.0 + 0.09 * past.to_f32()
+    let mix = past % 6
+    if mix == 1 { crowd(mut out, E_SOLDIER, 45, 0.3, 0.0, more); crowd(mut out, E_GUARD, 4, 2.4, 4.0, more); crowd(mut out, E_APC, 3, 3.0, 8.0, more) }
+    else if mix == 2 { crowd(mut out, E_BUGGY, 22, 0.55, 0.0, more); crowd(mut out, E_APC, 3, 3.0, 5.0, more) }
+    else if mix == 3 { crowd(mut out, E_TANK, 7, 2.2, 0.0, more); crowd(mut out, E_REPAIR, 3, 4.0, 2.0, more); crowd(mut out, E_JAMMER, 2, 6.0, 4.0, more) }
+    else if mix == 4 { crowd(mut out, E_HELI, 9, 1.5, 0.0, more); crowd(mut out, E_DRONE, 26, 0.35, 4.0, more) }
+    else if mix == 5 { crowd(mut out, E_GHOST, 6, 2.0, 0.0, more); crowd(mut out, E_GUARD, 6, 2.0, 4.0, more); crowd(mut out, E_DRONE, 24, 0.3, 8.0, more) }
+    else {   // every sixth wave: one boss, later two and three at a time
+        let round = past / 6
+        for b in 0..(if round > 6 { 6 } else { round }) { out.push(Group { kind: E_MASTODON + (round + b) % 3, count: 1, gap: 1.0, start: 9.0 * b.to_f32() }) }
+        crowd(mut out, E_TANK, 4, 3.0, 5.0, more)
+        crowd(mut out, E_SOLDIER, 30, 0.35, 8.0, more)
+    }
+    move out
+}
+
+fn crowd(mut out: Vec<Group>, kind: u32, count: u32, gap: f32, start: f32, more: f32) {
+    out.push(Group { kind, count: std.num.min((count.to_f32() * more).to_u32(), 90), gap: gap / more, start })
+}
+
+/// True for the ways that wave `n` can use for this kind of enemy. A map without air lanes sends its aircraft along the roads.
+fn open_to(w: World, r: u64, n: u32, air: bool) -> bool { w.ways[r].wave <= n && w.ways[r].air == (air && has_air(w, n)) }
+
+fn has_air(w: World, n: u32) -> bool {
+    for r in 0..w.ways.len() { if w.ways[r].air && w.ways[r].wave <= n { return true } }
+    false
+}
+
+/// What wave `n` sends along each way.
+pub fn way_use(w: World, n: u32) -> Vec<u32> {
+    let use_ = Vec.filled<u32>(w.ways.len(), IDLE)
+    let plan = wave_plan(w, n)
+    for g in 0..plan.len() {
+        let k = plan[g].kind.to_u64()
+        let what = if w.level.enemies[k].boss == 1 { WITH_BOSS } else if w.level.enemies[k].fly == 1 { AIR } else { GROUND }
+        for m in 0..std.num.min(plan[g].count, w.ways.len().to_u32()) {
+            let r = way_for(w, n, g.to_u32(), m, w.level.enemies[k].fly == 1).to_u64()
+            use_[r] = std.num.max(use_[r], what)
+        }
+    }
+    move use_
+}
+
+/// Which way unit `m` of group `g` of wave `n` takes: in turn over the ways that are open to it.
+fn way_for(w: World, n: u32, g: u32, m: u32, air: bool) -> u32 {
+    let open: u32 = 0
+    for r in 0..w.ways.len() { if open_to(w, r, n, air) { open += 1 } }
+    let nth = (g + m + n) % std.num.max(open, 1)
+    for r in 0..w.ways.len() {
+        if !open_to(w, r, n, air) { continue }
+        if nth == 0 { return r.to_u32() }
+        nth -= 1
+    }
+    0
+}
+
+fn spawn(mut w: World, kind: u32, route: u32, dist: f32, poor: bool) {
+    let k = kind.to_u64()
+    let spread = w.level.enemies[k].spread
+    let lane = (w.rng.next() * 2.0 - 1.0) * spread
+    let hp = w.level.enemies[k].hp * w.rules.hp * strength(w, w.wave)
+    w.next_id += 1
+    let shield = w.level.enemies[k].shield * hp / w.level.enemies[k].hp
+    let timer = if w.level.enemies[k].brood_count > 0 { w.level.enemies[k].brood_every } else { w.level.enemies[k].jam_every * 0.5 }
+    if w.level.enemies[k].boss == 1 { hear(mut w, SND_BOSS, 0.0, 0.0) }
+    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false })
+}
+
+fn step_waves(mut w: World) {
+    if w.state != PLAYING { return }
+    w.wave_time += DT
+    for g in 0..w.spawned.len() {
+        let q = w.plan[g]
+        if w.spawned[g] < q.count && w.wave_time >= q.start + q.gap * w.spawned[g].to_f32() {
+            let route = way_for(w, w.wave, g.to_u32(), w.spawned[g], w.level.enemies[q.kind.to_u64()].fly == 1)
+            w.spawned[g] += 1
+            spawn(mut w, q.kind, route, 0.0, false)
+        }
+    }
+    if arriving(w) { return }
+    if !w.endless && w.wave.to_u64() == w.level.waves.len() {
+        if w.enemies.is_empty() && w.lives > 0 { w.state = WON; hear(mut w, SND_WON, 0.0, 0.0) }
+        return
+    }
+    if w.countdown < 0.0 { w.countdown = WAVE_BREAK * w.rules.rest }
+    if w.enemies.is_empty() { w.countdown = std.f32.min(w.countdown, 8.0) }
+    w.countdown -= DT
+    if w.countdown <= 0.0 { w.countdown = 0.0; let _ = next_wave(mut w) }
+}
+
+// ---- result ----
+
+/// 3 = gold, every life kept; 2 = silver; 1 = bronze, any win; 0 = none.
+pub fn medal(w: World) -> u32 {
+    if w.tested { return 0 }
+    if w.endless {   // no win here: what counts is how far past the level's own waves the base held
+        let own = w.level.waves.len().to_u32()
+        return if w.wave > own * 2 { 3 } else if w.wave > own + own / 2 { 2 } else if w.wave > own { 1 } else { 0 }
+    }
+    if w.state != WON { return 0 }
+    if w.lives >= w.level.lives { 3 } else if w.lives >= w.level.silver { 2 } else { 1 }
+}
+
+/// Enemies and early waves always count. A win adds 200 for each life left and 10 for each second under par.
+pub fn score(w: World) -> u32 {
+    if w.state != WON { return w.points }
+    w.points + w.lives * 200 + (std.f32.max(w.level.par - w.clock, 0.0) * 10.0).to_u32()
+}
+
+// ---- combat ----
+
+fn move_enemies(mut w: World) {
+    let i: u64 = 0
+    while i < w.enemies.len() {
+        let e = w.enemies[i]
+        let k = e.kind.to_u64()
+        let r = e.route.to_u64()
+        if e.slow_left > 0.0 { e.slow_left -= DT } else { e.slow = 1.0 }
+        e.hit = std.f32.max(e.hit - DT * 6.0, 0.0)
+        if e.brittle_left > 0.0 { e.brittle_left -= DT } else { e.brittle = 1.0 }
+        if e.burn_left > 0.0 { e.burn_left -= DT; if e.shield > 0.0 { absorb(mut w, mut e, e.burn * DT) } else { e.hp -= e.burn * DT }; w.fx.ember(e.x, e.y) }
+        e.steady = std.f32.max(e.steady - DT, 0.0)
+        let pace: f32 = if e.stun > 0.0 { 0.0 } else { e.slow }
+        e.stun = std.f32.max(e.stun - DT, 0.0)
+        e.dist += w.level.enemies[k].speed * w.rules.speed * pace * DT
+        let p = pose(w.ways[r].path, e.dist)
+        e.x = p.x - p.dy * e.lane
+        e.y = p.y + p.dx * e.lane
+        e.angle = std.f32.atan2(p.dy, p.dx)
+        e.under = w.level.enemies[k].fly == 0 && covered(w, r, e.dist)
+        if w.level.enemies[k].stealth > 0.0 {
+            e.seen = std.f32.max(e.seen - DT, 0.0)
+            if e.hit > 0.0 || e.slow < 1.0 || e.burn_left > 0.0 || spotted(w, e, w.level.enemies[k].stealth) { e.seen = 1.5 }
+            e.veiled = e.seen <= 0.0
+        }
+        w.enemies[i] = e
+        if e.dist >= w.ways[r].path.length {
+            let cost = w.level.enemies[k].lives
+            w.lives = if w.lives > cost { w.lives - cost } else { 0 }
+            drop_enemy(mut w, i)
+            hear(mut w, SND_LEAK, e.x, e.y)
+            if w.lives == 0 { w.state = LOST; hear(mut w, SND_LOST, 0.0, 0.0); return }
+        } else { i += 1 }
+    }
+}
+
+/// True where the road runs inside a mountain. The portals' roofs already hide a little more.
+pub fn covered(w: World, r: u64, d: f32) -> bool {
+    for i in 0..w.ways[r].tunnels.len() { if d > w.ways[r].tunnels[i].from + 24.0 && d < w.ways[r].tunnels[i].to - 24.0 { return true } }
+    false
+}
+
+fn spotted(w: World, e: Enemy, near: f32) -> bool {
+    for i in 0..w.towers.len() { if std.f32.hypot(w.towers[i].x - e.x, w.towers[i].y - e.y) < near { return true } }
+    false
+}
+
+/// Shields coming back, repairs and broods.
+fn step_powers(mut w: World) {
+    let n = w.enemies.len()
+    for i in 0..n {
+        let e = w.enemies[i]
+        let k = e.kind.to_u64()
+        e.flare = std.f32.max(e.flare - DT * 4.0, 0.0)
+        if e.max_shield > 0.0 && e.shield < e.max_shield {
+            if e.mend > 0.0 { e.mend -= DT } else { e.shield = std.f32.min(e.shield + e.max_shield * 0.3 * DT, e.max_shield) }
+        }
+        if e.stun <= 0.0 && (w.level.enemies[k].heal > 0.0 || w.level.enemies[k].brood_count > 0 || w.level.enemies[k].jam > 0.0) { e.timer -= DT }
+        let due = e.timer <= 0.0
+        if due && w.level.enemies[k].heal > 0.0 { e.timer = REPAIR_GAP }
+        if due && w.level.enemies[k].brood_count > 0 { e.timer = w.level.enemies[k].brood_every }
+        if due && w.level.enemies[k].jam > 0.0 { e.timer = w.level.enemies[k].jam_every }
+        w.enemies[i] = e
+        if !due { continue }
+        if w.level.enemies[k].jam > 0.0 && !e.under { jam(mut w, i) }
+        if w.level.enemies[k].heal > 0.0 { repair(mut w, i) }
+        if w.level.enemies[k].brood_count > 0 && e.dist > w.ways[e.route.to_u64()].entry + 60.0 {
+            for m in 0..w.level.enemies[k].brood_count { spawn(mut w, w.level.enemies[k].brood, e.route, std.f32.max(e.dist - 50.0 - 22.0 * m.to_f32(), 0.0), true) }
+        }
+    }
+}
+
+/// Switches off every turret in reach for a moment. Work on a turret goes on.
+fn jam(mut w: World, i: u64) {
+    let e = w.enemies[i]
+    let k = e.kind.to_u64()
+    let any = false
+    for j in 0..w.towers.len() {
+        let t = w.towers[j]
+        if std.f32.hypot(t.x - e.x, t.y - e.y) > w.level.enemies[k].reach { continue }
+        t.jam = w.level.enemies[k].jam
+        t.heat = 0.0
+        w.towers[j] = t
+        w.rays.push(Ray { kind: TESLA, x: e.x, y: e.y, tx: t.x, ty: t.y, heat: 1.0, left: 0.3 })
+        any = true
+    }
+    if !any { return }
+    w.fx.ring(e.x, e.y, w.level.enemies[k].reach, 0.75, 0.45, 1.0)
+    hear(mut w, SND_JAM, e.x, e.y)
+}
+
+fn repair(mut w: World, i: u64) {
+    let e = w.enemies[i]
+    let k = e.kind.to_u64()
+    for j in 0..w.enemies.len() {
+        let o = w.enemies[j]
+        let q = o.kind.to_u64()
+        if o.hp <= 0.0 || o.hp >= o.max_hp || w.level.enemies[q].heal > 0.0 || w.time - o.mended < REPAIR_GAP * 0.9 { continue }
+        if std.f32.hypot(o.x - e.x, o.y - e.y) > w.level.enemies[k].reach { continue }
+        let share: f32 = if w.level.enemies[q].boss == 1 { 0.15 } else { 1.0 }
+        o.hp = std.f32.min(o.hp + o.max_hp * w.level.enemies[k].heal * share * REPAIR_GAP, o.max_hp)
+        o.mended = w.time
+        w.enemies[j] = o
+        w.rays.push(Ray { kind: RAY_REPAIR, x: e.x, y: e.y, tx: o.x, ty: o.y, heat: 0.0, left: REPAIR_GAP + 0.02 })
+    }
+}
+
+/// A shield takes the whole hit, even one bigger than what is left of it.
+fn absorb(mut w: World, mut e: Enemy, amount: f32) {
+    e.shield -= amount
+    e.flare = 1.0
+    e.mend = 3.0
+    if e.shield > 0.0 { return }
+    e.shield = 0.0
+    e.mend = w.level.enemies[e.kind.to_u64()].recharge
+    w.fx.ring(e.x, e.y, 80.0, 0.4, 0.8, 1.0)
+    hear(mut w, SND_SHIELD, e.x, e.y)
+}
+
+fn drop_enemy(mut w: World, i: u64) {
+    let last = w.enemies.len() - 1
+    w.enemies[i] = w.enemies[last]
+    w.enemies.truncate(last)
+}
+
+pub fn hurt(mut w: World, i: u64, damage: f32, pierce: f32) {
+    let e = w.enemies[i]
+    if e.shield > 0.0 {
+        absorb(mut w, mut e, damage * e.brittle)
+        w.enemies[i] = e
+        return
+    }
+    let armor = std.f32.max(w.level.enemies[e.kind.to_u64()].armor - e.melt, 0.0) * (1.0 - pierce)
+    e.hp -= std.f32.max(damage - armor, damage * 0.15) * e.brittle
+    e.hit = 1.0
+    w.enemies[i] = e
+}
+
+/// Stops an enemy, but never twice in a row: it has to get going again first.
+pub fn stop_enemy(mut w: World, i: u64, seconds: f32) {
+    let e = w.enemies[i]
+    if seconds <= 0.0 || e.steady > 0.0 { return }
+    e.stun = seconds * (if w.level.enemies[e.kind.to_u64()].boss == 1 { 0.3 } else { 1.0 })
+    e.steady = seconds + 1.8
+    w.enemies[i] = e
+}
+
+fn bury_dead(mut w: World) {
+    let i: u64 = 0
+    while i < w.enemies.len() {
+        let e = w.enemies[i]
+        if e.hp > 0.0 { i += 1; continue }
+        let worth: u32 = if e.poor { 0 } else { w.level.enemies[e.kind.to_u64()].bounty }
+        w.money += worth
+        w.kills += 1
+        w.points += worth * 10
+        w.fx.death(e.kind, e.x, e.y)
+        if e.kind > 0 { hear(mut w, if e.kind == 1 { SND_HIT } else { SND_BOOM }, e.x, e.y) }
+        drop_enemy(mut w, i)
+        let k = e.kind.to_u64()
+        for m in 0..w.level.enemies[k].cargo_count { spawn(mut w, w.level.enemies[k].cargo, e.route, std.f32.max(e.dist + 24.0 - 14.0 * m.to_f32(), 0.0), true) }
+    }
+}
+
+pub fn step(mut w: World) {
+    w.time += DT
+    w.fx.step(DT)
+    if w.state >= WON { return }
+    if w.state == PLAYING { w.clock += DT }
+    step_waves(mut w)
+    move_enemies(mut w)
+    if w.state == LOST { return }
+    step_powers(mut w)
+    step_towers(mut w)
+    step_shells(mut w)
+    step_patches(mut w)
+    step_rays(mut w)
+    bury_dead(mut w)
+}

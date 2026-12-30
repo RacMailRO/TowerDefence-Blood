@@ -1,0 +1,130 @@
+# Tower defence în Blood
+
+Pornește cu dublu clic pe `porneste.cmd`. Are nevoie de [Node](https://nodejs.org) 18 sau mai nou. Fereastra care apare ține serverul local, iar jocul se deschide singur în browser. Închizi fereastra când ai terminat. Pe alte sisteme: `node server.mjs`.
+
+Serverul răspunde doar pe calculatorul tău. E nevoie de un browser cu WebGL2; internetul nu e necesar.
+
+| Tastă | Ce face |
+|---|---|
+| 1 ... 9 | Alege arma (Shift + clic pune mai multe la rând) |
+| Clic dreapta, Esc | Renunță |
+| N | Pornește valul următor |
+| Spațiu, F | Pauză, viteză 1x / 2x / 4x |
+| U, V | Îmbunătățește sau vinde turela selectată |
+| Z, X | Alege prima sau a doua direcție, la nivelul 2 |
+| T | Bani nelimitați, pentru teste |
+| Rotiță, + și - | Mărește sau micșorează |
+| Tras cu mouse-ul, WASD, săgeți | Deplasează harta |
+| 0 | Arată cât mai mult din hartă |
+| Clic pe harta mică | Te muți acolo. Stă în colțul care acoperă cel mai puțin drum; „Mută” o pune în alt colț |
+| H | Deschide ghidul și oprește partida cât îl citești |
+| B | Ascunde sau arată harta mică |
+| M | Oprește sau pornește sunetul |
+
+## Campanie și joc liber
+
+- O victorie pe o hartă, la orice dificultate, o deschide pe următoarea. Pe Insane contează de la medalia de bronz în sus. Hărțile jucate deja rămân deschise.
+- O hartă deschisă se joacă oricând și separat, la „Joc liber”, cu recordurile ei și fără îmbunătățiri.
+- Bronzul aduce o stea, argintul două, aurul trei, la fiecare hartă și dificultate. În total sunt 72.
+- În „Atelier” cheltui stelele pe șapte îmbunătățiri permanente, valabile în campanie. Le poți lua înapoi oricând.
+- Pentru teste, adresa `http://localhost:4173/?toate` deschide toate hărțile.
+
+## Pe telefon
+
+Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puțini pixeli dacă telefonul nu ține pasul.
+
+- Un deget deplasează harta, două o măresc.
+- Alegi turela, o tragi la locul ei sau atingi locul, apoi apeși „Construiește”.
+- Prima deschidere propune instalarea. Instalat, jocul are iconița lui și ocupă tot ecranul. Instalarea merge doar de pe o adresă `https://`, deci după publicare. Pe iPhone se face din meniul de partajare, iar jocul arată pașii.
+- Ca să încerci înainte de publicare, pornește `telefon.cmd` și deschide pe telefon adresa afișată. Telefonul trebuie să fie în aceeași rețea.
+
+## Publicare pe server
+
+1. Completează `FTP_USERNAME` și `FTP_PASSWORD` în `.env`. `FTP_DIR` e folderul de pe server, `public_html/joc` la contul principal cPanel.
+2. Pornește `publica.cmd`. Trimite doar ce s-a schimbat și nu șterge nimic de pe server.
+
+`publica.cmd --proba` arată ce ar trimite, fără să trimită. Conexiunea e criptată (FTP cu TLS). Dacă în folder există deja alt site, scriptul se oprește. `.env` nu se publică.
+
+## Reguli
+
+- Turelele puse înainte de valul 1 sunt gata pe loc. După pornirea lui, construcția durează 2-6 secunde, după armă.
+- Îmbunătățirea durează mereu, iar turela nu trage în timpul ei.
+- Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi o direcție din două, iar alegerea rămâne pentru turela aceea.
+- Culoarea arată nivelul: metal simplu, verde, albastru, auriu. Forma arată direcția.
+- Dificultatea schimbă viața și viteza inamicilor, banii și pauza dintre valuri. Fiecare dificultate are recordul și medalia ei.
+- Insane nu se termină: după valurile hărții vin altele, tot mai grele, până cade baza. Se păstrează câte valuri ai rezistat. Bronz pentru toate valurile hărții, argint de la o dată și jumătate, aur de la de două ori.
+- Hărțile 2-6 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 84% și 111% din drumul principal. Inamicii se împart între ele.
+- Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
+- Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
+- O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.
+- În tunel, vehiculele și soldații nu se văd și nu pot fi loviți. Pe dealul de deasupra poți construi. Aeronavele zboară peste munte. Harta mică arată mai șters ce e în tunel.
+- Medalii: aur cu toate viețile, argint cu cel puțin 12 din 20, bronz pentru orice altă victorie.
+- Recordurile se păstrează în browserul în care joci.
+
+## Arme
+
+| Armă | Lovește | Direcția 1 | Direcția 2 |
+|---|---|---|---|
+| Mitralieră | sol | Rotativă: trage tot mai repede | Calibru greu: trece prin blindaj |
+| Criogen | sol și aer | Îngheț total: oprește inamicii | Ger casant: inamicii primesc mai multe daune |
+| Antiaeriană | aer | Tir rapid: contra roiurilor de drone | Calibru mare: explozii largi, contra elicopterelor |
+| Aruncător de flăcări | sol | Napalm: lasă drumul în flăcări | Flacără albastră: topește blindajul |
+| Laser | sol și aer | Rază focalizată: pentru tancuri | Prismă: mai multe ținte |
+| Tun | sol | Perforant: lovește și în spate | Obuz de șoc: oprește inamicii o clipă |
+| Tesla | sol și aer | Lanț lung: mulți inamici | Supraîncărcare: oprește ținta |
+| Rachete | sol și aer | Roi: multe rachete mici | Rachetă grea: cel mai puternic inamic |
+| Artilerie | sol | Baraj: trei obuze | Bombă grea: explozie uriașă |
+
+În lista de arme, dunga portocalie înseamnă sol, cea albastră aer.
+
+## Inamici
+
+| Inamic | Ce are special |
+|---|---|
+| Soldat, mașină, tanc | Mulți, rapizi, respectiv blindați |
+| Elicopter | Zboară pe traseul lui |
+| Dronă | Mică și rapidă, zboară în roi |
+| Vehicul de bruiaj | Oprește turelele din jur câteva secunde |
+| Transportor blindat | Când e distrus, ies șase soldați |
+| Tanc fantomă | Nu poate fi lovit până nu ajunge lângă o turelă. Criogenul și exploziile îl dau de gol |
+| Vehicul de reparații | Îi repară pe cei din jur, dar nu pe el. Două vehicule nu repară mai repede decât unul |
+| Purtător de scut | Scutul oprește lovituri întregi și revine după o vreme. Tesla îi face daune triple |
+| Mastodontul (hărțile 1, 3 și 6) | Boss. Lasă soldați în urma lui |
+| Bastionul (hărțile 2, 4 și 6) | Boss cu scut mare, care revine |
+| Vulturul (hărțile 5 și 6) | Boss aerian. Cheamă elicoptere |
+
+Boșii sunt greu de încetinit și costă 10 vieți dacă ajung la bază. Inamicii chemați de ei nu aduc bani sau puncte.
+Deasupra butonului de val apar inamicii care urmează.
+
+## Ce e în folder
+
+- `dist/`: jocul gata făcut. `td.wasm` e logica, `date/` are câte un fișier pentru fiecare hartă și `joc.json` cu armele, `harti/<hartă>/` are imaginile ei, `art/` are turelele și inamicii
+- `server.mjs`, `porneste.cmd`: serverul local
+- `game/`: logica, în Blood (`arms.blood` are armele), și testele ei
+- `web/`: pagina, interfața, sunetul și desenarea WebGL2
+- `levels/`: câte un fișier pentru fiecare hartă și `balans.json` cu prețurile și puterea armelor. `hartaN.teren.json` spune unde nu se poate construi
+- `art/`: modelele și peisajele 3D, scrise ca scripturi Blender
+- `tools/`: construirea jocului și partidele de probă
+
+## Construire (Linux, Blood 0.0.28, Clang, wasm-ld, Node 22)
+
+```sh
+(cd game && blood test)              # testele regulilor
+node tools/build.mjs                 # reface codul și datele din dist/
+node tools/build.mjs --web-only      # la fel, fără recompilarea codului Blood
+node tools/bot.mjs harta1 2          # partide de probă: harta, dificultatea 0, 1, 2 sau 3
+ATELIER=3 node tools/bot.mjs harta1 2   # la fel, cu toate îmbunătățirile din campanie
+node tools/arme.mjs 2000 tancuri     # compară armele la bani egali
+```
+
+Imaginile se refac cu Python 3.13 și `pip install bpy numpy scipy pillow`:
+
+```sh
+python art/plan.py levels/harta1.json                       # așază decorul și calculează terenul blocat
+python art/mapgen.py levels/harta1.json out/harta1 2560 20  # 5120 pentru harta2, 7680 pentru harta6
+python art/sprites.py out/sprites
+python art/pack.py out/sprites dist harta1=out/harta1 harta2=out/harta2 harta3=out/harta3 harta4=out/harta4 harta5=out/harta5 harta6=out/harta6
+```
+
+Dacă schimbi drumul sau decorul unei hărți, refă și imaginea ei.
+Fonturile Saira sunt sub licența OFL, din `web/fonts/`.

@@ -1,0 +1,191 @@
+/* Ammunition-crate paint: olive enamel, sand stencil, one amber warning colour. */
+:root {
+  --olive: #3d4229; --olive-deep: #272b1a; --sand: #e2d3a8; --ink: #15170e; --amber: #f3a53a; --red: #e2573a;
+  --edge: #6b7048;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #0d0e09; overflow: hidden; }
+body { display: grid; place-items: center; color: var(--sand); font-family: "Saira Condensed", "Bahnschrift", sans-serif; font-weight: 500; user-select: none; }
+#stage { position: relative; width: 100vw; height: 100dvh; overflow: hidden; --u: max(12px, min(1.25vw, 2.222vh)); }
+#stage > * { font-size: var(--u); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+canvas.placing { cursor: crosshair; } canvas.dragging { cursor: grabbing; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible { outline: .18em solid var(--amber); outline-offset: .12em; }
+button:disabled { cursor: default; }
+
+#status, #shop, #controls, #panel, #tools {
+  position: absolute; background: linear-gradient(#454b2f, var(--olive) 30%, #343922); border: .12em solid var(--ink);
+  box-shadow: inset 0 .1em 0 var(--edge), 0 .25em .9em #0009;
+}
+#status { top: 0; left: 0; display: flex; border-width: 0 .12em .12em 0; border-radius: 0 0 .5em 0; }
+#status p { display: flex; align-items: baseline; gap: .5em; padding: .3em 1.3em .35em; min-width: 7em; justify-content: center; }
+#status p + p { border-left: .1em solid var(--ink); }
+#status span { color: #b9b083; }
+#status b { font: 400 1.6em/1 "Saira Stencil One", "Bahnschrift", sans-serif; font-variant-numeric: tabular-nums; }
+#status b.low { color: var(--red); }
+
+#tools { top: 0; right: 0; display: flex; align-items: stretch; border-width: 0 0 .12em .12em; border-radius: 0 0 0 .5em; }
+#tools > * { padding: .35em .8em; font-weight: 700; } #tools > * + * { border-left: .1em solid var(--ink); }
+#tools label { display: flex; align-items: center; gap: .5em; } #tools input { width: 5.5em; accent-color: var(--amber); }
+#tools button:hover:not(:disabled) { background: #ffffff14; } #tools button:disabled { color: #8a8462; }
+#out, #in { min-width: 2.3em; font-size: 1.1em; }
+
+#shop { left: 0; bottom: 0; display: flex; border-width: .12em .12em 0 0; border-radius: 0 .5em 0 0; }
+#shop button { position: relative; display: grid; justify-items: center; align-content: start; width: 6.1em; padding: .25em .2em .35em; text-align: center; }
+#shop button + button { border-left: .1em solid var(--ink); }
+#shop img { width: 3.7em; height: 3.7em; }
+#shop .name { font-weight: 700; font-size: .92em; line-height: 1; min-height: 2em; display: grid; align-content: center; }
+#shop .cost { font: 400 1.25em/1 "Saira Stencil One", sans-serif; }
+#shop button::before { content: attr(data-key); position: absolute; left: .35em; top: .1em; color: #b9b083; font-weight: 700; } #shop button[aria-pressed=true]::before { color: var(--ink); }
+/* what the weapon hits: an orange stripe for the ground, a blue one for the air */
+#shop button::after { content: ""; position: absolute; right: .35em; top: .4em; width: 1.1em; height: .42em; border: .1em solid var(--ink); background: #ffa829; } #shop [data-reach=aerian]::after { background: #52c7ff; } #shop [data-reach~=și]::after { background: linear-gradient(90deg, #ffa829 50%, #52c7ff 0); }
+#shop button:hover { background: #ffffff14; }
+#shop button.poor .cost { color: var(--red); } #shop button.poor img { filter: grayscale(.8) brightness(.7); }
+#shop button[aria-pressed=true] { background: var(--amber); color: var(--ink); }
+#shop button[aria-pressed=true].poor .cost { color: #8d1c06; }
+
+#controls { right: 0; bottom: 0; display: flex; border-width: .12em 0 0 .12em; border-radius: .5em 0 0 0; }
+#controls button { padding: .5em 1.1em; min-width: 4.8em; min-height: 4.2em; font-weight: 700; }
+#controls button + button { border-left: .1em solid var(--ink); }
+#controls button:hover:not(:disabled) { background: #ffffff14; }
+#controls button[aria-pressed=true] { background: var(--sand); color: var(--ink); }
+#next { display: grid; align-content: center; min-width: 11.5em !important; background: var(--amber); color: var(--ink); }
+#controls #next:hover:not(:disabled) { background: #ffbd5e; }
+#next:disabled { background: none; color: #b9b083; }
+#next b { font-size: 1.15em; line-height: 1.1; } #next span { font-weight: 500; } #next span:empty { display: none; }
+
+#panel { width: 16em; border-radius: .4em; padding: .7em .8em .8em; }
+#panel[hidden] { display: none; }
+#panel h2 { font: 400 1.25em/1.1 "Saira Stencil One", sans-serif; }
+#p-way { color: var(--amber); font-weight: 700; margin-bottom: .4em; }
+#panel dl { display: grid; grid-template-columns: 1fr auto; row-gap: .1em; margin-bottom: .7em; }
+#panel dt { color: #b9b083; } #panel dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#panel button { width: 100%; display: flex; justify-content: space-between; padding: .45em .6em; border-radius: .25em; font-weight: 700; }
+#upgrade { background: var(--amber); color: var(--ink); margin-bottom: .35em; }
+#upgrade:disabled { background: linear-gradient(90deg, #7c5a20 var(--done, 0%), var(--olive-deep) 0); color: #d8cda0; }
+#upgrade[hidden], #ways[hidden] { display: none; }
+#ways { display: grid; gap: .35em; margin-bottom: .35em; }
+#panel #ways button { display: grid; grid-template-columns: 1fr auto; text-align: left; background: var(--amber); color: var(--ink); padding: .4em .6em .5em; line-height: 1.15; }
+#ways b { font-size: 1.1em; } #ways i { grid-row: 2; grid-column: 1 / 3; font-style: normal; font-weight: 500; }
+#panel #ways button:disabled { background: var(--olive-deep); color: #b9b083; } #panel #ways button:hover:not(:disabled) { background: #ffbd5e; }
+#sell { background: var(--olive-deep); } #sell:hover { background: #1b1e11; }
+
+/* The small map stands in the corner that hides the least road; the player can move it. In the lower right it stacks over the coming wave. */
+#dock { position: absolute; right: 0; bottom: 4.6em; display: grid; justify-items: end; gap: .3em; pointer-events: none; } #dock > * { pointer-events: auto; }
+#mini-box { position: absolute; width: 17em; display: flex; flex-wrap: wrap; justify-content: end; } #mini-box[hidden] { display: none; }
+#mini-box[data-at=ss] { left: 0; top: 2.75em; justify-content: start; } #mini-box[data-at=ds] { right: 0; top: 2.75em; } #mini-box[data-at=sj] { left: 0; bottom: 7.8em; justify-content: start; } #dock #mini-box { position: static; }
+#mini { position: static; width: 100%; height: auto; border: .12em solid var(--ink); cursor: crosshair; box-shadow: 0 .25em .9em #0009; touch-action: none; } #mini[hidden], #mini-box button[hidden] { display: none; }
+#mini-box button { padding: .1em .7em .15em; font-weight: 700; font-size: .92em; background: var(--olive); border: .12em solid var(--ink); border-top: 0; } #mini-box button + button { border-left: 0; } #mini-box:has(#mini[hidden]) button { border: .12em solid var(--ink); } #mini-box button:hover { background: #4d5433; }
+#coming { display: flex; flex-wrap: wrap; justify-content: end; gap: .1em .5em; max-width: 21em; padding: .3em .6em; background: #8a8c66eb; border-radius: .5em 0 0 .5em; font-weight: 700; color: var(--ink); }
+#coming[hidden], #boss[hidden], .bar[hidden] { display: none; }
+#coming span { display: flex; align-items: center; gap: .25em; } #coming img { width: 2.5em; height: 2.5em; rotate: -90deg; } #coming .air { color: #0b3f63; } #coming .air img { filter: drop-shadow(0 0 .12em #2fb4ff) drop-shadow(0 0 .12em #2fb4ff); } #coming .boss { color: #8f1c08; } #coming .boss img { width: 3.3em; height: 3.3em; }
+#boss { position: absolute; left: 50%; top: 3em; translate: -50%; width: 25em; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .15em .7em; padding: .2em .7em; background: #15170ec4; border-radius: 0 0 .4em .4em; pointer-events: none; }
+#boss b { font: 400 1.05em/1 "Saira Stencil One", "Bahnschrift", sans-serif; grid-row: 1 / 3; } #boss .bar { grid-column: 2; } #boss:has(.shield[hidden]) b { grid-row: 1; }
+.bar { height: .75em; background: #000; border-radius: .15em; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--red); transform-origin: left; } .bar.shield { height: .4em; } .bar.shield i { background: #5cc4ff; }
+#toast { position: absolute; left: 50%; bottom: 8.2em; translate: -50%; padding: .35em 1em; background: #15170ee0; border-radius: .3em; font-weight: 700; font-size: calc(var(--u) * 1.12) !important; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#toast.on { opacity: 1; }
+#tools button[aria-pressed=true] { background: var(--sand); color: var(--ink); }
+#from, .from { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: .2em; pointer-events: none; font-weight: 700; }
+#from[hidden], .from[hidden] { display: none; } #from svg, .from svg { width: 4.4em; height: 4.4em; fill: #ffa829; stroke: #15170e; stroke-width: 1.4; } [data-what="2"] svg { fill: #52c7ff !important; } [data-what="3"] svg { fill: #ff3329 !important; } #from span, .from span { background: #15170ee0; padding: .1em .6em; border-radius: .3em; white-space: nowrap; }
+
+dialog { margin: auto; border: .15em solid var(--ink); border-radius: .5em; padding: 2em 3em; text-align: center; color: var(--sand); background: linear-gradient(#454b2f, #2e321d); box-shadow: inset 0 .1em 0 var(--edge), 0 1em 4em #000c; }
+dialog::backdrop { background: #0d0e09a0; }
+dialog h1 { font: 400 3.4em/1 "Saira Stencil One", sans-serif; margin-bottom: .3em; }
+dialog p { font-size: 1.25em; margin-bottom: 1.2em; }
+dialog > button { background: var(--amber); color: var(--ink); font-weight: 700; font-size: 1.25em; padding: .5em 1.5em; border-radius: .25em; }
+dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margin-left: .5em; }
+.medal { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.14em; border: .12em solid #0006; background: radial-gradient(circle at 34% 28%, #fff8 0 12%, #fff0 40%), var(--metal); box-shadow: inset 0 0 0 .1em #ffffff40; }
+.gold { --metal: #e9a91f; } .silver { --metal: #b9c0c4; } .bronze { --metal: #b0682f; }
+#end-medal { font-size: 5em; line-height: 1; } #end-medal:empty { display: none; }
+#end-stats { display: grid; grid-template-columns: auto auto; justify-content: center; gap: .15em 1.6em; text-align: left; font-size: 1.2em; margin-bottom: 1.4em; }
+#end-stats dt { color: #cdc394; } #end-stats dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#end-stats .new { color: var(--amber); }
+#menu h1 { font-size: 2.1em; margin-bottom: .25em; }
+#menu p { font-size: 1.05em; margin: .7em 0 0; color: #cdc394; } #back { margin: .9em 0 0 !important; } #back[hidden] { display: none; }
+#menu { padding: 1em 2em; max-width: 96vw; max-height: 96vh; overflow: auto; }
+.pick { border: 0; padding: 0; margin: 0 0 .6em; display: flex; justify-content: center; align-items: center; gap: .4em; }
+.pick legend { float: left; margin-right: .6em; color: #cdc394; }
+.pick label { position: relative; padding: .4em 1.2em; border-radius: .25em; background: var(--olive-deep); font-weight: 700; cursor: pointer; }
+.pick input { position: absolute; opacity: 0; inset: 0; } .pick label:hover { background: #1b1e11; } .pick label:has(:checked) { background: var(--amber); color: var(--ink); } .pick label:has(:focus-visible) { outline: .18em solid var(--amber); outline-offset: .12em; }
+#menu-top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2em 2.5em; margin-bottom: .5em; } #menu-top .pick { margin: 0; }
+#purse { display: flex; justify-content: center; align-items: center; gap: 1em; } #purse[hidden] { display: none; } #purse b { color: var(--amber); font-size: 1.25em; }
+#purse button, #to-guide { padding: .3em 1.1em; border-radius: .25em; font-weight: 700; background: var(--olive-deep); } #purse button:hover, #to-guide:hover { background: #1b1e11; } #purse .ready { background: var(--amber); color: var(--ink); } #purse .ready:hover { background: #ffbd5e; }
+.stars { color: var(--amber); letter-spacing: .05em; } .stars i { font-style: normal; color: #6f7350; }
+#list button:disabled { cursor: not-allowed; } #list button:disabled:hover { border-color: var(--ink); } #list button:disabled img { filter: grayscale(1) brightness(.45); } #list button:disabled b { color: #a49d76; }
+#list { display: flex; flex-wrap: wrap; gap: .8em; justify-content: center; max-width: 56em; }
+#list button { width: 17.6em; text-align: left; background: var(--olive-deep); border: .15em solid var(--ink); border-radius: .4em; padding: 0; overflow: hidden; }
+#list button:hover { border-color: var(--amber); }
+#list img { display: block; width: 100%; aspect-ratio: 9 / 4; object-fit: cover; }
+#list b { display: block; font: 400 1.35em/1.1 "Saira Stencil One", sans-serif; padding: .5em .6em 0; } #list button > span { display: block; padding: .15em .8em 0; color: #cdc394; } #list button > span:last-child { padding-bottom: .7em; color: var(--sand); font-weight: 700; }
+
+#onward[hidden] { display: none; } #end:has(#onward:not([hidden])) #again { margin-left: .5em; }
+
+#workshop { max-width: 58em; padding: 1.2em 2em 1.5em; } #workshop h1 { font-size: 2.1em; } #workshop p { font-size: 1.05em; margin-bottom: .8em; color: #cdc394; }
+#upgrades { list-style: none; padding: 0; margin-bottom: 1.1em; text-align: left; } #upgrades li { display: grid; grid-template-columns: 9em 1fr auto 9em; align-items: center; gap: 0 1.2em; padding: .55em 0; border-top: .1em solid var(--ink); }
+#upgrades b { font: 400 1.15em/1.1 "Saira Stencil One", sans-serif; } #upgrades button { padding: .4em .8em; border-radius: .25em; font-weight: 700; background: var(--amber); color: var(--ink); } #upgrades button:hover:not(:disabled) { background: #ffbd5e; } #upgrades button:disabled { background: var(--olive-deep); color: #b9b083; }
+.steps { display: flex; gap: .3em; } .steps i { width: 1em; height: 1em; border: .14em solid var(--amber); border-radius: .15em; } .steps .on { background: var(--amber); }
+#workshop-reset:disabled { color: #8a8462; }
+
+#guide { width: min(74em, 96vw); height: min(48em, 94vh); padding: 1em 1.4em 1.2em; text-align: left; overflow: hidden; } #guide[open] { display: grid; grid-template: auto 1fr / 14.5em 1fr; gap: .8em 1.4em; }
+#guide-top { grid-column: 1 / 3; display: flex; align-items: center; gap: 1.5em; } #guide-top h1 { font-size: 2em; margin: 0; } #guide-top .pick { margin: 0 auto 0 0; } .pick legend, #guide-list legend { white-space: nowrap; } #guide-pages legend, #guide-list legend, #mode legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#guide-close { padding: .4em 1.2em; border-radius: .25em; font-weight: 700; background: var(--amber); color: var(--ink); }
+#guide-list { border: 0; padding: .2em; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: .2em; } #guide-list[hidden] { display: none; } #guide-list label { position: relative; flex: none; display: flex; align-items: center; gap: .6em; padding: .2em .6em; border-radius: .25em; font-weight: 700; cursor: pointer; line-height: 1.1; }
+#guide-list input { position: absolute; opacity: 0; } #guide-list img { width: 2.4em; height: 2.4em; } #guide-list label:hover { background: #ffffff14; } #guide-list label:has(:checked) { background: var(--sand); color: var(--ink); } #guide-list label:has(:focus-visible) { outline: .18em solid var(--amber); }
+#guide-body { overflow-y: auto; background: #20241580; border-radius: .4em; padding: 1em 1.3em; line-height: 1.35; user-select: text; } #guide-list[hidden] + #guide-body { grid-column: 1 / 3; }
+#guide-body header { display: flex; align-items: center; gap: 1em; margin-bottom: .6em; } #guide-body header img { width: 6em; height: 6em; } #guide-body h2 { font: 400 1.9em/1.1 "Saira Stencil One", sans-serif; } #guide-body p { font-size: 1.12em; margin: 0 0 .4em; max-width: 72ch; } #guide-body .reach { color: var(--amber); font-weight: 700; margin: .15em 0 0; }
+#guide-body h3 { font-size: 1.12em; margin: 1em 0 .4em; } #guide-body dd { margin: 0; } #guide-body .ways, #guide-body .rules, #guide-body .stats { display: grid; grid-template-columns: max-content 1fr; gap: .3em 1.2em; font-size: 1.08em; } #guide-body dt { font-weight: 700; } #guide-body .rules { gap: .8em 1.6em; max-width: 90ch; } #guide-body .rules dt { color: var(--amber); }
+.versus, .best { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5em, 1fr)); gap: .2em 1.6em; } .versus li, .best li { display: flex; align-items: center; gap: .6em; } .versus img { width: 2.2em; height: 2.2em; rotate: -90deg; } .best img { width: 3em; height: 3em; } .versus li > span:nth-child(2) { flex: 1; }
+.rate { display: flex; gap: .2em; } .rate i { width: 1.15em; height: .6em; border: .1em solid #8a8462; } .rate[data-n="1"] i:nth-child(-n+1) { background: var(--red); border-color: var(--red); } .rate[data-n="2"] i:nth-child(-n+2) { background: var(--amber); border-color: var(--amber); } .rate[data-n="3"] i { background: #8fc24a; border-color: #8fc24a; }
+.wide-table { overflow-x: auto; } #guide-body table { border-collapse: collapse; font-variant-numeric: tabular-nums; } #guide-body th, #guide-body td { padding: .25em .9em; text-align: right; border-top: .08em solid #565b3c; white-space: nowrap; } #guide-body thead th { text-align: center; border: 0; } #guide-body tbody th { text-align: left; font-weight: 500; color: #cdc394; } #guide-body thead .way { color: var(--amber); } #guide-body thead img { display: block; width: 3.6em; height: 3.6em; margin: auto; } #guide-body tr > :nth-child(4), #guide-body tr > :nth-child(6) { border-left: .08em solid #565b3c; } #guide-body thead tr:first-child > * { border-left: 0 !important; }
+
+#install[hidden], #offer [hidden] { display: none; } #install { margin: .9em 0 0 !important; }
+#offer { max-width: 34em; } #offer img { border-radius: 20px; } #offer h1 { font-size: 1.9em; margin-top: .3em; } #offer-steps { text-align: left; width: fit-content; margin: 0 auto 1em; padding-left: 1.4em; font-size: 1.15em; line-height: 1.5; }
+
+/* Touch: no hover, no zoom buttons, the turret waits for a button before it is built. */
+.tiny, #mute { display: none; } #full[hidden] { display: none; }
+button, label { touch-action: manipulation; }
+#place { position: absolute; left: 50%; bottom: 8em; translate: -50%; display: flex; gap: .5em; } #place[hidden] { display: none; }
+#place button { min-height: 48px; padding: .4em 1.3em; border: .12em solid var(--ink); border-radius: .4em; font-weight: 700; background: var(--olive); box-shadow: 0 .25em .9em #0009; white-space: nowrap; } #place #drop { background: var(--amber); color: var(--ink); }
+@media (pointer: coarse) {
+  html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .wide, #out, #in { display: none; } .tiny { display: inline; }
+  #tools > button, #controls button { min-width: 44px !important; } #tools > *, #controls button, #panel button, #hard label, .pick label, #purse button, #to-guide, #upgrades button, #guide-close, dialog > button { min-height: 44px; } #hard label, .pick label { display: inline-flex; align-items: center; }
+  #shop button::before { content: none; }
+}
+/* Phones, lying or standing. The same tests as `small` in main.js. */
+@media (pointer: coarse) and (max-height: 540px), (pointer: coarse) and (max-width: 700px) {
+  #stage { --u: 13px; --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
+  #tools label { display: none; } #mute { display: block; } #tools #mute[aria-pressed=true] { background: none; color: inherit; } #mute[aria-pressed=false] { color: #a49d76; text-decoration: line-through; }
+  #tools { right: var(--r); top: var(--t); } #tools > * { padding: .2em .75em; }
+  #status { top: var(--t); left: calc(var(--l) + 10.3em); translate: none; } #status p:last-child span { display: none; } #status p { min-width: 0; padding: .3em .7em; gap: .35em; } #status b { font-size: 1.25em; }
+  #mini-box { width: 10em; } #mini-box[data-at=ss] { left: var(--l); top: var(--t); } #mini-box button { min-height: 44px; min-width: 44px; opacity: .85; }
+  #shop { left: var(--l); padding-bottom: var(--b); max-width: calc(100% - var(--l) - var(--r) - 18.6em); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  #shop button { flex: none; width: 52px; min-height: 56px; padding: .1em 0 .2em; touch-action: pan-x; } #shop .name { display: none; } #shop img { width: 50px; height: 38px; object-fit: cover; } #shop .cost { font-size: 1.1em; }
+  #controls { right: var(--r); padding-bottom: var(--b); } #controls button { min-width: 0; padding: .3em .6em; min-height: 56px; } #pause { width: 5.2em; } #speed { width: 3em; } #next { width: 10em; min-width: 0 !important; } #next b { font-size: 1em; }
+  #dock { right: var(--r); bottom: calc(62px + var(--b)); } #coming { max-width: 17em; } #coming img { width: 1.9em; height: 1.9em; } #coming .boss img { width: 2.3em; height: 2.3em; }
+  #boss { width: 20em; top: calc(2.6em + var(--t)); }
+  #toast { bottom: auto; top: calc(4.2em + var(--t)); font-size: 13px !important; max-width: 30em; width: max-content; text-align: center; }
+  #stage:has(#boss:not([hidden])) #toast { top: calc(6em + var(--t)); }
+  #place { bottom: calc(68px + var(--b)); }
+  #panel { left: calc(var(--l) + 8px); top: auto; bottom: calc(66px + var(--b)); width: 17em; max-height: calc(100% - 66px - 3.6em - var(--b) - var(--t)); overflow-y: auto; touch-action: pan-y; padding: .5em .7em .6em; }
+  #panel.right { left: auto; right: calc(var(--r) + 8px); }
+  #panel h2 { font-size: 1.1em; } #upgrade, #sell { align-items: center; } #panel dl { margin-bottom: .4em; } #panel:has(#ways:not([hidden])) dl { display: none; }
+  #stage:has(#panel:not([hidden])) #coming { display: none; }
+  dialog { padding: 1em 1.2em; max-width: calc(100vw - 1em); max-height: calc(100dvh - 1em); overflow: auto; } dialog h1 { font-size: 2em; } dialog p { font-size: 1.05em; margin-bottom: .7em; } #end-medal { font-size: 3em; } #end-stats { font-size: 1em; margin-bottom: .8em; }
+  #upgrades li { grid-template-columns: 1fr auto; gap: .2em .8em; } #upgrades li > span:nth-child(2) { grid-column: 1; grid-row: 2; } #upgrades .steps { grid-column: 2; grid-row: 1; justify-content: end; } #upgrades button { grid-column: 2; grid-row: 2; min-width: 7em; } #workshop { padding: .8em 1.1em 1em; }
+  #guide { width: calc(100vw - 1em); height: calc(100dvh - 1em); padding: .6em .8em; } #guide[open] { grid-template: auto auto 1fr / 1fr; gap: .4em; } #guide-top { grid-column: 1; gap: .6em; } #guide-title { display: none; } #guide-list { flex-direction: row; overflow: auto hidden; scrollbar-width: none; } #guide-list label { min-height: 44px; } #guide-list span { white-space: nowrap; } #guide-body, #guide-list[hidden] + #guide-body { grid-column: 1; padding: .7em .8em; } #guide-body header img { width: 4em; height: 4em; } #guide-body .ways, #guide-body .rules { grid-template-columns: 1fr; gap: .1em; } #guide-body .rules dd { margin-bottom: .6em; }
+  #menu { padding: .8em 1em; } #menu h1 { font-size: 1.5em; } .pick { margin-bottom: .4em; } .pick label { padding: .2em .8em; } #list { gap: .6em; } #list button { width: 16em; }
+}
+@media (pointer: coarse) and (max-width: 700px) and (orientation: portrait) {
+  #status { left: 0; right: 0; justify-content: space-between; border-radius: 0; border-width: 0 0 .12em; } #status p { flex: auto; } #status p:last-child span { display: inline; }
+  #tools { top: calc(2.6em + var(--t)); } #tools > * { padding: .2em .55em; } #mini-box[data-at=ss] { top: calc(2.6em + var(--t)); }
+  #full { display: none; }
+  #shop { left: 0; right: 0; max-width: none; border-radius: 0; border-right: 0; } #shop button { flex: 1 0 44px; width: auto; }
+  #controls { bottom: calc(64px + var(--b)); padding-bottom: 0; border-radius: .5em 0 0 .5em; border-bottom-width: .12em; }
+  #dock { bottom: calc(130px + var(--b)); } #place { bottom: calc(134px + var(--b)); } #toast { top: calc(11em + var(--t)); max-width: 90vw; }
+  #boss { top: calc(7em + var(--t)); } #stage:has(#boss:not([hidden])) #toast { top: calc(14em + var(--t)); }
+  #panel, #panel.right { left: 8px; right: 8px; width: auto; bottom: auto; top: calc(6.4em + var(--t)); max-height: 45%; } #panel.low { top: auto; bottom: calc(130px + var(--b)); } #panel dl { grid-template-columns: 1fr auto 1fr auto; column-gap: 1em; }
+  #list button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }

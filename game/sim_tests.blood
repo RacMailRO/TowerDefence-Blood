@@ -1,0 +1,516 @@
+namespace td
+
+/// One steep patch, 500 to 520 across and 500 to 520 down.
+fn hill() -> Vec<u32> {
+    let g = Vec.filled<u32>(1500, 0)
+    g[25 * 50 + 25] = 1
+    g
+}
+
+fn six(v: f32) -> Vec<f32> { [v, v, v, v, v, v] }
+
+fn arm(cost: u32, range: f32, damage: f32, interval: f32) -> TowerDef {
+    TowerDef {
+        cost: [cost, 50, 50, 50, 60, 60], work: six(2.0), range: six(range), damage: six(damage), interval: six(interval), splash: six(0.0), slow: six(1.0),
+        slow_time: 1.0, turn: 20.0, pierce: six(0.0), stun: six(0.0), power: six(1.0),
+    }
+}
+
+fn foe(hp: f32, speed: f32, armor: f32, bounty: u32, lives: u32) -> EnemyDef {
+    EnemyDef { hp, speed, armor, bounty, lives, radius: 9.0, spread: 0.0, fly: 0, boss: 0, shield: 0.0, recharge: 5.0, heal: 0.0, reach: 0.0, brood: 0, brood_count: 0, brood_every: 0.0, cargo: 0, cargo_count: 0, jam: 0.0, jam_every: 0.0, stealth: 0.0 }
+}
+
+const FLYER: u32 = 2
+const MEDIC: u32 = 3
+const GUARD: u32 = 4
+const BOSS: u32 = 5
+
+fn arena(move waves: Vec<Vec<Group>>) -> World {
+    let gun = arm(100, 200.0, 10.0, 0.1)
+    gun.damage = [10.0, 20.0, 30.0, 40.0, 30.0, 40.0]
+    let cannon = arm(200, 200.0, 100.0, 1.0)
+    cannon.splash = six(60.0)
+    cannon.power = six(200.0)
+    let cryo = arm(150, 150.0, 0.0, 1.0)
+    cryo.slow = six(0.5)
+    cryo.stun = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0]
+    cryo.power = [1.0, 1.0, 1.0, 1.0, 1.5, 1.5]
+    let laser = arm(100, 200.0, 40.0, 0.1)
+    laser.power = six(3.0)
+    laser.splash = [1.0, 1.0, 1.0, 1.0, 3.0, 5.0]
+    let rocket = arm(100, 300.0, 60.0, 1.0)
+    rocket.splash = six(30.0)
+    rocket.power = six(2.0)
+    let tesla = arm(100, 200.0, 20.0, 0.5)
+    tesla.power = six(4.0)
+    tesla.stun = [0.0, 0.0, 0.0, 0.0, 0.5, 0.5]
+    let flame = arm(100, 150.0, 30.0, 0.1)
+    flame.power = six(12.0)
+    flame.splash = [0.0, 0.0, 12.0, 12.0, 0.5, 0.5]
+    let arty = arm(100, 500.0, 200.0, 1.0)
+    arty.splash = six(90.0)
+    let flak = arm(100, 300.0, 20.0, 0.3)
+    flak.splash = six(60.0)
+    let man = foe(50.0, 100.0, 0.0, 7, 1)
+    let tank = foe(400.0, 50.0, 8.0, 40, 4)
+    let flyer = foe(100.0, 100.0, 0.0, 20, 1)
+    flyer.fly = 1
+    let medic = foe(200.0, 50.0, 0.0, 20, 1)
+    medic.heal = 0.1
+    medic.reach = 150.0
+    let guard = foe(100.0, 50.0, 0.0, 20, 1)
+    guard.shield = 100.0
+    let boss = foe(5000.0, 40.0, 0.0, 300, 5)
+    boss.boss = 1
+    boss.brood_count = 2
+    boss.brood_every = 3.0
+    new_world(Level {
+        w: 1000.0, h: 600.0, seed: 1, money: 1000, lives: 5, road_half: 50.0, top: 0.0, bottom: 600.0, hp_growth: 0.0, pace: 1.0, tunnels: [], par: 60.0, silver: 3,
+        routes: [Route { wave: 1, air: 0, px: [0.0, 500.0, 1000.0], py: [300.0, 300.0, 300.0] }], circles: [Circle { x: 800.0, y: 100.0, r: 40.0 }], rects: [], cell: 20.0, cols: 50, blocked: hill(),
+        waves: move waves, towers: [move gun, move cannon, move cryo, move laser, move rocket, move tesla, move flame, move arty, move flak], enemies: [move man, move tank, move flyer, move medic, move guard, move boss],
+    }, NORMAL)
+}
+
+fn one(kind: u32, count: u32) -> Vec<Vec<Group>> { [[Group { kind, count, gap: 0.2, start: 0.0 }]] }
+
+fn run(mut w: World, seconds: u32) { for _i in 0..seconds * 60 { step(mut w) } }
+
+test "the road is as long as it looks" {
+    let w = arena(one(0, 1))
+    assert (w.ways[0].path.length - 1000.0).abs() < 1.0
+    let p = pose(w.ways[0].path, 250.0)
+    assert (p.x - 250.0).abs() < 1.0 && (p.y - 300.0).abs() < 0.1 && p.dx > 0.99
+}
+
+test "turrets need free ground and money" {
+    let w = arena(one(0, 1))
+    assert build(mut w, MG, 500.0, 300.0) == 1   // on the road
+    assert build(mut w, MG, 800.0, 100.0) == 1   // on an obstacle
+    assert build(mut w, MG, 10.0, 100.0) == 1    // off the map
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    assert w.money == 900
+    assert build(mut w, MG, 340.0, 200.0) == 1   // on another turret
+    w.money = 50
+    assert build(mut w, MG, 600.0, 200.0) == 2
+    assert w.money == 50
+}
+
+test "upgrades cost money and selling returns 70 percent" {
+    let w = arena(one(0, 1))
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    for _i in 0..3u32 {
+        assert upgrade(mut w, 0, 1) == 0
+        run(mut w, 3)
+    }
+    assert w.towers[0].level == 3
+    assert upgrade(mut w, 0, 1) == 1
+    assert w.money == 750
+    assert sell(mut w, 0) == 0
+    assert w.money == 925 && w.towers.is_empty()
+}
+
+test "an undefended base falls" {
+    let w = arena(one(0, 6))
+    assert next_wave(mut w)
+    run(mut w, 14)
+    assert w.lives == 0 && w.state == LOST
+}
+
+test "a defended base wins and earns the bounty" {
+    let w = arena(one(0, 6))
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    assert next_wave(mut w)
+    run(mut w, 14)
+    assert w.state == WON && w.lives == 5 && w.kills == 6
+    assert w.money == 900 + 6 * 7
+}
+
+test "a tank costs more lives" {
+    let w = arena(one(1, 1))
+    assert next_wave(mut w)
+    run(mut w, 22)
+    assert w.lives == 1
+}
+
+test "armour blunts small bullets, not shells" {
+    let w = arena(one(1, 1))
+    assert next_wave(mut w)
+    step(mut w)
+    let before = w.enemies[0].hp
+    hurt(mut w, 0, 10.0, 0.0)
+    assert (before - w.enemies[0].hp - 2.0).abs() < 0.01
+    hurt(mut w, 0, 100.0, 0.0)
+    assert (before - w.enemies[0].hp - 94.0).abs() < 0.01
+}
+
+test "cryo slows and the effect wears off" {
+    let w = arena(one(1, 1))
+    assert build(mut w, CRYO, 200.0, 200.0) == 0
+    assert next_wave(mut w)
+    run(mut w, 4)
+    assert w.enemies[0].slow == 0.5
+    run(mut w, 30)
+    assert w.lives == 1
+    let free = arena(one(1, 1))
+    assert next_wave(mut free)
+    run(mut free, 6)
+    let cold = arena(one(1, 1))
+    assert build(mut cold, CRYO, 200.0, 200.0) == 0
+    assert next_wave(mut cold)
+    run(mut cold, 6)
+    assert cold.enemies[0].dist < free.enemies[0].dist - 40.0
+}
+
+test "a shell hurts the neighbours too" {
+    let w = arena(one(0, 5))
+    assert build(mut w, CANNON, 300.0, 200.0) == 0
+    assert next_wave(mut w)
+    run(mut w, 4)
+    assert w.kills >= 2
+}
+
+test "calling a wave early pays, and not while one is arriving" {
+    let w = arena([[Group { kind: 0, count: 2, gap: 1.0, start: 0.0 }], [Group { kind: 0, count: 1, gap: 1.0, start: 0.0 }]])
+    assert next_wave(mut w)
+    assert !next_wave(mut w)
+    run(mut w, 2)
+    let bonus = early_bonus(w)
+    assert bonus > 0
+    let money = w.money
+    assert next_wave(mut w)
+    assert w.money == money + bonus && w.wave == 2
+}
+
+test "the same moves give the same match" {
+    let a = arena(one(0, 6))
+    let b = arena(one(0, 6))
+    let _ = build(mut a, MG, 300.0, 200.0)
+    let _ = build(mut b, MG, 300.0, 200.0)
+    let _ = next_wave(mut a)
+    let _ = next_wave(mut b)
+    for _i in 0..200u32 {
+        step(mut a)
+        step(mut b)
+        assert a.money == b.money && a.enemies.len() == b.enemies.len()
+    }
+}
+
+test "an upgrade takes time and the turret is silent meanwhile" {
+    let w = arena(one(1, 1))
+    assert build(mut w, MG, 100.0, 200.0) == 0
+    assert next_wave(mut w)
+    run(mut w, 1)
+    assert upgrade(mut w, 0, 1) == 0
+    assert w.money == 850 && w.towers[0].level == 0
+    assert upgrade(mut w, 0, 1) == 3 && w.money == 850
+    let hp = w.enemies[0].hp
+    run(mut w, 1)
+    assert w.towers[0].level == 0 && w.enemies[0].hp == hp
+    run(mut w, 2)
+    assert w.towers[0].level == 1 && w.enemies[0].hp < hp
+}
+
+test "every sound is audible, finite and ends quietly" {
+    for kind in 0..SOUND_COUNT {
+        let out = Vec.filled<f32>(44100 * 7, 0.0)
+        let n = synth(kind, 0, 44100.0, mut out.items.slice_mut(0, 44100 * 7)).to_u64()
+        assert n > 2000
+        let peak: f32 = 0.0
+        for i in 0..n { assert std.f32.is_finite(out[i]); peak = std.f32.max(peak, out[i].abs()) }
+        assert peak > 0.3 && peak <= 1.0
+        if kind != SND_WIND { assert out[n - 1].abs() < 0.02 }
+    }
+}
+
+test "only turrets placed before the first wave stand at once" {
+    let w = arena(one(1, 1))
+    assert build(mut w, MG, 100.0, 200.0) == 0
+    assert w.towers[0].work == 0.0
+    assert next_wave(mut w)
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    assert w.towers[1].work == 2.0
+    assert upgrade(mut w, 1, 1) == 3
+    run(mut w, 1)
+    assert w.towers[1].raising
+    run(mut w, 2)
+    assert !w.towers[1].raising && w.towers[1].level == 0 && w.towers[1].work == 0.0
+}
+
+test "medals follow the lives left" {
+    let w = arena(one(0, 6))
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    assert next_wave(mut w)
+    assert medal(w) == 0
+    run(mut w, 14)
+    assert w.state == WON && medal(w) == 3
+    assert score(w) >= 6 * 70 + 5 * 200
+    w.lives = 3
+    assert medal(w) == 2
+    w.lives = 1
+    assert medal(w) == 1
+    w.state = LOST
+    assert medal(w) == 0 && score(w) == w.points
+}
+
+test "steep ground is not for building" {
+    let w = arena(one(0, 1))
+    assert !site_free(w, 510.0, 510.0)
+    assert site_free(w, 540.0, 510.0)
+}
+
+test "test mode is free but earns nothing" {
+    let w = arena(one(0, 1))
+    w.money = 0
+    assert build(mut w, MG, 300.0, 200.0) == 2
+    set_free(mut w, true)
+    assert build(mut w, MG, 300.0, 200.0) == 0 && w.money == 0
+    set_free(mut w, false)
+    let _ = sell(mut w, 0)
+    assert w.money == 0
+    w.state = WON
+    assert medal(w) == 0
+}
+
+test "difficulty changes the enemy and the purse" {
+    let easy = rules_for(EASY)
+    let hard = rules_for(HARD)
+    assert easy.hp < 1.0 && hard.hp > 1.0 && easy.money > hard.money && easy.rest > hard.rest
+}
+
+/// One turret of a kind and direction at the road, all levels bought, against `count` enemies.
+fn duel(kind: u32, branch: u32, enemy: u32, count: u32, seconds: u32) -> World {
+    let w = arena(one(enemy, count))
+    set_free(mut w, true)
+    let _ = build(mut w, kind, 300.0, 200.0)
+    if branch > 0 {
+        for _i in 0..3u32 { let _ = upgrade(mut w, 0, branch); run(mut w, 3) }
+    }
+    let _ = next_wave(mut w)
+    run(mut w, seconds)
+    w
+}
+
+test "a direction has to be chosen at level 3 and then stays" {
+    let w = arena(one(0, 1))
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    assert upgrade(mut w, 0, 0) == 0
+    run(mut w, 3)
+    assert upgrade(mut w, 0, 0) == 4 && upgrade(mut w, 0, 3) == 4
+    let money = w.money
+    assert upgrade(mut w, 0, 2) == 0 && w.money == money - 60
+    run(mut w, 3)
+    assert w.towers[0].branch == 2 && variant(w.towers[0].level, w.towers[0].branch) == 4
+    assert upgrade(mut w, 0, 1) == 0
+    run(mut w, 3)
+    assert variant(w.towers[0].level, w.towers[0].branch) == 5
+}
+
+test "every weapon stops a squad, in both directions" {
+    for kind in 0..8u32 {
+        if kind == CRYO { continue }
+        for branch in 0..3u32 {
+            let w = duel(kind, branch, 0, 4, 14)
+            assert w.kills >= 1
+        }
+    }
+}
+
+test "deep freeze stops enemies, but not twice in a row" {
+    let w = arena(one(1, 1))
+    assert next_wave(mut w)
+    step(mut w)
+    stop_enemy(mut w, 0, 1.0)
+    let at = w.enemies[0].dist
+    for _i in 0..30u32 { step(mut w) }
+    assert w.enemies[0].dist == at
+    run(mut w, 1)
+    let left = w.enemies[0].stun
+    stop_enemy(mut w, 0, 1.0)
+    assert w.enemies[0].stun == left && w.enemies[0].dist > at
+}
+
+test "brittle enemies take more damage and melted armour stays off" {
+    let w = arena(one(1, 1))
+    assert next_wave(mut w)
+    step(mut w)
+    w.enemies[0].brittle = 1.5
+    let before = w.enemies[0].hp
+    hurt(mut w, 0, 100.0, 1.0)
+    assert (before - w.enemies[0].hp - 150.0).abs() < 0.01
+    w.enemies[0].brittle = 1.0
+    w.enemies[0].melt = 20.0
+    let later = w.enemies[0].hp
+    hurt(mut w, 0, 10.0, 0.0)
+    assert (later - w.enemies[0].hp - 10.0).abs() < 0.01
+}
+
+test "the laser heats up on one target" {
+    let w = duel(LASER, 0, 1, 1, 6)
+    assert w.towers[0].heat > 0.9
+}
+
+test "napalm leaves the ground burning" {
+    let seen = false
+    let w = duel(FLAME, 1, 1, 1, 1)
+    for _i in 0..600u32 { step(mut w); if !w.patches.is_empty() { seen = true } }
+    assert seen
+}
+
+test "guns and flames only hit the ground, flak only the air, the rest both" {
+    for kind in [MG, CANNON, FLAME, ARTY] {
+        let w = arena(one(FLYER, 1))
+        assert build(mut w, kind, 500.0, 400.0) == 0
+        let _ = next_wave(mut w)
+        run(mut w, 11)
+        assert w.kills == 0 && w.lives == 4
+    }
+    for kind in [LASER, ROCKET, TESLA, FLAK] {
+        let w = arena(one(FLYER, 1))
+        assert build(mut w, kind, 500.0, 400.0) == 0
+        let _ = next_wave(mut w)
+        run(mut w, 11)
+        assert w.kills == 1 && w.lives == 5
+    }
+    let w = arena(one(0, 1))
+    assert build(mut w, FLAK, 500.0, 400.0) == 0
+    let _ = next_wave(mut w)
+    run(mut w, 11)
+    assert w.kills == 0
+}
+
+test "a repair vehicle mends others, not itself" {
+    let w = arena([[Group { kind: 1, count: 1, gap: 1.0, start: 0.0 }, Group { kind: MEDIC, count: 2, gap: 0.1, start: 0.0 }]])
+    let _ = next_wave(mut w)
+    run(mut w, 1)
+    for i in 0..3u64 { w.enemies[i].hp = 100.0 }
+    run(mut w, 1)
+    for i in 0..3u64 {
+        let e = w.enemies[i]
+        if e.kind == MEDIC { assert (e.hp - 100.0).abs() < 0.01 } else { assert e.hp > 130.0 && e.hp < 145.0 }   // 10% a second, not 20%
+    }
+}
+
+test "a shield soaks up a whole hit, breaks and comes back" {
+    let w = arena(one(GUARD, 1))
+    let _ = next_wave(mut w)
+    run(mut w, 1)
+    hurt(mut w, 0, 60.0, 0.0)
+    assert w.enemies[0].hp == 100.0 && (w.enemies[0].shield - 40.0).abs() < 0.01
+    hurt(mut w, 0, 500.0, 0.0)
+    assert w.enemies[0].hp == 100.0 && w.enemies[0].shield == 0.0
+    hurt(mut w, 0, 30.0, 0.0)
+    assert w.enemies[0].hp == 70.0
+    run(mut w, 4)
+    assert w.enemies[0].shield == 0.0
+    run(mut w, 5)
+    assert w.enemies[0].shield == 100.0
+}
+
+test "a boss lets out others that pay nothing and shrugs off being stopped" {
+    let w = arena(one(BOSS, 1))
+    let _ = next_wave(mut w)
+    run(mut w, 7)
+    assert w.enemies.len() == 5
+    stop_enemy(mut w, 0, 1.0)
+    assert (w.enemies[0].stun - 0.3).abs() < 0.001
+    let money = w.money
+    for i in 0..w.enemies.len() { if w.enemies[i].kind == 0 { w.enemies[i].hp = -1.0 } }
+    step(mut w)
+    assert w.enemies.len() == 1 && w.money == money && w.kills == 4
+}
+
+test "aircraft keep to their lanes, the rest to the roads" {
+    let w = arena([[Group { kind: FLYER, count: 3, gap: 0.2, start: 0.0 }, Group { kind: 0, count: 3, gap: 0.2, start: 0.0 }]])
+    let lane = build_path([500.0, 400.0, 1000.0], [0.0, 150.0, 300.0])
+    w.ways.push(Way { path: move lane, entry: 0.0, tunnels: [], lead: 300.0, wave: 1, air: true })
+    assert site_free(w, 420.0, 100.0)   // building under a lane is fine
+    let using = way_use(w, 1)
+    assert using[0] == GROUND && using[1] == AIR
+    let _ = next_wave(mut w)
+    run(mut w, 1)
+    assert w.enemies.len() == 6
+    for i in 0..w.enemies.len() { assert (w.enemies[i].route == 1) == (w.enemies[i].kind == FLYER) }
+}
+
+test "nothing reaches into a tunnel, and what drives in comes out" {
+    let w = arena(one(1, 1))
+    w.ways[0].tunnels = [Span { from: 300.0, to: 700.0 }]
+    assert build(mut w, LASER, 560.0, 400.0) == 0
+    assert build(mut w, CRYO, 460.0, 400.0) == 0
+    let _ = next_wave(mut w)
+    run(mut w, 10)   // 500 px along, right in front of both
+    assert w.enemies[0].under && w.enemies[0].hp == 400.0 && w.enemies[0].slow == 1.0
+    run(mut w, 5)
+    assert w.enemies.len() == 0 || (!w.enemies[0].under && w.enemies[0].hp < 400.0)
+}
+
+test "the mountain over a tunnel can be built on" {
+    let w = arena(one(0, 1))
+    w.ways[0].tunnels = [Span { from: 300.0, to: 700.0 }]
+    assert build(mut w, 0, 500.0, 300.0) == 0 && w.towers[0].high
+    assert build(mut w, 0, 150.0, 300.0) == 1 && build(mut w, 0, 340.0, 300.0) == 1
+    assert build(mut w, 0, 150.0, 420.0) == 0 && !w.towers[1].high
+}
+
+test "a second road opens at its wave and takes its share" {
+    let w = arena([[Group { kind: 0, count: 4, gap: 0.2, start: 0.0 }], [Group { kind: 0, count: 4, gap: 0.2, start: 0.0 }]])
+    let side = build_path([500.0, 500.0, 1000.0], [0.0, 200.0, 300.0])
+    w.ways.push(Way { path: move side, entry: 0.0, tunnels: [], lead: 300.0, wave: 2, air: false })
+    assert !site_free(w, 500.0, 100.0)   // no building on either road
+    let _ = next_wave(mut w)
+    run(mut w, 2)
+    for i in 0..w.enemies.len() { assert w.enemies[i].route == 0 }
+    w.enemies = []
+    let _ = next_wave(mut w)
+    run(mut w, 2)
+    let side_count: u32 = 0
+    for i in 0..w.enemies.len() { side_count += w.enemies[i].route }
+    assert w.enemies.len() == 4 && side_count == 2
+}
+
+test "a jammer switches turrets off, a carrier lets its men out, a ghost needs to be found" {
+    let w = arena(one(1, 1))
+    w.level.enemies[1].jam = 2.0
+    w.level.enemies[1].jam_every = 4.0
+    w.level.enemies[1].reach = 300.0
+    assert build(mut w, MG, 100.0, 400.0) == 0
+    let _ = next_wave(mut w)
+    run(mut w, 2)
+    step(mut w)
+    assert w.towers[0].jam > 1.5
+    let hp = w.enemies[0].hp
+    run(mut w, 1)
+    assert w.enemies[0].hp == hp
+    let c = arena(one(1, 1))
+    c.level.enemies[1].cargo_count = 3
+    let _ = next_wave(mut c)
+    run(mut c, 1)
+    c.enemies[0].hp = 0.0
+    step(mut c)
+    assert c.enemies.len() == 3 && c.enemies[0].kind == 0 && c.enemies[0].poor
+    let g = arena(one(1, 1))
+    g.level.enemies[1].stealth = 80.0
+    assert build(mut g, MG, 200.0, 400.0) == 0
+    let _ = next_wave(mut g)
+    run(mut g, 1)   // in range, but not close enough to be seen
+    assert g.enemies[0].veiled && g.enemies[0].hp == 400.0
+    hurt(mut g, 0, 20.0, 1.0)
+    run(mut g, 1)
+    assert !g.enemies[0].veiled && g.enemies[0].hp < 380.0
+}
+
+test "the endless mode keeps making stronger waves and gives medals for how far you got" {
+    let w = arena(one(0, 1))
+    w.endless = true
+    for n in 2..40u32 {
+        let plan = wave_plan(w, n)
+        assert !plan.is_empty()
+        for g in 0..plan.len() { assert plan[g].count > 0 && plan[g].count <= 90 && plan[g].gap > 0.0 }
+    }
+    w.wave = 1
+    assert can_call(w) && medal(w) == 0
+    w.wave = 3
+    assert medal(w) == 3
+    w.endless = false
+    assert wave_plan(w, 2).is_empty()
+}

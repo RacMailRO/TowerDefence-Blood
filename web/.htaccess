@@ -1,0 +1,17 @@
+# For the cPanel server: the right types, compression, and a fresh check for changed files.
+AddType application/wasm .wasm
+AddType image/webp .webp
+AddType font/woff2 .woff2
+AddType application/manifest+json .webmanifest
+AddDefaultCharset utf-8
+Options -Indexes
+DirectoryIndex index.html
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/wasm application/json application/manifest+json text/html text/css text/javascript application/javascript
+</IfModule>
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>
+<FilesMatch "^\.publicat\.json$">
+  Require all denied
+</FilesMatch>

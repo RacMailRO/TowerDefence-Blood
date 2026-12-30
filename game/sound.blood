@@ -1,0 +1,220 @@
+/// Every sound in the game, computed sample by sample when the page loads. No recordings.
+namespace td
+
+pub const SND_MG: u32 = 0
+pub const SND_CANNON: u32 = 1
+pub const SND_HIT: u32 = 2
+pub const SND_BOOM: u32 = 3
+pub const SND_CRYO: u32 = 4
+pub const SND_BUILD: u32 = 5
+pub const SND_WORK: u32 = 6
+pub const SND_READY: u32 = 7
+pub const SND_SELL: u32 = 8
+pub const SND_WAVE: u32 = 9
+pub const SND_LEAK: u32 = 10
+pub const SND_WON: u32 = 11
+pub const SND_LOST: u32 = 12
+pub const SND_DENIED: u32 = 13
+pub const SND_WIND: u32 = 14
+pub const SND_HEAVY: u32 = 15
+pub const SND_LASER: u32 = 16
+pub const SND_ROCKET: u32 = 17
+pub const SND_TESLA: u32 = 18
+pub const SND_FLAME: u32 = 19
+pub const SND_ARTY: u32 = 20
+pub const SND_BOSS: u32 = 21
+pub const SND_SHIELD: u32 = 22
+pub const SND_JAM: u32 = 23
+pub const SND_FLAK: u32 = 24
+pub const SOUND_COUNT: u32 = 21
+
+/// Two-pole filter; `low` and `band` hold its state.
+@derive(Copy)
+struct Filter { low: f32, band: f32 }
+
+fn Filter.run(mut f: Filter, x: f32, cutoff: f32, damp: f32, rate: f32) -> f32 {
+    let g = std.f32.min(2.0 * std.f32.sin(std.f32.PI * std.f32.min(cutoff / rate, 0.16)), 0.95)
+    f.low += g * f.band
+    let high = x - f.low - damp * f.band
+    f.band += g * high
+    f.low
+}
+
+fn decay(t: f32, time: f32) -> f32 { std.f32.exp(0.0 - t / time) }
+
+fn tone(phase: f32) -> f32 { std.f32.sin(phase * std.f32.TAU) }
+
+/// Phase of a tone that falls from `from` to `to` Hz with time constant `time`.
+fn drop(t: f32, from: f32, to: f32, time: f32) -> f32 { to * t + (from - to) * time * (1.0 - decay(t, time)) }
+
+/// A struck piece of metal: uneven partials, the high ones fading first.
+fn clank(t: f32, base: f32, time: f32) -> f32 {
+    if t < 0.0 { return 0.0 }
+    (tone(t * base) + 0.7 * tone(t * base * 2.76) * decay(t, time * 0.6) + 0.5 * tone(t * base * 5.4) * decay(t, time * 0.35) + 0.35 * tone(t * base * 8.93) * decay(t, time * 0.2)) * decay(t, time)
+}
+
+/// Soft-edged note for the horn and the end tunes.
+fn brass(t: f32, hz: f32, length: f32) -> f32 {
+    if t < 0.0 || t > length { return 0.0 }
+    let sum: f32 = 0.0
+    for k in 1..9u32 { let n = k.to_f32(); sum += tone(t * hz * n) / n * decay(n, 3.5) }
+    sum * std.f32.min(t / 0.04, 1.0) * std.f32.min((length - t) / 0.18, 1.0)
+}
+
+fn seconds(kind: u32) -> f32 {
+    match kind {
+        0 => 0.16
+        1 => 1.1
+        2 => 1.0
+        3 => 2.2
+        4 => 0.9
+        5 => 0.5
+        6 => 0.5
+        7 => 0.8
+        8 => 0.5
+        9 => 1.9
+        10 => 0.6
+        11 => 2.6
+        12 => 2.8
+        13 => 0.22
+        14 => 6.0
+        15 => 0.4
+        16 => 0.42
+        17 => 1.3
+        18 => 0.45
+        19 => 0.55
+        20 => 1.6
+        21 => 2.8
+        22 => 0.7
+        23 => 0.9
+        24 => 0.5
+        _ => 0.0
+    }
+}
+
+/// Loudness that each sound is levelled to.
+fn level_of(kind: u32) -> f32 { if kind == SND_WIND { 0.5 } else if kind == SND_MG || kind == SND_LASER || kind == SND_FLAME { 0.8 } else { 0.95 } }
+
+/// Fills `out` with one take of a sound (takes differ slightly) and returns its length in samples.
+pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
+    let n = std.num.min((seconds(kind) * rate).to_u64(), out.len())
+    if n == 0 { return 0 }
+    let rng = Rng { s: 7919 * (take + 1) + kind * 104729 + 1 }
+    let bend = 1.0 + (take.to_f32() - 1.0) * 0.06
+    let a = Filter { low: 0.0, band: 0.0 }
+    let b = Filter { low: 0.0, band: 0.0 }
+    let peak: f32 = 0.0001
+    for i in 0..n {
+        let t = i.to_f32() / rate
+        let noise = rng.next() * 2.0 - 1.0
+        let v = match kind {
+            0 => {
+                let body = a.run(noise, 3200.0 * bend, 0.7, rate)
+                body * decay(t, 0.018) * 1.3 + tone(drop(t, 210.0 * bend, 85.0, 0.02)) * decay(t, 0.03) * 0.8
+            }
+            1 => {
+                let crack = noise * decay(t, 0.006)
+                let body = a.run(noise, 260.0 + 2200.0 * decay(t, 0.05), 0.8, rate)
+                crack * 0.6 + body * decay(t, 0.16) * 1.1 + tone(drop(t, 135.0 * bend, 42.0, 0.07)) * decay(t, 0.24) * 1.3
+            }
+            2 => {
+                let body = a.run(noise, 180.0 + 2600.0 * bend * decay(t, 0.09), 0.7, rate)
+                body * decay(t, 0.2) * 1.4 + tone(drop(t, 90.0, 34.0, 0.09)) * decay(t, 0.22)
+            }
+            3 => {
+                let body = a.run(noise, 110.0 + 2400.0 * bend * decay(t, 0.13), 0.7, rate)
+                let rumble = b.run(noise, 95.0, 0.6, rate)
+                body * decay(t, 0.34) * 1.3 + rumble * decay(t, 0.7) * 2.2 + tone(drop(t, 75.0, 27.0, 0.14)) * decay(t, 0.45) * 1.2
+            }
+            4 => {
+                let _ = a.run(noise, 5200.0 - 3600.0 * std.f32.min(t / 0.6, 1.0), 0.35, rate)
+                let glass = tone(t * 2093.0 * bend) + 0.6 * tone(t * 3136.0 * bend) + 0.4 * tone(t * 4699.0 * bend)
+                a.band * std.f32.min(t / 0.05, 1.0) * decay(t, 0.22) * 0.55 + glass * decay(t, 0.13) * 0.16
+            }
+            5 => clank(t, 310.0 * bend, 0.09) * 0.6 + tone(drop(t, 120.0, 55.0, 0.04)) * decay(t, 0.08) + noise * decay(t, 0.01) * 0.4
+            6 => {
+                let turn = (t / 0.09).floor()
+                let u = t - turn * 0.09
+                let on: f32 = if turn < 4.0 { 1.0 } else { 0.0 }
+                (clank(u, 1150.0 * bend + turn * 45.0, 0.012) * 0.6 + noise * decay(u, 0.004)) * on * decay(t, 0.5)
+            }
+            7 => clank(t, 392.0, 0.2) * 0.6 + clank(t - 0.12, 587.0, 0.22) * 0.8
+            8 => clank(t, 1320.0, 0.08) * 0.5 + clank(t - 0.07, 1760.0, 0.12) * 0.7
+            9 => brass(t, 110.0, 1.7) + brass(t, 164.8, 1.7) * 0.8 + brass(t - 0.05, 110.7, 1.6) * 0.7
+            10 => {
+                let first = t < 0.25
+                let u = if first { t } else { t - 0.28 }
+                brass(u, if first { 660.0 } else { 494.0 }, 0.24)
+            }
+            11 => brass(t, 196.0, 0.5) + brass(t - 0.22, 246.9, 0.5) + brass(t - 0.44, 293.7, 0.6) + brass(t - 0.7, 392.0, 1.8) + brass(t - 0.7, 246.9, 1.8) * 0.7 + brass(t - 0.7, 98.0, 1.8) * 0.8
+            12 => brass(t, 220.0, 0.7) + brass(t - 0.5, 207.7, 0.7) + brass(t - 1.0, 174.6, 1.7) + brass(t - 1.0, 130.8, 1.7) * 0.8 + brass(t - 1.0, 87.3, 1.7) * 0.8
+            13 => brass(t, 130.0, 0.2)
+            15 => {
+                let body = a.run(noise, 700.0 + 2600.0 * decay(t, 0.02), 0.7, rate)
+                body * decay(t, 0.055) * 1.3 + tone(drop(t, 170.0 * bend, 55.0, 0.03)) * decay(t, 0.09) * 1.2
+            }
+            16 => {   // two detuned hums that beat against each other
+                let edge = std.f32.min(t / 0.03, 1.0) * std.f32.min((0.42 - t) / 0.12, 1.0)
+                let hum = tone(t * 220.0 * bend) + 0.7 * tone(t * 331.5 * bend) + 0.45 * tone(t * 887.0 * bend) + 0.25 * tone(t * 1771.0 * bend)
+                (hum * 0.5 + a.run(noise, 5200.0, 0.4, rate) * 0.12) * edge
+            }
+            17 => {
+                let body = a.run(noise, 500.0 + 2900.0 * std.f32.min(t / 0.12, 1.0) * decay(t, 0.5), 0.6, rate)
+                body * std.f32.min(t / 0.03, 1.0) * decay(t, 0.32) * 1.2 + tone(drop(t, 95.0, 50.0, 0.1)) * decay(t, 0.1) * 0.7
+            }
+            18 => {   // torn, crackling buzz
+                let gate: f32 = if tone(t * 61.0 * bend) + 0.6 * tone(t * 143.0) > 0.1 { 1.0 } else { 0.15 }
+                let _ = a.run(noise, 4300.0, 0.3, rate)
+                (a.band * 0.7 + noise * 0.35 + tone(t * 120.0 * bend) * 0.4) * gate * decay(t, 0.11) + noise * decay(t, 0.004)
+            }
+            19 => {
+                let edge = std.f32.min(t / 0.08, 1.0) * std.f32.min((0.55 - t) / 0.2, 1.0)
+                let flutter = 0.75 + 0.25 * tone(t * 17.0 * bend)
+                a.run(noise, 900.0 * bend, 0.8, rate) * edge * flutter + b.run(noise, 160.0, 0.6, rate) * edge * 1.4
+            }
+            20 => {
+                let body = a.run(noise, 140.0 + 1500.0 * bend * decay(t, 0.07), 0.7, rate)
+                noise * decay(t, 0.008) * 0.5 + body * decay(t, 0.3) * 1.4 + tone(drop(t, 105.0 * bend, 30.0, 0.1)) * decay(t, 0.4) * 1.5
+            }
+            21 => {   // a boss: two low blasts of a horn over a rumble
+                let rumble = b.run(noise, 70.0, 0.6, rate)
+                brass(t, 73.4, 1.0) + brass(t, 77.8, 1.0) * 0.7 + brass(t - 1.1, 65.4, 1.6) + brass(t - 1.1, 98.0, 1.6) * 0.8 + brass(t - 1.1, 69.3, 1.6) * 0.6 + rumble * decay(t, 1.2) * 1.5
+            }
+            22 => {   // a shield giving way: glass and a falling hum
+                let glass = tone(t * 1760.0) + 0.7 * tone(t * 2489.0) + 0.5 * tone(t * 3951.0)
+                glass * decay(t, 0.12) * 0.3 + tone(drop(t, 620.0, 90.0, 0.12)) * decay(t, 0.2) * 0.8 + a.run(noise, 3800.0, 0.5, rate) * decay(t, 0.08) * 0.6
+            }
+            23 => {   // a jammer: a dull thud and a whine that sinks as the turrets lose power
+                let whine = tone(drop(t, 1500.0, 110.0, 0.28)) * (0.6 + 0.4 * tone(t * 37.0))
+                tone(drop(t, 160.0, 45.0, 0.05)) * decay(t, 0.12) * 1.2 + whine * decay(t, 0.3) * 0.7 + a.run(noise, 2600.0, 0.4, rate) * decay(t, 0.07) * 0.5
+            }
+            24 => {   // flak: a sharp double knock
+                let body = a.run(noise, 900.0 + 2400.0 * bend * decay(t, 0.03), 0.7, rate)
+                let late = std.f32.max(t - 0.09, 0.0)
+                body * (decay(t, 0.04) + (if t > 0.09 { decay(late, 0.07) * 0.8 } else { 0.0 })) * 1.3 + tone(drop(t, 230.0 * bend, 80.0, 0.03)) * decay(t, 0.05)
+            }
+            _ => {
+                // gusts repeat exactly after 6 s
+                let gust = 0.6 + 0.25 * tone(t / 6.0) + 0.15 * tone(t / 2.0 + 0.3)
+                a.run(noise, 240.0 + 260.0 * gust, 0.9, rate) * gust
+            }
+        }
+        out[i] = v
+    }
+    if kind == SND_WIND {   // blend the tail into the head so the loop has no seam
+        let blend = n / 6
+        let keep = n - blend
+        for i in 0..blend {
+            let k = i.to_f32() / blend.to_f32()
+            out[i] = out[i] * std.f32.sqrt(k) + out[keep + i] * std.f32.sqrt(1.0 - k)
+        }
+        n = keep
+    } else {
+        let fade = std.num.min(n / 5, (rate * 0.06).to_u64())
+        for i in 0..fade { out[n - 1 - i] = out[n - 1 - i] * i.to_f32() / fade.to_f32() }
+    }
+    for i in 0..n { peak = std.f32.max(peak, out[i].abs()) }
+    let gain = level_of(kind) / peak
+    for i in 0..n { out[i] = out[i] * gain }
+    n.to_u32()
+}

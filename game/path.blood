@@ -1,0 +1,94 @@
+/// The road: a Catmull-Rom curve through the level's control points, walked by distance.
+/// art/mapgen.py samples the same curve when it paints the asphalt.
+namespace td
+
+const STEPS: u64 = 24
+
+@derive(Copy)
+pub struct Pose { pub x: f32, pub y: f32, pub dx: f32, pub dy: f32 }
+
+pub struct Path { xs: Vec<f32>, ys: Vec<f32>, at: Vec<f32>, pub length: f32 }
+
+fn cr(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 {
+    0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
+}
+
+pub fn build_path(px: [f32], py: [f32]) -> Path {
+    let xs: Vec<f32> = []
+    let ys: Vec<f32> = []
+    let last = px.len() - 1
+    for i in 0..last {
+        let p = if i == 0 { 0 } else { i - 1 }
+        let q = if i + 2 > last { last } else { i + 2 }
+        for k in 0..STEPS {
+            let t = k.to_f32() / STEPS.to_f32()
+            xs.push(cr(px[p], px[i], px[i + 1], px[q], t))
+            ys.push(cr(py[p], py[i], py[i + 1], py[q], t))
+        }
+    }
+    xs.push(px[last])
+    ys.push(py[last])
+    let at: Vec<f32> = [0.0]
+    let sum: f32 = 0.0
+    for i in 1..xs.len() {
+        sum += std.f32.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+        at.push(sum)
+    }
+    Path { xs: move xs, ys: move ys, at: move at, length: sum }
+}
+
+/// Position and unit direction at distance `d` from the start.
+pub fn pose(p: Path, d: f32) -> Pose {
+    let lo: u64 = 0
+    let hi = p.at.len() - 1
+    while hi - lo > 1 {
+        let m = (lo + hi) / 2
+        if p.at[m] <= d { lo = m } else { hi = m }
+    }
+    let seg = std.f32.max(p.at[hi] - p.at[lo], 0.001)
+    let t = std.f32.clamp((d - p.at[lo]) / seg, 0.0, 1.0)
+    let dx = p.xs[hi] - p.xs[lo]
+    let dy = p.ys[hi] - p.ys[lo]
+    Pose { x: p.xs[lo] + dx * t, y: p.ys[lo] + dy * t, dx: dx / seg, dy: dy / seg }
+}
+
+/// How far along the road the point closest to (x, y) is.
+pub fn along(p: Path, x: f32, y: f32) -> f32 {
+    let best: f32 = 1000000.0
+    let at: f32 = 0.0
+    let d: f32 = 0.0
+    while d <= p.length {
+        let q = pose(p, d)
+        let off = std.f32.hypot(q.x - x, q.y - y)
+        if off < best { best = off; at = d }
+        d += 4.0
+    }
+    at
+}
+
+/// Shortest distance from a point to the road's centre line.
+pub fn road_distance(p: Path, x: f32, y: f32) -> f32 {
+    let best: f32 = 1000000.0
+    for i in 1..p.xs.len() {
+        let ax = p.xs[i - 1]
+        let ay = p.ys[i - 1]
+        let dx = p.xs[i] - ax
+        let dy = p.ys[i] - ay
+        let t = std.f32.clamp(((x - ax) * dx + (y - ay) * dy) / std.f32.max(dx * dx + dy * dy, 0.001), 0.0, 1.0)
+        best = std.f32.min(best, std.f32.hypot(ax + dx * t - x, ay + dy * t - y))
+    }
+    best
+}
+
+/// Shortest distance from a point to the stretch of road between two distances along it.
+pub fn stretch_distance(p: Path, x: f32, y: f32, from: f32, to: f32) -> f32 {
+    let best: f32 = 1000000.0
+    for i in 1..p.xs.len() {
+        if p.at[i] < from || p.at[i - 1] > to { continue }
+        let dx = p.xs[i] - p.xs[i - 1]
+        let dy = p.ys[i] - p.ys[i - 1]
+        let t = std.f32.clamp(((x - p.xs[i - 1]) * dx + (y - p.ys[i - 1]) * dy) / std.f32.max(dx * dx + dy * dy, 0.001), 0.0, 1.0)
+        best = std.f32.min(best, std.f32.hypot(p.xs[i - 1] + dx * t - x, p.ys[i - 1] + dy * t - y))
+    }
+    best
+}

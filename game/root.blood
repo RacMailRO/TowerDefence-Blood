@@ -1,0 +1,271 @@
+/// What the browser can call. JavaScript keeps only the handle that `td_open` returns.
+namespace td
+
+/// 0 means the level data could not be read.
+@export("td_open")
+pub fn td_open(data: [u8], difficulty: u32) -> u64 {
+    let level = std.json.decode_bytes<Level>(data) catch { _ => return 0 }
+    std.hot.box_new<World>(new_world(move level, difficulty))
+}
+
+@export("td_close")
+pub fn td_close(h: u64) -> bool { std.hot.try_box_drop<World>(h) }
+
+/// Runs `count` steps, at most a second's worth, so a bad count can't freeze the page.
+@export("td_step")
+pub fn td_step(h: u64, count: u32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    for _i in 0..(if count > 60 { 60 } else { count }) { step(mut w) }
+}
+
+/// Low 16 bits: sprites under the tree tops. High 16 bits: all sprites.
+@export("td_draw")
+pub fn td_draw(h: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let n = out.len()
+    let (under, all) = draw(w, mut out[0..n])
+    under | (all << 16)
+}
+
+/// Numbers for the interface, in the order that web/main.js reads them.
+@export("td_hud")
+pub fn td_hud(h: u64, mut out: [f32]) -> bool {
+    if out.len() < 40 { return false }
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    out[0] = w.money.to_f32()
+    out[1] = w.lives.to_f32()
+    out[2] = w.wave.to_f32()
+    out[3] = if w.endless { 0.0 } else { w.level.waves.len().to_f32() }
+    out[4] = w.state.to_f32()
+    out[5] = w.countdown
+    out[6] = w.enemies.len().to_f32()
+    out[7] = w.kills.to_f32()
+    out[8] = if can_call(w) { 1.0 } else { 0.0 }
+    out[9] = early_bonus(w).to_f32()
+    out[10] = -1.0
+    out[23] = score(w).to_f32()
+    out[24] = medal(w).to_f32()
+    out[25] = w.clock
+    out[27] = if w.tested { 1.0 } else { 0.0 }
+    let q = pose(w.ways[0].path, w.ways[0].entry)
+    out[28] = q.x
+    out[29] = q.y
+    out[32] = -1.0
+    for j in 0..w.enemies.len() {   // the boss that has come furthest
+        let e = w.enemies[j]
+        if w.level.enemies[e.kind.to_u64()].boss == 0 || (out[32] >= 0.0 && e.dist <= out[35]) { continue }
+        out[32] = e.kind.to_f32()
+        out[33] = std.f32.max(e.hp / e.max_hp, 0.0)
+        out[34] = if e.max_shield > 0.0 { e.shield / e.max_shield } else { -1.0 }
+        out[35] = e.dist
+    }
+    let i = w.selected.to_u64()
+    if i < w.towers.len() {
+        let t = w.towers[i]
+        let k = t.kind.to_u64()
+        let l = variant(t.level, t.branch)
+        out[10] = t.kind.to_f32()
+        out[11] = t.level.to_f32()
+        out[12] = upgrade_cost(w, i, 1).to_f32()
+        out[30] = upgrade_cost(w, i, 2).to_f32()
+        out[22] = l.to_f32()
+        out[31] = t.branch.to_f32()
+        out[13] = sell_value(t).to_f32()
+        out[14] = t.x
+        out[15] = t.y
+        out[16] = w.level.towers[k].damage[l]
+        out[17] = w.level.towers[k].range[l]
+        out[18] = w.level.towers[k].interval[l]
+        out[19] = w.level.towers[k].slow[l]
+        out[20] = t.work
+        out[21] = work_time(w, i)
+        out[26] = if t.raising { 1.0 } else { 0.0 }
+    }
+    true
+}
+
+/// Everything for the small map as (x, y, what) triples: 0 turret, 1 enemy, 2 aircraft, 3 boss, 4 enemy in a tunnel.
+@export("td_radar")
+pub fn td_radar(h: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let most = out.len() / 3
+    let n: u64 = 0
+    for i in 0..w.towers.len() {
+        if n >= most { break }
+        out[n * 3] = w.towers[i].x
+        out[n * 3 + 1] = w.towers[i].y
+        out[n * 3 + 2] = 0.0
+        n += 1
+    }
+    for i in 0..w.enemies.len() {
+        if n >= most { break }
+        let e = w.enemies[i]
+        if e.veiled { continue }
+        let k = e.kind.to_u64()
+        out[n * 3] = e.x
+        out[n * 3 + 1] = e.y
+        out[n * 3 + 2] = if w.level.enemies[k].boss == 1 { 3.0 } else if e.under { 4.0 } else if w.level.enemies[k].fly == 1 { 2.0 } else { 1.0 }
+        n += 1
+    }
+    n.to_u32()
+}
+
+/// Wave `n` as (kind, count) pairs; returns how many.
+@export("td_plan")
+pub fn td_plan(h: u64, n: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let plan = wave_plan(w, n)
+    let k: u64 = 0
+    for g in 0..plan.len() {
+        if k * 2 + 1 >= out.len() { break }
+        out[k * 2] = plan[g].kind.to_f32()
+        out[k * 2 + 1] = plan[g].count.to_f32()
+        k += 1
+    }
+    k.to_u32()
+}
+
+/// Where wave `n` comes onto the map, as (x, y, what) triples: 1 ground, 2 air, 3 a boss. Returns how many.
+@export("td_entries")
+pub fn td_entries(h: u64, n: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let k: u64 = 0
+    let using = way_use(w, n)
+    for r in 0..w.ways.len() {
+        if using[r] == IDLE || shares_entry(w, using, r) || k * 3 + 2 >= out.len() { continue }
+        let q = pose(w.ways[r].path, w.ways[r].entry)
+        out[k * 3] = q.x
+        out[k * 3 + 1] = q.y
+        out[k * 3 + 2] = using[r].to_f32()
+        k += 1
+    }
+    k.to_u32()
+}
+
+/// What wave `n` sends along each way, in the order of the level's `routes`: 0 nothing, 1 ground, 2 air, 3 a boss. Returns how many ways.
+@export("td_ways")
+pub fn td_ways(h: u64, n: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let using = way_use(w, n)
+    let k = std.num.min(using.len(), out.len())
+    for r in 0..k { out[r] = using[r].to_f32() }
+    k.to_u32()
+}
+
+/// Test mode, 1 = everything is free.
+@export("td_free")
+pub fn td_free(h: u64, on: u32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    set_free(mut w, on == 1)
+}
+
+@export("td_build")
+pub fn td_build(h: u64, kind: u32, x: f32, y: f32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
+    defer { std.hot.box_put<World>(h, move w) }
+    build(mut w, kind, x, y)
+}
+
+/// Shows a turret under the pointer; any `kind` that doesn't exist hides it.
+@export("td_ghost")
+pub fn td_ghost(h: u64, kind: u32, x: f32, y: f32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    w.ghost = if kind.to_u64() < w.level.towers.len() { kind } else { NONE }
+    w.ghost_x = x
+    w.ghost_y = y
+}
+
+/// Selects the turret at a point, or clears the selection.
+@export("td_select")
+pub fn td_select(h: u64, x: f32, y: f32) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    w.selected = NONE
+    for i in 0..w.towers.len() {
+        if std.f32.hypot(w.towers[i].x - x, w.towers[i].y - y) <= TOWER_R { w.selected = i.to_u32() }
+    }
+    w.selected != NONE
+}
+
+/// `branch` 1 or 2 picks the direction when a turret goes from level 2 to 3.
+@export("td_upgrade")
+pub fn td_upgrade(h: u64, branch: u32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    upgrade(mut w, i, branch)
+}
+
+@export("td_sell")
+pub fn td_sell(h: u64) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    sell(mut w, i)
+}
+
+@export("td_next_wave")
+pub fn td_next_wave(h: u64) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    next_wave(mut w)
+}
+
+/// Hands over what happened since the last call as (kind, x, y) triples, and forgets it.
+@export("td_sounds")
+pub fn td_sounds(h: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let n = std.num.min(w.sounds.len(), out.len() / 3)
+    for i in 0..n {
+        out[i * 3] = w.sounds[i].kind.to_f32()
+        out[i * 3 + 1] = w.sounds[i].x
+        out[i * 3 + 2] = w.sounds[i].y
+    }
+    w.sounds.clear()
+    n.to_u32()
+}
+
+/// Writes one sound as samples and returns how many it wrote; 0 for a kind that doesn't exist.
+@export("td_synth")
+pub fn td_synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
+    let n = out.len()
+    synth(kind, take, rate, mut out[0..n])
+}
+
+/// The build keeps only what its entry reaches, so this names every export once.
+@export("td_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 77 {
+        let f: [f32; 40] = [0.0; 40]
+        let b: [u8; 1] = [0u8]
+        let h = td_open(b, 1)
+        td_free(h, 0)
+        td_step(h, 1)
+        td_ghost(h, 0, 0.0, 0.0)
+        let _ = td_draw(h, mut f)
+        let _ = td_hud(h, mut f)
+        let _ = td_build(h, 0, 0.0, 0.0)
+        let _ = td_select(h, 0.0, 0.0)
+        let _ = td_upgrade(h, 0)
+        let _ = td_sell(h)
+        let _ = td_next_wave(h)
+        let _ = td_sounds(h, mut f)
+        let _ = td_radar(h, mut f)
+        let _ = td_plan(h, 1, mut f)
+        let _ = td_entries(h, 1, mut f)
+        let _ = td_ways(h, 1, mut f)
+        let _ = td_synth(0, 0, 44100.0, mut f)
+        let _ = td_close(h)
+    }
+    77
+}

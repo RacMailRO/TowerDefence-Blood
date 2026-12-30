@@ -1,0 +1,452 @@
+import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide } from "./ghid.js";
+import { createRenderer } from "./render.js";
+import { createCamera } from "./camera.js";
+import { createSound, S } from "./sound.js";
+import { installed, offerInstall } from "./install.js";
+
+const $ = id => document.getElementById(id);
+// `at` is the weapon's number in game/arms.blood; the shop shows them in this order, cheapest first.
+const TURRETS = [
+  { at: 0, pic: "mg", name: "Mitralieră", hint: "Trage repede. Slabă contra blindajului. Doar ținte terestre.", ways: [["Rotativă", "Cu cât trage mai mult, cu atât trage mai repede."], ["Calibru greu", "Gloanțe grele care trec prin blindaj, rază mare."]] },
+  { at: 2, pic: "cryo", name: "Criogen", hint: "Încetinește tot ce e în rază, pe sol și în aer. Nu produce daune.", ways: [["Îngheț total", "La fiecare al treilea puls oprește inamicii pe loc."], ["Ger casant", "Inamicii răciți primesc mai multe daune de la toate armele."]] },
+  { at: 8, pic: "flak", name: "Antiaeriană", hint: "Schije care lovesc doar avioane, elicoptere și drone. Nu trage la sol.", ways: [["Tir rapid", "Multe proiectile mici. Curăță roiurile de drone."], ["Calibru mare", "Explozii largi și grele. Pentru elicoptere și Vulturul."]] },
+  { at: 6, pic: "flame", name: "Aruncător de flăcări", hint: "Rază mică. Arde grupuri întregi. Doar ținte terestre.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."]] },
+  { at: 3, pic: "laser", name: "Laser", hint: "Rază continuă, tot mai puternică pe aceeași țintă. Lovește pe sol și în aer.", ways: [["Rază focalizată", "Se încălzește mult mai tare. Pentru tancuri."], ["Prismă", "Se împarte pe mai multe ținte deodată."]] },
+  { at: 1, pic: "cannon", name: "Tun", hint: "Lovește greu și în jurul țintei. Doar ținte terestre.", ways: [["Perforant", "Proiectilul trece prin blindaj și lovește și ce e în spate."], ["Obuz de șoc", "Explozie mare care oprește inamicii o clipă."]] },
+  { at: 5, pic: "tesla", name: "Tesla", hint: "Fulgerul sare de la un inamic la altul. Bun contra scuturilor, pe sol și în aer.", ways: [["Lanț lung", "Sare la mult mai mulți inamici."], ["Supraîncărcare", "Mai puține salturi, dar fiecare oprește ținta."]] },
+  { at: 4, pic: "rocket", name: "Rachete", hint: "Salvă care își caută singură țintele, pe sol și în aer.", ways: [["Roi", "Multe rachete mici, fiecare cu ținta ei."], ["Rachetă grea", "Lovitură uriașă în cel mai puternic inamic."]] },
+  { at: 7, pic: "arty", name: "Artilerie", hint: "Bate foarte departe, dar nu aproape. Doar ținte terestre.", ways: [["Baraj", "Trei obuze pe salvă, pe o zonă largă."], ["Bombă grea", "Un singur obuz cu explozie uriașă."]] },
+];
+// In the order of `enemies` in levels/balans.json.
+const ENEMIES = [
+  { name: "Soldați", tip: "Mulți și slabi." }, { name: "Mașini", tip: "Rapide." }, { name: "Tancuri", tip: "Blindate." },
+  { name: "Elicoptere", tip: "Zboară pe traseul lor. Folosește antiaeriana, laserul, Tesla sau rachetele." },
+  { name: "Vehicul de reparații", tip: "Îi repară pe cei din jur. Distruge-l primul." },
+  { name: "Purtător de scut", tip: "Scutul oprește loviturile și revine. Tesla îl sparge de trei ori mai repede." },
+  { name: "Mastodontul", tip: "Boss. Lasă soldați în urma lui." },
+  { name: "Bastionul", tip: "Boss. Are un scut mare, care revine. Folosește Tesla." },
+  { name: "Vulturul", tip: "Boss aerian. Cheamă elicoptere. Antiaeriana de calibru mare îl doare cel mai tare." },
+  { name: "Drone", tip: "Mici, rapide, vin în roi pe traseul aerian. Antiaeriana cu tir rapid le curăță." },
+  { name: "Vehicul de bruiaj", tip: "Oprește turelele din jur câteva secunde. Lovește-l de departe." },
+  { name: "Transportor blindat", tip: "Când e distrus, ies soldați din el." },
+  { name: "Tanc fantomă", tip: "Nu se vede până nu ajunge lângă o turelă. Criogenul și exploziile îl dau de gol." },
+];
+const isBoss = k => k >= 6 && k <= 8, INSANE = 3;
+const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian"], AIRBORNE = [3, 8, 9];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly
+const weapon = at => TURRETS.find(t => t.at === at);
+const SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
+const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const touch = matchMedia("(pointer: coarse)").matches, small = matchMedia("(pointer: coarse) and (max-height: 540px), (pointer: coarse) and (max-width: 700px)");   // the same tests as in style.css
+
+// ---- the Blood module and the data next to it ----
+const load = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; };
+const [module, DATA] = await Promise.all([load("td.wasm").then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)), load("date/joc.json").then(r => r.json())]);
+const MAPS = DATA.maps, HARD = ["Ușor", "Normal", "Greu", "Insane"], pictures = id => Object.fromEntries(["map", "canopy", "shadow", "water", "thumb"].map(n => [n, `harti/${id}/${n}${touch && (n === "map" || n === "canopy") ? "-mic" : ""}.webp`]));   // phones get smaller pictures
+let BASE, tour = false;   // BASE: the level as loaded; tour: this match belongs to the campaign
+let game, handle, listPtr, hudPtr, soundPtr, radarPtr, smallPtr, LEVEL, current = -1, hard = 1, playedAt = 1;
+const fresh = async () => { const e = (await WebAssembly.instantiate(module, {})).exports; e.__wasm_call_ctors?.(); return e; };
+async function open() {
+  game = await fresh();
+  const bytes = new TextEncoder().encode(JSON.stringify(LEVEL)), p = game.blood_alloc(bytes.length, 16) >>> 0;
+  new Uint8Array(game.memory.buffer, p, bytes.length).set(bytes);
+  handle = game.td_open(p, bytes.length, playedAt); game.blood_free(p, bytes.length);
+  if (!handle) throw new Error("level");
+  listPtr = game.blood_alloc(LIST * 4, 16) >>> 0; hudPtr = game.blood_alloc(160, 16) >>> 0; soundPtr = game.blood_alloc(768, 16) >>> 0; radarPtr = game.blood_alloc(RADAR * 4, 16) >>> 0; smallPtr = game.blood_alloc(SMALL * 4, 16) >>> 0;
+}
+/** Wave `n`, from 1: how many of each kind. In the endless mode the module makes up the ones past the map's own. */
+function wavePlan(n) { const sum = new Map(), c = game.td_plan(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 2); for (let i = 0; i < c; i++) sum.set(f[i * 2], (sum.get(f[i * 2]) ?? 0) + f[i * 2 + 1]); return sum; }
+function entriesOf(n) { const c = game.td_entries(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 3); return Array.from({ length: c }, (_, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]]); }
+/** What wave `n` sends along each of the level's routes: 0 nothing, 1 ground, 2 air, 3 a boss. */
+function waysOf(n) { const c = game.td_ways(handle, n, smallPtr, SMALL); return [...floats(smallPtr, c)]; }
+const floats = (p, n) => new Float32Array(game.memory.buffer, p, n);   // memory can grow, so never keep a view
+
+const view = $("view"), camera = createCamera(view), size = touch ? "-mic" : "", makeRenderer = () => createRenderer(view, { atlas: `art/atlas${size}.webp`, normals: `art/normals${size}.webp`, uv: DATA.atlas }, LIST);
+let renderer = await makeRenderer(), lost = false;
+view.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });   // phones take the graphics away from a page in the background
+view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(MAPS[current].id), [LEVEL.w, LEVEL.h], MAPS[current].weather); lost = false; } catch (err) { console.error(err); location.reload(); } });
+let lab, labPtr;   // the sounds come from their own instance, so its scratch memory never touches a match
+const sound = createSound((kind, take, rate) => { const n = lab.td_synth(kind, take, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); });
+lab = await fresh(); labPtr = lab.blood_alloc(SYNTH * 4, 16) >>> 0;
+
+// ---- state the page owns ----
+let paused = false, speed = 0, placing = -1, mouse = null, toastTimer = 0, over = true, playing = false;
+const say = (m, ms = 2600) => { text($("toast"), m); $("toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), ms); };
+const deny = m => { say(m); sound.play(S.denied); };
+
+// ---- results, kept in this browser ----
+const MEDALS = [["", ""], ["bronze", "Bronz"], ["silver", "Argint"], ["gold", "Aur"]], KEY = "td-rezultate", slot = (id, h) => `${id}:${h}`;
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`, count = n => n.toLocaleString("ro-RO");
+const disc = m => { const i = document.createElement("i"); i.className = `medal ${MEDALS[m][0]}`; i.setAttribute("role", "img"); i.setAttribute("aria-label", `Medalie de ${MEDALS[m][1].toLowerCase()}`); return i; };
+let results = {}; try { results = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* no saved results */ }
+/** Merges a finished match into the map's best and says what was beaten. */
+function record(id, m) {
+  const o = results[id] ?? { score: 0, medal: 0, lives: 0, time: 0, wins: 0, plays: 0 }, first = !o.plays;
+  const news = { score: m.score > o.score && !first, wave: m.wave > (o.wave ?? 0) && !first, time: m.won && o.wins > 0 && m.time < o.time };
+  results[id] = { score: Math.max(o.score, m.score), medal: Math.max(o.medal, m.medal), lives: Math.max(o.lives, m.won ? m.lives : 0), wave: Math.max(o.wave ?? 0, m.wave), time: m.won ? (o.wins ? Math.min(o.time, m.time) : m.time) : o.time, wins: o.wins + m.won, plays: o.plays + 1 };
+  try { localStorage.setItem(KEY, JSON.stringify(results)); } catch { /* this match only */ }
+  return news;
+}
+const campaign = createCampaign(MAPS, results);
+const rows = (el, list) => el.replaceChildren(...list.flatMap(([a, b, hot]) => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = a; d.textContent = b; if (hot) d.className = "new"; return [t, d]; }));
+
+// ---- maps ----
+$("list").append(...MAPS.map((l, i) => {
+  const b = document.createElement("button"), img = new Image(), n = document.createElement("b"), d = document.createElement("span");
+  img.src = pictures(l.id).thumb; img.alt = ""; n.textContent = l.name; d.textContent = `${l.about}. ${l.waves} valuri`;
+  const r = document.createElement("span"); b.append(img, n, d, r); b.onclick = () => choose(i); return b;
+}));
+try { const h = +(localStorage.getItem("td-dificultate") ?? 1); if (h in HARD) hard = h; } catch { /* default */ }
+$("hard").append(...HARD.map((name, i) => {
+  const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "hard"; r.checked = i === hard; l.append(r, name);
+  r.onchange = () => { hard = i; showResults(); try { localStorage.setItem("td-dificultate", i); } catch { /* not saved */ } }; return l;
+}));
+let mode = "campanie"; try { mode = localStorage.getItem("td-mod") === "liber" ? "liber" : mode; } catch { /* default */ }
+document.querySelectorAll("#mode input").forEach(r => { r.checked = r.value === mode; r.onchange = () => { mode = r.value; showResults(); try { localStorage.setItem("td-mod", mode); } catch { /* not saved */ } }; });
+const stars = (n, of = 3) => { const s = document.createElement("span"); s.className = "stars"; s.setAttribute("role", "img"); s.setAttribute("aria-label", `${n} din ${of} stele`); s.append("★".repeat(n), Object.assign(document.createElement("i"), { textContent: "★".repeat(of - n) })); return s; };
+async function choose(i, difficulty = hard, own = mode === "campanie") {
+  sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own;
+  try {
+    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; }
+    LEVEL = tour ? campaign.equip(BASE) : BASE;
+    await open();
+  } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
+  hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap(); setFree(false);
+  pick(-1); setPaused(false); owed = 0; playing = true;
+  say("Alege o turelă de jos și pune-o lângă drum."); awake();
+}
+const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
+function showResults() {
+  MAPS.forEach((l, i) => {
+    const card = $("list").children[i], el = card.lastChild, o = results[(mode === "campanie" ? "c:" : "") + slot(l.id, hard)], open = campaign.open(i);
+    card.disabled = !open;
+    if (!open) el.textContent = `Câștigă „${MAPS[i - 1].name}” ca să se deschidă`;
+    else if (mode === "campanie") el.replaceChildren(stars(campaign.medal(l.id, hard)), ` ${HARD[hard]}, ${campaign.mapStars(l.id)} din 12 pe hartă`);
+    else if (!o) el.textContent = hard === INSANE ? "Nejucată. Valuri fără sfârșit" : "Nejucată";
+    else if (hard === INSANE) el.replaceChildren(...(o.medal ? [disc(o.medal), " "] : []), `Ai rezistat ${o.wave} valuri, record ${count(o.score)} puncte`);
+    else if (!o.wins) el.textContent = `Fără medalie, record ${count(o.score)} puncte`;
+    else el.replaceChildren(disc(o.medal), ` ${MEDALS[o.medal][1]}, record ${count(o.score)} puncte, ${o.lives} vieți, ${clock(o.time)}`);
+  });
+  $("purse").hidden = mode !== "campanie"; const left = campaign.left(); $("stars").replaceChildren(Object.assign(document.createElement("b"), { textContent: `★ ${campaign.stars()}` }), ` din ${campaign.most} stele${left ? `, ${left} de cheltuit` : ""}`); $("to-shop").classList.toggle("ready", WORKSHOP.some(u => u.cost[campaign.level(u.id)] <= left));
+}
+// ---- the workshop, where stars become lasting upgrades ----
+function showWorkshop() {
+  const left = campaign.left(); text($("workshop-stars"), left === 1 ? "Ai o stea de cheltuit. Îmbunătățirile merg în toate partidele din campanie." : `Ai ${left} stele de cheltuit. Îmbunătățirile merg în toate partidele din campanie.`);
+  $("upgrades").replaceChildren(...WORKSHOP.map(u => {
+    const n = campaign.level(u.id), full = n === u.cost.length, li = document.createElement("li"), b = document.createElement("button"), [name, what, steps] = ["b", "span", "span"].map(t => document.createElement(t));
+    name.textContent = u.name; what.textContent = n && !full ? `${u.text(n)}. Apoi ${u.text(n + 1)}` : u.text(Math.max(n, 1)); steps.className = "steps"; steps.setAttribute("role", "img"); steps.setAttribute("aria-label", `Treapta ${n} din ${u.cost.length}`); steps.append(...u.cost.map((_, i) => Object.assign(document.createElement("i"), { className: i < n ? "on" : "" })));
+    b.textContent = full ? "Complet" : `Cumpără ${u.cost[n]} ★`; b.disabled = full || u.cost[n] > left; b.setAttribute("aria-label", `${u.name}: ${b.textContent}`);
+    b.onclick = () => { if (campaign.buy(u)) { showWorkshop(); const next = $("upgrades").children[WORKSHOP.indexOf(u)].lastChild; (next.disabled ? $("workshop-close") : next).focus(); } }; li.append(name, what, steps, b); return li;
+  }));
+  $("workshop-reset").disabled = !campaign.spent();
+}
+$("to-shop").onclick = () => { showWorkshop(); $("workshop").showModal(); };
+$("workshop-close").onclick = () => $("workshop").close(); $("workshop-reset").onclick = () => { campaign.reset(); showWorkshop(); $("workshop-close").focus(); }; $("workshop").onclose = showResults;
+// ---- the guide; it stops the match while it is open ----
+let guide = null, ran = false;
+function help(kind = -1) { guide ??= createGuide($("guide"), { turrets: TURRETS, enemies: ENEMIES, hits: HITS, towers: DATA.towers, foes: DATA.enemies, facts }); ran = playing && !over && !paused && !$("menu").open; if (ran) setPaused(true); guide.open(kind); }
+$("help").onclick = () => { const s = playing ? floats(hudPtr, 40)[10] : -1; help(placing >= 0 ? TURRETS[placing].at : s); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
+$("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
+function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; if (!$("menu").open) $("menu").showModal(); $("hard").querySelector(":checked").focus({ focusVisible: false }); }
+$("maps").onclick = menu; $("back").onclick = () => { $("menu").close(); setPaused(false); };
+$("menu").oncancel = e => { if ($("back").hidden) e.preventDefault(); else setPaused(false); };
+$("other").onclick = () => { $("end").close(); menu(); };
+
+$("shop").append(...TURRETS.map((t, i) => {
+  const b = document.createElement("button"), img = new Image(), n = document.createElement("span"), c = document.createElement("span");
+  img.src = `art/shop-${t.pic}.webp`; img.alt = ""; n.className = "name"; n.textContent = t.name; c.className = "cost"; c.textContent = DATA.towers[t.at].cost[0];
+  b.dataset.reach = HITS[t.at]; b.title = `${t.hint} Tasta ${i + 1}`; b.dataset.key = i + 1; b.append(img, n, c); b.onclick = () => pick(placing === i ? -1 : i); return b;
+}));
+const shop = [...$("shop").children];
+
+function pick(i) {
+  placing = i; shop.forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  $("view").classList.toggle("placing", i >= 0);
+  if (i >= 0) { sound.start(); game.td_select(handle, -999, -999); say(touch ? `${TURRETS[i].name}. ${TURRETS[i].hint}` : TURRETS[i].hint); }
+  aim = touch && i >= 0 ? aim ?? camera.toMap(camera.w / 2, camera.h / 2) : null; $("place").hidden = !aim; if (aim) text($("drop"), `Construiește ${free ? "" : DATA.towers[TURRETS[i].at].cost[0]}`.trim());
+  ghost();
+}
+let aim = null;   // touch: where the turret waits for its button
+const ghost = () => { const at = aim ? aim : mouse && !drag?.moved ? camera.toMap(...mouse) : [-500, -500]; game.td_ghost(handle, placing < 0 ? 99 : TURRETS[placing].at, ...at); };
+
+// ---- pointer: a click acts, a drag moves the map ----
+let drag = null;
+const spot = e => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const fingers = new Map(), REACH = 56;
+/** Two fingers move and scale the map together. */
+function pinch(e) {
+  const [a, b] = [...fingers.values()], id = fingers.get(e.pointerId), other = id === a ? b : a, now = spot(e), was = Math.hypot(id[0] - other[0], id[1] - other[1]), is = Math.hypot(now[0] - other[0], now[1] - other[1]);
+  camera.pinch(is / Math.max(was, 1), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, (now[0] - id[0]) / 2, (now[1] - id[1]) / 2);
+}
+/** A fingertip is wider than a turret seen from afar, so the nearest one within reach counts. */
+function selectNear(p) {
+  for (const r of [0, 12, 24]) for (let q = 0; q < (r ? 8 : 1); q++) if (game.td_select(handle, ...camera.toMap(p[0] + r * Math.cos(q * Math.PI / 4), p[1] + r * Math.sin(q * Math.PI / 4)))) return;
+}
+function build(at, keep) {
+  const r = game.td_build(handle, TURRETS[placing].at, ...at);
+  if (r === 0) { if (!keep) { aim = null; pick(-1); } }
+  else deny(r === 1 ? "Aici nu încape. Alege teren liber, lângă drum." : "Nu ai destui bani pentru turela asta.");
+}
+$("drop").onclick = () => { if (aim && playing && !over) build(aim, false); }; $("cancel").onclick = () => { aim = null; pick(-1); };
+view.onpointerdown = e => {
+  sound.start(); if (e.pointerType === "touch") { fingers.set(e.pointerId, spot(e)); if (fingers.size === 2 && drag) { drag.moved = true; drag.carry = null; } }
+  if (drag) return; view.setPointerCapture(e.pointerId); mouse = spot(e); drag = { id: e.pointerId, button: e.button, from: mouse, moved: false };
+  if (aim) { const [x, y] = camera.toScreen(...aim); if (Math.hypot(x - mouse[0], y - mouse[1]) < REACH) drag.carry = [x - mouse[0], y - mouse[1]]; }   // a finger on the waiting turret carries it
+  if (e.button === 1) e.preventDefault();
+};
+view.onpointermove = e => {
+  const p = spot(e);
+  if (fingers.has(e.pointerId)) { if (fingers.size === 2) { pinch(e); fingers.set(e.pointerId, p); mouse = p; return; } fingers.set(e.pointerId, p); if (fingers.size > 2) return; }
+  if (drag?.id === e.pointerId && drag.carry) { aim = camera.toMap(p[0] + drag.carry[0], p[1] + drag.carry[1]); drag.moved = true; }
+  else if (drag?.id === e.pointerId) {
+    if (!drag.moved && Math.hypot(p[0] - drag.from[0], p[1] - drag.from[1]) > (touch ? 10 : 6)) { drag.moved = true; view.classList.add("dragging"); camera.pan(p[0] - drag.from[0], p[1] - drag.from[1]); }
+    else if (drag.moved) camera.pan(p[0] - mouse[0], p[1] - mouse[1]);
+  }
+  mouse = p;
+};
+view.onpointerup = e => {
+  fingers.delete(e.pointerId);
+  if (drag && fingers.has(drag.id)) mouse = fingers.get(drag.id);   // the finger that stays carries on from where it is
+  if (drag?.id !== e.pointerId) return;
+  const { button, moved } = drag; drag = null; view.classList.remove("dragging"); mouse = spot(e);
+  if (moved || !playing || over) return;
+  if (button === 2) return pick(-1);
+  if (button) return;
+  const at = camera.toMap(...mouse);
+  if (placing < 0) return void (touch ? selectNear(mouse) : game.td_select(handle, ...at));
+  if (aim) { aim = at; return; }
+  build(at, e.shiftKey);
+};
+view.onpointercancel = e => { fingers.delete(e.pointerId); if (drag?.id === e.pointerId) drag = null; view.classList.remove("dragging"); };
+view.onpointerleave = () => { if (!drag) mouse = null; };
+view.oncontextmenu = e => e.preventDefault();
+view.addEventListener("wheel", e => { e.preventDefault(); const px = e.deltaY * [1, 33, 400][e.deltaMode]; camera.zoomBy(Math.exp(-Math.max(-240, Math.min(240, px)) * .0016), ...spot(e)); }, { passive: false });
+$("in").onclick = () => camera.zoomBy(1.35); $("out").onclick = () => camera.zoomBy(1 / 1.35);
+
+$("volume").value = sound.volume; let before = sound.volume || .7;
+$("volume").oninput = e => { sound.start(); sound.volume = +e.target.value; };
+function mute() { sound.start(); if (sound.volume) { before = sound.volume; sound.volume = 0; } else sound.volume = before; $("volume").value = sound.volume; showMute(); say(sound.volume ? "Sunet pornit" : "Sunet oprit"); }
+
+function setPaused(v) { paused = v; $("pause").setAttribute("aria-pressed", v); text($("pause"), v ? "Continuă" : "Pauză"); awake(); }
+// Phones: keep the screen on during a match, and offer the whole screen where the browser can give it.
+let lock = null;
+async function awake() { const on = playing && !paused && !over && !document.hidden; try { if (on && !lock) { lock = await navigator.wakeLock?.request("screen") ?? null; lock?.addEventListener("release", () => { lock = null; }); } else if (!on && lock) await lock.release(); } catch { lock = null; } }
+$("mute").onclick = mute; const showMute = () => $("mute").setAttribute("aria-pressed", sound.volume > 0); showMute();
+$("full").hidden = !touch || !document.fullscreenEnabled || installed();
+$("full").onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); await screen.orientation?.lock?.("landscape"); } } catch { /* the phone keeps its own orientation */ } };
+document.addEventListener("fullscreenchange", () => text($("full"), document.fullscreenElement ? "Micșorează" : "Ecran complet"));
+$("pause").onclick = () => setPaused(!paused);
+$("speed").onclick = () => { speed = (speed + 1) % 3; text($("speed"), SPEEDS[speed] + "x"); };
+$("next").onclick = () => { if (game.td_next_wave(handle)) setPaused(false); };
+const upgrade = way => { const r = game.td_upgrade(handle, way); if (r === 2) deny("Nu ai destui bani pentru îmbunătățire."); else if (r === 4) say("Alege una dintre cele două direcții."); };
+$("upgrade").onclick = () => upgrade(0);
+const ways = [1, 2].map(w => { const b = document.createElement("button"); b.append(...["b", "i", "span"].map(t => document.createElement(t))); b.onclick = () => upgrade(w); b.title = `Tasta ${w === 1 ? "Z" : "X"}`; return b; }); $("ways").append(...ways);
+$("sell").onclick = () => game.td_sell(handle);
+$("again").onclick = () => { $("end").close(); again(); };
+let free = false, entry = [0, 0];
+function setFree(v) { free = v; if (handle) game.td_free(handle, v ? 1 : 0); $("test").setAttribute("aria-pressed", v); }
+$("test").onclick = () => { if (!playing || over) return; setFree(!free); say(free ? "Totul e gratis. Partida asta nu mai intră la recorduri." : "Construiești din nou pe bani."); };
+$("end").oncancel = e => e.preventDefault();
+const ARROWS = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1], a: [1, 0], d: [-1, 0], w: [0, 1], s: [0, -1] }, held = new Set();
+addEventListener("keyup", e => held.delete(e.key.toLowerCase())); addEventListener("blur", () => held.clear());
+addEventListener("keydown", e => {
+  if (!playing || over || $("menu").open || $("guide").open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), i = "123456789".indexOf(k);
+  if (ARROWS[k] && e.target !== $("volume")) { e.preventDefault(); held.add(k); return; }
+  if (k === "+" || k === "=") return camera.zoomBy(1.2);
+  if (k === "-") return camera.zoomBy(1 / 1.2);
+  if (e.repeat) return;
+  if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "b") $("mini-show").click();
+  else if (i >= 0) pick(placing === i ? -1 : i);
+  else if (k === "escape") { pick(-1); game.td_select(handle, -999, -999); }
+  else if (k === " ") { e.preventDefault(); document.activeElement.blur(); setPaused(!paused); }
+  else if (k === "n") $("next").click(); else if (k === "f") $("speed").click();
+  else if (k === "u" && !$("panel").hidden) upgrade(0); else if (k === "z" && !$("ways").hidden) upgrade(1); else if (k === "x" && !$("ways").hidden) upgrade(2); else if (k === "v" && !$("panel").hidden) $("sell").click();
+});
+document.addEventListener("visibilitychange", () => { held.clear(); fingers.clear(); drag = null; if (document.hidden && playing && !over) setPaused(true); });
+
+function finish(title, body, button) { over = true; $("onward").hidden = true; $("again").classList.remove("quiet"); $("end-medal").replaceChildren(); $("end-stats").replaceChildren(); text($("end-title"), title); text($("end-text"), body); text($("again"), button); if (!$("end").open) $("end").showModal(); }
+
+/** The numbers worth comparing for a weapon at one variant. */
+function facts(kind, d, v, f) {
+  const rate = f(1 / d.interval[v], 1), out = [], pierce = d.pierce[v] ? [["Trece de blindaj", f(d.pierce[v] * 100) + "%"]] : [];
+  if (kind === 0) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", d.power[v] > 1 ? `${rate}-${f(d.power[v] / d.interval[v], 1)}` : rate]);
+  if (kind === 1) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", f(1 / d.interval[v], 2)], v === 2 || v === 3 ? ["Lovește în spate", f(d.power[v])] : ["Explozie", f(d.splash[v])]);
+  if (kind === 2) { out.push(["Încetinire", f(100 - d.slow[v] * 100) + "%"]); if (d.stun[v]) out.push(["Îngheț", f(d.stun[v], 1) + " s"]); if (d.power[v] > 1) out.push(["Daune primite", "+" + f(d.power[v] * 100 - 100) + "%"]); }
+  if (kind === 3) out.push(["Daune pe secundă", `${f(d.damage[v])}-${f(d.damage[v] * d.power[v])}`], ["Ținte", f(d.splash[v])]);
+  if (kind === 4) out.push(["Daune", f(d.damage[v])], ["Rachete pe salvă", f(d.power[v])], ["Salvă la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
+  if (kind === 5) out.push(["Daune", f(d.damage[v])], ["Ținte", f(d.power[v])]);
+  if (kind === 6) { out.push(["Daune pe secundă", f(d.damage[v])], ["Ardere pe secundă", f(d.power[v])]); if (v === 2 || v === 3) out.push(["Drum în flăcări", f(d.splash[v]) + "/s"]); }
+  if (kind === 7) out.push(["Daune", f(d.damage[v])], ["Obuze pe salvă", f(d.power[v])], ["Salvă la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
+  if (kind === 8) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", rate], ["Explozie", f(d.splash[v])]);
+  if (d.stun[v] && kind !== 2) out.push(["Oprește ținta", f(d.stun[v], 2) + " s"]);
+  return [...out, ...pierce, ["Rază", f(d.range[v])], ["Lovește", HITS[kind]]];
+}
+
+function hud() {
+  game.td_hud(handle, hudPtr, 40); const s = [...floats(hudPtr, 40)]; entry = [s[28], s[29]];
+  const endless = playedAt === INSANE, [money, lives, wave, waves, state, countdown, , kills, canCall, bonus] = s;
+  text($("money"), free ? "∞" : String(money)); text($("wave"), endless ? String(wave) : `${wave}/${waves}`); text($("lives"), String(lives)); text($("score"), count(s[23])); $("lives").classList.toggle("low", lives <= 5);
+  shop.forEach((b, i) => b.classList.toggle("poor", !free && money < LEVEL.towers[TURRETS[i].at].cost[0]));
+  $("next").disabled = !canCall;
+  text($("next-label"), !endless && wave >= waves ? "Ultimul val" : canCall ? `Pornește valul ${wave + 1}` : `Valul ${wave} sosește`);
+  text($("next-note"), canCall && countdown > 0 ? `în ${Math.ceil(countdown)} s, acum +${bonus} bani` : "");
+  pointAt(canCall && state < 2 ? wave + 1 : 0); foresee(canCall && state < 2 ? wave : -1); meet(wave); boss(s);
+  const [least, most] = camera.limits(); $("out").disabled = least; $("in").disabled = most;
+  const [kind, level, up, back, x, y, dmg, range, gap, slow, work, total] = s.slice(10), raising = s[26] > 0;
+  $("panel").hidden = kind < 0 || state >= 2;
+  if (!$("panel").hidden) {
+    const def = LEVEL.towers[kind], now = weapon(kind), v = s[22], way = s[31], choose = level === 1, next = level === 3 || choose ? -1 : v + 1;
+    text($("p-name"), now.name); text($("p-way"), `${way ? `${now.ways[way - 1][0]}, ` : ""}nivel ${level + 1}`);
+    const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
+    const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
+    if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
+    const busy = work > 0, done = busy ? `${100 - work / total * 100}%` : "0%";
+    $("ways").hidden = !choose || busy; $("upgrade").hidden = choose && !busy;
+    if (choose && !busy) ways.forEach((b, i) => {
+      const to = 2 + i * 2, cost = i ? s[30] : up, [n, t, c] = b.children; b.disabled = !free && money < cost;
+      text(n, now.ways[i][0]); text(c, String(cost)); text(t, `${now.ways[i][1]} Durează ${f(def.work[to])} s.`);
+    });
+    $("upgrade").disabled = !up || busy || (!free && money < up); $("upgrade").style.setProperty("--done", done);
+    text($("upgrade"), busy ? `${raising ? "Se construiește" : "Se îmbunătățește"}, ${Math.ceil(work)} s` : up ? `Îmbunătățește ${up}` : "Nivel maxim");
+    $("upgrade").title = busy ? "Turela nu trage până termină." : up ? `Durează ${total} s, timp în care turela nu trage. Tasta U` : "";
+    text($("sell"), `Vinde ${back}`);
+    const [px, py] = camera.toScreen(x, y), P = $("panel").style, w = $("panel").offsetWidth, h = $("panel").offsetHeight, gapPx = 58 * camera.zoom, u = parseFloat(getComputedStyle($("panel")).fontSize);
+    const left = px + gapPx + w > camera.w - 8 ? px - gapPx - w : px + gapPx;
+    if (small.matches) {   // docked, on the side or edge away from the turret
+      const tall = camera.h > camera.w; P.left = P.top = ""; $("panel").classList.toggle("right", !tall && px <= camera.w / 2); $("panel").classList.toggle("low", tall && py < camera.h / 2);
+    } else { P.left = `${Math.min(Math.max(left, 8), camera.w - w - 8)}px`; P.top = `${Math.min(Math.max(py - h / 2, u * 4), camera.h - h - u * 6)}px`; }
+  }
+  if (!over && state >= 2) {
+    const won = state === 2, score = s[23], medal = s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(MAPS[current].id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested ? {} : record(id, { won, score, medal, lives, time, wave: held });
+    finish(won ? "Baza a rezistat" : "Baza a căzut", tested ? "Partidă de test cu bani nelimitați: nu intră la recorduri și medalii." : won ? (all ? "Medalie de aur: nu ai pierdut nicio viață." : `Medalie de ${MEDALS[medal][1].toLowerCase()}. Pentru ${medal === 1 ? `argint păstrează cel puțin ${LEVEL.silver} vieți` : "aur nu pierde nicio viață"}.`) : `Ai ajuns la valul ${wave} din ${waves}.`, won ? "Joacă din nou" : "Încearcă din nou");
+    if (endless && !tested) {
+      const next = medal === 3 ? "" : medal === 2 ? ` Pentru aur rezistă ${own * 2} valuri.` : medal === 1 ? ` Pentru argint rezistă ${own + Math.floor(own / 2)}.` : ` Pentru bronz rezistă ${own}.`;
+      text($("end-title"), held === 1 ? "Ai rezistat un val" : `Ai rezistat ${held} valuri`); text($("end-text"), `Baza a căzut în valul ${wave}.${next}`);
+    }
+    $("end-medal").replaceChildren(...(medal ? [disc(medal)] : []));
+    const best = results[id], gain = campaign.stars() - had, fresh = MAPS.findIndex((_, i) => !wasOpen[i] && campaign.open(i)), next = current + 1 < MAPS.length && campaign.open(current + 1) && (won || medal) ? current + 1 : -1;
+    $("onward").hidden = !tour || next < 0; if (next >= 0) { text($("onward"), `Mai departe: ${MAPS[next].name}`); $("onward").onclick = () => { $("end").close(); again(next); }; if (!$("onward").hidden) $("onward").focus(); }
+    $("again").classList.toggle("quiet", !$("onward").hidden);
+    rows($("end-stats"), [...(gain ? [["Stele câștigate", `+${gain}`, true]] : []), ...(fresh >= 0 ? [["Hartă nouă", MAPS[fresh].name, true]] : []), ["Puncte", count(score) + (news.score ? ", record nou" : ""), news.score], ["Dificultate", HARD[playedAt]], ...(best ? [["Recordul hărții", count(best.score)]] : []), endless ? ["Cele mai multe valuri", String(best?.wave ?? held) + (news.wave ? ", record nou" : ""), news.wave] : ["Vieți rămase", `${lives} din ${LEVEL.lives}`], ["Durată", clock(time) + (news.time ? ", cel mai bun timp" : ""), news.time], ["Inamici distruși", count(kills)]]);
+  }
+}
+
+// ---- the small map, for the maps that don't fit on screen ----
+const mini = $("mini"), pen = mini.getContext("2d"), INKS = ["#ffc44d", "#ff3b22", "#ff8fe0", "#ff3b22", "#ff3b2288"], WAYS = ["", "#ffa829", "#52c7ff", "#ff3329"]; let thumb, miniAt = 0;
+function smallMap() {
+  box.hidden = LEVEL.w <= 2000; if (box.hidden) return; dockMini();
+  mini.width = 480; mini.height = Math.round(480 * LEVEL.h / LEVEL.w); thumb = new Image(); thumb.src = pictures(MAPS[current].id).thumb;
+}
+/** Where it stands: the corner the player chose, or else the one that hides the least road on this map. */
+const box = $("mini-box"), CORNERS = ["dj", "sj", "ss", "ds"]; let corner = "", folded = false;
+try { corner = localStorage.getItem("td-colt") ?? ""; folded = localStorage.getItem("td-harta-mica") === "0"; } catch { /* default */ }
+function quiet() {
+  const w = LEVEL.w, h = LEVEL.h, near = 520, tally = { dj: 0, sj: 0, ss: 0, ds: 0 };
+  LEVEL.routes.forEach(({ px, py }) => { for (let i = 0; i + 1 < px.length; i++) for (let k = 0; k < 12; k++) { const x = px[i] + (px[i + 1] - px[i]) * k / 12, y = py[i] + (py[i + 1] - py[i]) * k / 12, at = (y > h / 2 ? (x > w / 2 ? "dj" : "sj") : x > w / 2 ? "ds" : "ss"), dx = Math.min(x, w - x), dy = Math.min(y, h - y); if (x >= 0 && x <= w && y >= 0 && y <= h && dx < near && dy < near * .7) tally[at]++; } });
+  const corners = (x, y) => { if (Math.min(y, h - y) < near * .7 && Math.min(x, w - x) < near) tally[y > h / 2 ? (x > w / 2 ? "dj" : "sj") : x > w / 2 ? "ds" : "ss"] += 60; };
+  LEVEL.routes.forEach(({ px, py }) => { corners(px[0], py[0]); corners(px.at(-1), py.at(-1)); });   // where they come in and the base weigh the most
+  return CORNERS.reduce((a, b) => tally[b] < tally[a] ? b : a);
+}
+function dockMini() {
+  const at = small.matches ? "ss" : corner || quiet(); box.dataset.at = at; mini.hidden = folded; $("mini-move").hidden = folded || small.matches; text($("mini-show"), folded ? "Harta" : "Ascunde"); $("mini-show").title = `${folded ? "Arată" : "Ascunde"} harta mică. Tasta B`;
+  if (at === "dj") $("dock").prepend(box); else if (box.parentElement !== $("stage")) $("dock").before(box);
+}
+$("mini-move").onclick = () => { corner = CORNERS[(CORNERS.indexOf(box.dataset.at) + 1) % 4]; dockMini(); $("mini-move").focus(); try { localStorage.setItem("td-colt", corner); } catch { /* this visit only */ } };
+$("mini-show").onclick = () => { folded = !folded; dockMini(); try { localStorage.setItem("td-harta-mica", folded ? "0" : "1"); } catch { /* this visit only */ } };
+small.addEventListener("change", () => { if (LEVEL && !box.hidden) dockMini(); });
+function drawMini(now) {
+  if (box.hidden || mini.hidden || now - miniAt < 90) return; miniAt = now;
+  const k = mini.width / LEVEL.w; pen.globalAlpha = 1; if (thumb.complete && thumb.naturalWidth) pen.drawImage(thumb, 0, 0, mini.width, mini.height); pen.fillStyle = "#0005"; pen.fillRect(0, 0, mini.width, mini.height);
+  using.map((what, i) => [what, i]).sort((a, b) => a[0] - b[0]).forEach(([what, i]) => {   // the roads and lanes of the coming wave, a boss on top
+    if (!what) return; const { px, py, air } = LEVEL.routes[i]; pen.beginPath(); px.forEach((x, j) => pen.lineTo(x * k, py[j] * k)); pen.lineJoin = "round";
+    pen.setLineDash(air ? [10, 7] : []); pen.strokeStyle = "#000a"; pen.lineWidth = 7; pen.stroke(); pen.strokeStyle = WAYS[what]; pen.lineWidth = 4; pen.stroke();
+  }); pen.setLineDash([]);
+  const n = game.td_radar(handle, radarPtr, RADAR), dots = floats(radarPtr, n * 3);
+  for (let i = 0; i < n; i++) { const what = dots[i * 3 + 2], r = [5, 4, 5, 10, 4][what]; pen.fillStyle = "#000"; pen.fillRect(dots[i * 3] * k - r / 2 - 1, dots[i * 3 + 1] * k - r / 2 - 1, r + 2, r + 2); pen.fillStyle = INKS[what]; pen.fillRect(dots[i * 3] * k - r / 2, dots[i * 3 + 1] * k - r / 2, r, r); }
+  const [x0, y0] = camera.toMap(0, 0), [x1, y1] = camera.toMap(camera.w, camera.h); pen.strokeStyle = "#fff"; pen.lineWidth = 3; pen.strokeRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+}
+const jump = e => { const r = mini.getBoundingClientRect(); camera.go((e.clientX - r.left) / r.width * LEVEL.w, (e.clientY - r.top) / r.height * LEVEL.h); };
+mini.onpointerdown = e => { mini.setPointerCapture(e.pointerId); jump(e); }; mini.onpointermove = e => { if (mini.hasPointerCapture(e.pointerId)) jump(e); };
+
+/** What the next wave brings, by picture and number; hidden with -1. */
+let foreseen = "";
+function foresee(i) {
+  const key = i < 0 ? "" : `${current}:${playedAt}:${i}`; if (key === foreseen) return;
+  foreseen = key; $("coming").hidden = i < 0; if (i < 0) return;
+  const sum = wavePlan(i + 1);
+  $("coming").replaceChildren(...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
+    const el = document.createElement("span"), img = new Image(), b = document.createElement("b"); img.src = `art/enemy-${k}.webp`; img.alt = ENEMIES[k].name; b.textContent = isBoss(k) ? (n > 1 ? `${n} boși` : "Boss") : n;
+    el.title = `${ENEMIES[k].name}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.append(img, b); return el;
+  }));
+}
+
+/** The first time in a match that a new kind of enemy arrives, says what is special about it. */
+let met = new Set(), metWave = 0;
+function meet(wave) {
+  if (wave < metWave) { met = new Set(); metWave = 0; }
+  if (wave === metWave || !wave) return;
+  metWave = wave; const news = [...wavePlan(wave).keys()].filter(k => k > 2 && !met.has(k)).sort((a, b) => isBoss(b) - isBoss(a) || b - a);
+  news.forEach(k => met.add(k)); if (news.length) say(`${ENEMIES[news[0]].name}: ${ENEMIES[news[0]].tip}`, 6500);
+}
+
+function boss(s) {
+  const on = s[32] >= 0 && s[4] < 2; $("boss").hidden = !on; if (!on) return;
+  text($("boss-name"), ENEMIES[s[32]].name); $("boss-hp").style.scale = `${s[33]} 1`; $("boss-shield").parentElement.hidden = s[34] < 0; $("boss-shield").style.scale = `${Math.max(s[34], 0)} 1`;
+}
+
+/** While wave `n` can be called, an arrow at the edge for each way in that is off screen. A road used for the first time is announced. */
+const arrows = [$("from")]; let ins = [], insFor = "", using = [];
+function pointAt(n) {
+  const key = n ? `${current}:${playedAt}:${n}` : "";
+  if (key !== insFor) {
+    insFor = key; ins = n ? entriesOf(n) : [];
+    while (arrows.length < ins.length) { const el = arrows[0].cloneNode(true); el.removeAttribute("id"); el.classList.add("from"); $("stage").append(el); arrows.push(el); }
+    using = n ? waysOf(n) : [];
+    const lane = m => waysOf(m).some((u, r) => u && LEVEL.routes[r].air), fresh = air => LEVEL.routes.some((r, i) => r.wave === n && r.air === air && using[i]);
+    if (n && lane(n) && !Array.from({ length: n - 1 }, (_, i) => i + 1).some(lane)) say("Valul următor vine pe sus, pe traseul albastru. Pregătește antiaeriene, laser, Tesla sau rachete.", 9000);
+    else if (n > 1 && fresh(0)) say("S-a deschis un drum nou. Inamicii terestri se împart.", 6500);
+    else if (n > 1 && fresh(1)) say("Aeronavele vin acum și dintr-o direcție nouă.", 6500);
+  }
+  arrows.forEach((el, i) => {
+    const [x, y] = ins[i] ? camera.toScreen(...ins[i]) : [0, 0], out = ins[i] && playing && !over && (x < -20 || y < -20 || x > camera.w + 20 || y > camera.h + 20);
+    el.hidden = !out; if (!out) return;
+    const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : "De aici vin pe sol");
+    const u = parseFloat(getComputedStyle(el).fontSize), w = el.offsetWidth / 2, h = el.offsetHeight / 2, px = Math.min(Math.max(x, w + u), camera.w - w - u); let py = Math.min(Math.max(y, h + u * 4.5), camera.h - h - u * 6);
+    const low = $("coming").getBoundingClientRect().top - view.getBoundingClientRect().top - h - 6; if (low > 0 && px + w > camera.w - $("coming").offsetWidth - u && py > low) py = low;   // clear of the buttons and of the small map
+    if (!box.hidden) { const r = box.getBoundingClientRect(), s = view.getBoundingClientRect(), up = r.top - s.top - h - 6, down = r.bottom - s.top + h + 6; if (px - w < r.right - s.left && px + w > r.left - s.left && py > up && py < down) py = r.top - s.top > camera.h / 2 ? up : down; }
+    el.style.translate = `${px - w}px ${py - h}px`; el.firstElementChild.style.rotate = `${Math.atan2(y - py, x - px)}rad`;
+  });
+}
+
+function hear() {
+  const n = game.td_sounds(handle, soundPtr, 192), list = floats(soundPtr, n * 3);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = camera.toScreen(list[i * 3 + 1], list[i * 3 + 2]), side = (x / camera.w) * 2 - 1, up = (y / camera.h) * 2 - 1;
+    const away = Math.max(0, Math.hypot(Math.max(Math.abs(side) - 1, 0), Math.max(Math.abs(up) - 1, 0)));   // 0 while on screen
+    sound.play(list[i * 3], side, Math.min(1, .55 + .45 * camera.zoom) / (1 + away * 2.5));
+  }
+}
+
+let last = performance.now(), owed = 0;
+/** On a phone: draws fewer pixels while frames come late, never more than two per CSS pixel. */
+const SHARP = [2, 1.5, 1.2, 1]; let sharp = 0, late = 0; if (touch) renderer.sharpness = SHARP[0];
+function ease(dt) { if (!touch || sharp === SHARP.length - 1) return; late = Math.max(0, late + (dt > .024 ? 1 : -1)); if (late > 90) { late = 0; renderer.sharpness = SHARP[++sharp]; } }
+function frame(now) {
+  const dt = Math.min(Math.max((now - last) / 1000, 0), .1); last = now;   // the first frame can be stamped before `last`
+  if (playing && !lost) try {
+    for (const k of held) camera.pan(ARROWS[k][0] * dt * 900, ARROWS[k][1] * dt * 900);
+    ease(dt); camera.update(dt, calm.matches); ghost();
+    if (!paused && !over) owed += dt * SPEEDS[speed];
+    const n = Math.min(Math.floor(owed / STEP), 24); owed = n === 24 ? 0 : owed - n * STEP;
+    if (n) game.td_step(handle, n);
+    hear();
+    const c = game.td_draw(handle, listPtr, LIST) >>> 0;
+    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); drawMini(now);
+  } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
+    playing = false; console.error(err); finish("Jocul s-a oprit", "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
+  }
+  requestAnimationFrame(frame);
+}
+menu(); if (touch) offerInstall();
+requestAnimationFrame(frame);

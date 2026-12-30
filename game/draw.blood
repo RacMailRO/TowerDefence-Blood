@@ -1,0 +1,369 @@
+/// Turns the world into one flat list of sprites that the browser uploads as it is.
+/// Each sprite is 12 numbers: x, y, width, rotation | r, g, b, a | sprite, height, glow, lit.
+namespace td
+
+pub const FLOATS: u64 = 12
+
+const S_BASE: u32 = 0
+const S_HEAD: u32 = 1
+const S_BUGGY: u32 = 49
+const S_TANK: u32 = 50
+const S_SOLDIER: u32 = 51
+const S_SMOKE: u32 = 57
+const S_FIRE: u32 = 59
+const S_GLOW: u32 = 61
+const S_RING: u32 = 62
+const S_STREAK: u32 = 63
+const S_FLASH: u32 = 64
+const S_SCORCH: u32 = 65
+const S_WHITE: u32 = 66
+const S_CIRCLE: u32 = 67
+const S_BASE_UP: u32 = 68
+const S_ARROW: u32 = 71
+const S_HELI: u32 = 72   // then the repair vehicle, the shield vehicle and the three bosses, as the kinds are numbered
+const S_ROTOR: u32 = 78
+const S_NEW: u32 = 79    // the drone and the kinds after it
+const S_FLAK: u32 = 83
+
+const PLAIN: f32 = 0.0
+const LIT: f32 = 1.0
+const SHADOW: f32 = 2.0
+
+@derive(Copy)
+struct Ink { r: f32, g: f32, b: f32, a: f32 }
+
+const WHITE: Ink = Ink { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+
+struct Pen { n: u64 }
+
+fn Pen.put(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, w: f32, h: f32, rot: f32, ink: Ink, glow: f32, mode: f32) {
+    let o = p.n * FLOATS
+    if o + FLOATS > out.len() { return }
+    out[o] = x
+    out[o + 1] = y
+    out[o + 2] = w
+    out[o + 3] = rot
+    out[o + 4] = ink.r
+    out[o + 5] = ink.g
+    out[o + 6] = ink.b
+    out[o + 7] = ink.a
+    out[o + 8] = sprite.to_f32()
+    out[o + 9] = h
+    out[o + 10] = glow
+    out[o + 11] = mode
+    p.n += 1
+}
+
+/// A model with the shadow it casts, `up` pixels above the ground.
+fn Pen.model(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, size: f32, rot: f32, up: f32, ink: Ink) {
+    p.put(mut out, sprite, x + up, y + up * 0.8, size, size, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.5 * ink.a }, 0.0, SHADOW)
+    p.put(mut out, sprite, x, y, size, size, rot, ink, 0.0, LIT)
+}
+
+fn base_sprite(level: u32) -> u32 { if level == 0 { S_BASE } else { S_BASE_UP + level - 1 } }
+
+/// Green, blue, gold: the same colours the models wear.
+fn rank_ink(level: u32) -> Ink {
+    if level <= 1 { Ink { r: 0.4, g: 0.95, b: 0.3, a: 1.0 } } else if level == 2 { Ink { r: 0.3, g: 0.62, b: 1.0, a: 1.0 } } else { Ink { r: 1.0, g: 0.72, b: 0.16, a: 1.0 } }
+}
+
+fn head_sprite(kind: u32, v: u64) -> u32 { (if kind == FLAK { S_FLAK } else { S_HEAD + kind * 6 }) + v.to_u32() }
+
+fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else { 88.0 } }
+
+fn bar_size(kind: u32) -> f32 { if kind == 0 { 20.0 } else if kind == 1 { 40.0 } else if kind >= 6 && kind <= 8 { 110.0 } else if kind == 9 { 24.0 } else { 56.0 } }
+
+fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
+    let cold = if e.stun > 0.0 && e.slow < 1.0 { Ink { r: 0.75, g: 1.25, b: 1.7, a: 1.0 } } else if e.slow < 1.0 { Ink { r: 0.62, g: 0.86, b: 1.25, a: 1.0 } } else { WHITE }
+    let lift: f32 = if e.kind == 0 { 1.45 } else { 1.0 }   // men are tiny: lift them off the asphalt
+    let ink = Ink { r: cold.r * lift + e.hit * 0.5, g: cold.g * lift + e.hit * 0.35, b: cold.b * lift + e.hit * 0.2, a: if e.veiled { 0.22 } else { 1.0 } }
+    let sprite = if e.kind == 0 { S_SOLDIER + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else if e.kind == 1 { S_BUGGY } else if e.kind == 2 { S_TANK } else if e.kind < 9 { S_HELI + e.kind - 3 } else { S_NEW + e.kind - 9 }
+    let size = enemy_size(e.kind)
+    let air = w.level.enemies[e.kind.to_u64()].fly == 1
+    // a shadow far from the body is what says "in the air"
+    p.model(mut out, sprite, e.x, e.y, size, e.angle, if air { 46.0 } else if e.kind == 0 { 4.0 } else { 6.0 }, ink)
+    if !air { return }
+    let (s, c) = std.f32.sin_cos(e.angle)
+    let spin = w.time * 23.0 + e.id.to_f32()
+    if e.kind == 9 {
+        for q in 0..4u32 { let (qs, qc) = std.f32.sin_cos(e.angle + 0.785 + q.to_f32() * 1.571); rotor(mut p, mut out, e.x + qc * 13.2, e.y + qs * 13.2, 19.0, spin * 1.3 + q.to_f32()) }
+    } else if e.kind == 3 { rotor(mut p, mut out, e.x + c * 9.0, e.y + s * 9.0, 88.0, spin) } else {
+        rotor(mut p, mut out, e.x + c * 8.0 - s * 57.0, e.y + s * 8.0 + c * 57.0, 96.0, spin)
+        rotor(mut p, mut out, e.x + c * 8.0 + s * 57.0, e.y + s * 8.0 - c * 57.0, 96.0, 1.0 - spin)
+    }
+}
+
+fn rotor(mut p: Pen, mut out: [f32], x: f32, y: f32, size: f32, rot: f32) {
+    p.put(mut out, S_ROTOR, x + 46.0, y + 37.0, size, size, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.35 }, 0.0, PLAIN)
+    p.put(mut out, S_ROTOR, x, y, size, size, rot, Ink { r: 0.16, g: 0.17, b: 0.16, a: 0.95 }, 0.0, PLAIN)
+}
+
+/// Turrets are drawn under the tree tops, except the ones that stand on the mountain over a tunnel.
+fn bases(mut p: Pen, mut out: [f32], w: World, high: bool) {
+    for i in 0..w.towers.len() { if w.towers[i].high == high { p.model(mut out, base_sprite(w.towers[i].level), w.towers[i].x, w.towers[i].y, 98.0, 0.0, 5.0, WHITE) } }
+}
+
+fn heads(mut p: Pen, mut out: [f32], w: World, high: bool) {
+    for i in 0..w.towers.len() {
+        let t = w.towers[i]
+        if t.high != high { continue }
+        let (s, c) = std.f32.sin_cos(t.angle)
+        let back = t.recoil * t.recoil * (if t.kind == CANNON || t.kind == ARTY { 7.0 } else { 2.0 })
+        // under construction the head grows out of the base; during an upgrade it goes dark
+        let done = if t.work > 0.0 { std.f32.clamp(1.0 - t.work / work_time(w, i), 0.0, 1.0) } else { 1.0 }
+        let size = if t.raising { 104.0 * (0.45 + 0.55 * done) } else { 104.0 }
+        let ink = if t.work > 0.0 { Ink { r: 0.42, g: 0.42, b: 0.45, a: if t.raising { 0.35 + 0.65 * done } else { 1.0 } } } else if t.jam > 0.0 { Ink { r: 0.38, g: 0.34, b: 0.62, a: 1.0 } } else { WHITE }
+        p.model(mut out, head_sprite(t.kind, variant(t.level, t.branch)), t.x - c * back, t.y - s * back, size, t.angle, 9.0, ink)
+    }
+}
+
+/// Fills `out` and returns (sprites under the tree tops, all sprites).
+pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
+    let p = Pen { n: 0 }
+    for i in 0..w.fx.marks.len() {
+        let m = w.fx.marks[i]
+        p.put(mut out, S_SCORCH, m.x, m.y, m.size, m.size, m.rot, Ink { r: 0.03, g: 0.025, b: 0.02, a: m.a }, 0.0, PLAIN)
+    }
+    route(mut p, mut out, w, false)
+    bases(mut p, mut out, w, false)
+    for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly == 0 { enemy(mut p, mut out, w, w.enemies[i]) } }
+    heads(mut p, mut out, w, false)
+    for i in 0..w.shells.len() {
+        let s = w.shells[i]
+        if s.wait <= 0.0 && s.kind != ARTY { round(mut p, mut out, s) }
+    }
+    let under = p.n.to_u32()
+    bases(mut p, mut out, w, true)
+    heads(mut p, mut out, w, true)
+    if w.ghost != NONE {
+        let ok = site_free(w, w.ghost_x, w.ghost_y) && affords(w, w.level.towers[w.ghost.to_u64()].cost[0])
+        let ink = if ok { Ink { r: 0.75, g: 1.0, b: 0.6, a: 0.8 } } else { Ink { r: 1.0, g: 0.35, b: 0.28, a: 0.7 } }
+        p.put(mut out, S_BASE, w.ghost_x, w.ghost_y, 98.0, 98.0, 0.0, ink, 0.0, PLAIN)
+        p.put(mut out, head_sprite(w.ghost, 0), w.ghost_x, w.ghost_y, 104.0, 104.0, -1.57, ink, 0.0, PLAIN)
+    }
+    route(mut p, mut out, w, true)
+
+    for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly == 1 { enemy(mut p, mut out, w, w.enemies[i]) } }
+    // Smoke first, so fire and flashes stay bright on top of it.
+    for pass in 0..2u32 {
+        for i in 0..w.fx.parts.len() {
+            let q = w.fx.parts[i]
+            let soft = q.kind == P_SMOKE || q.kind == P_DUST
+            if soft == (pass == 0) { particle(mut p, mut out, q, i) }
+        }
+    }
+    for i in 0..w.shells.len() {
+        let s = w.shells[i]
+        if s.wait <= 0.0 && s.kind == ARTY { round(mut p, mut out, s) }
+    }
+    for i in 0..w.rays.len() { ray(mut p, mut out, w.rays[i], w.time) }
+    entrance(mut p, mut out, w)
+    for i in 0..w.enemies.len() {
+        let e = w.enemies[i]
+        if e.under || e.veiled { continue }
+        let full = bar_size(e.kind)
+        if e.shield > 0.0 {
+            let size = enemy_size(e.kind) * (if e.kind >= 6 && e.kind <= 8 { 1.1 } else { 1.3 })
+            let a = 0.35 + 0.35 * e.shield / e.max_shield + 0.3 * e.flare
+            p.put(mut out, S_GLOW, e.x, e.y, size * 1.15, size * 1.15, 0.0, Ink { r: 0.15, g: 0.55, b: 1.0, a: 0.22 + 0.4 * e.flare }, 0.6, PLAIN)
+            p.put(mut out, S_RING, e.x, e.y, size, size, 0.0, Ink { r: 0.35, g: 0.8, b: 1.0, a }, 0.7, PLAIN)
+        }
+        if e.max_shield > 0.0 && (e.shield < e.max_shield || e.hp < e.max_hp) {
+            let part = std.f32.clamp(e.shield / e.max_shield, 0.0, 1.0)
+            let at = e.y - enemy_size(e.kind) * 0.42 - 10.0
+            p.put(mut out, S_WHITE, e.x, at, full + 2.0, 5.0, 0.0, Ink { r: 0.02, g: 0.02, b: 0.02, a: 0.8 }, 0.0, PLAIN)
+            p.put(mut out, S_WHITE, e.x - full * (1.0 - part) * 0.5, at, full * part, 3.0, 0.0, Ink { r: 0.3, g: 0.75, b: 1.0, a: 1.0 }, 0.0, PLAIN)
+        }
+        if e.hp >= e.max_hp { continue }
+        let left = std.f32.clamp(e.hp / e.max_hp, 0.0, 1.0)
+        let top = e.y - enemy_size(e.kind) * 0.42 - 4.0
+        p.put(mut out, S_WHITE, e.x, top, full + 2.0, 6.0, 0.0, Ink { r: 0.02, g: 0.02, b: 0.02, a: 0.8 }, 0.0, PLAIN)
+        let ink = if left > 0.5 { Ink { r: 0.42, g: 0.78, b: 0.18, a: 1.0 } } else if left > 0.25 { Ink { r: 0.92, g: 0.62, b: 0.12, a: 1.0 } } else { Ink { r: 0.9, g: 0.2, b: 0.1, a: 1.0 } }
+        p.put(mut out, S_WHITE, e.x - full * (1.0 - left) * 0.5, top, full * left, 4.0, 0.0, ink, 0.0, PLAIN)
+    }
+    for i in 0..w.towers.len() {   // one pip for each upgrade
+        let t = w.towers[i]
+        if t.work > 0.0 {
+            let done = std.f32.clamp(1.0 - t.work / work_time(w, i), 0.0, 1.0)
+            p.put(mut out, S_WHITE, t.x, t.y - 52.0, 74.0, 10.0, 0.0, Ink { r: 0.03, g: 0.03, b: 0.03, a: 0.9 }, 0.0, PLAIN)
+            p.put(mut out, S_WHITE, t.x - 35.0 * (1.0 - done), t.y - 52.0, 70.0 * done, 6.0, 0.0, Ink { r: 1.0, g: 0.66, b: 0.16, a: 1.0 }, 0.0, PLAIN)
+        }
+        for k in 0..t.level {
+            let x = t.x + (k.to_f32() - (t.level.to_f32() - 1.0) * 0.5) * 11.0
+            p.put(mut out, S_WHITE, x, t.y + 45.0, 9.0, 6.0, 0.0, Ink { r: 0.03, g: 0.03, b: 0.03, a: 0.85 }, 0.0, PLAIN)
+            p.put(mut out, S_WHITE, x, t.y + 45.0, 7.0, 4.0, 0.0, rank_ink(t.level), 0.0, PLAIN)
+        }
+    }
+    if w.ghost != NONE {
+        let ok = site_free(w, w.ghost_x, w.ghost_y)
+        range_ring(mut p, mut out, w.ghost_x, w.ghost_y, w.level.towers[w.ghost.to_u64()].range[0], ok)
+    } else if w.selected.to_u64() < w.towers.len() {
+        let t = w.towers[w.selected.to_u64()]
+        range_ring(mut p, mut out, t.x, t.y, w.level.towers[t.kind.to_u64()].range[variant(t.level, t.branch)], true)
+    }
+    (under, p.n.to_u32())
+}
+
+/// The first wave that still has to come: its ways are the ones worth showing.
+fn upcoming(w: World) -> u32 { if w.state == PLAYING && w.countdown <= 0.0 { w.wave } else { w.wave + 1 } }
+
+/// Orange for what drives or walks, blue for what flies, red for a boss.
+fn way_ink(what: u32, a: f32) -> Ink {
+    if what == WITH_BOSS { Ink { r: 1.0, g: 0.2, b: 0.16, a } } else if what == AIR { Ink { r: 0.32, g: 0.78, b: 1.0, a } } else { Ink { r: 1.0, g: 0.66, b: 0.16, a } }
+}
+
+/// True while the coming wave is worth pointing at, and for a moment after it has started.
+fn announcing(w: World) -> bool { w.state < WON && (w.state == READY || w.countdown > 0.0 || w.wave_time < 5.0) }
+
+/// Arrows running along every way the coming wave uses, from one end to the other. Those of the air lanes float above the trees.
+fn route(mut p: Pen, mut out: [f32], w: World, air: bool) {
+    if !announcing(w) { return }
+    let gap: f32 = if air { 150.0 } else { 120.0 }
+    let size: f32 = if air { 58.0 } else { 46.0 }
+    let using = way_use(w, upcoming(w))
+    for r in 0..w.ways.len() {
+        if using[r] == IDLE || w.ways[r].air != air { continue }
+        let entry = w.ways[r].entry
+        let end = w.ways[r].path.length
+        let d = entry + (w.time * (if air { 130.0 } else { 80.0 })) % gap
+        while d < end {
+            let q = pose(w.ways[r].path, d)
+            let fade = std.f32.clamp((end - d) / 200.0, 0.0, 1.0) * std.f32.clamp((d - entry) / 60.0, 0.0, 1.0)
+            d += gap
+            if !air && drawn(w, using, r, q) { continue }   // a shared stretch gets its arrows once
+            let what = if air { using[r] } else { gravest(w, using, r, q) }
+            let rot = std.f32.atan2(q.dy, q.dx)
+            let drop: f32 = if air { 16.0 } else { 2.5 }
+            p.put(mut out, S_ARROW, q.x + drop, q.y + drop, size, size, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: (if air { 0.3 } else { 0.5 }) * fade }, 0.0, PLAIN)
+            p.put(mut out, S_ARROW, q.x, q.y, size, size, rot, way_ink(what, 0.92 * fade), 0.0, PLAIN)
+        }
+    }
+}
+
+/// What the coming wave sends along the stretch of road at `q`, counting every way that shares it: a boss wins.
+fn gravest(w: World, using: Vec<u32>, r: u64, q: Pose) -> u32 {
+    let what = using[r]
+    for k in r + 1..w.ways.len() { if using[k] > what && !w.ways[k].air && road_distance(w.ways[k].path, q.x, q.y) < 30.0 { what = using[k] } }
+    what
+}
+
+fn drawn(w: World, using: Vec<u32>, r: u64, q: Pose) -> bool {
+    for k in 0..r { if using[k] != IDLE && !w.ways[k].air && road_distance(w.ways[k].path, q.x, q.y) < 30.0 { return true } }
+    false
+}
+
+/// True for a way that comes onto the map where an earlier one in use does.
+pub fn shares_entry(w: World, using: Vec<u32>, r: u64) -> bool {
+    let a = pose(w.ways[r].path, w.ways[r].entry)
+    for k in 0..r {
+        if using[k] == IDLE { continue }
+        let b = pose(w.ways[k].path, w.ways[k].entry)
+        if std.f32.hypot(a.x - b.x, a.y - b.y) < 60.0 { return true }
+    }
+    false
+}
+
+/// A big arrow wherever the coming wave enters.
+fn entrance(mut p: Pen, mut out: [f32], w: World) {
+    if !announcing(w) { return }
+    let beat = std.f32.sin(w.time * 5.0)
+    let using = way_use(w, upcoming(w))
+    for r in 0..w.ways.len() {
+        if using[r] == IDLE || shares_entry(w, using, r) { continue }
+        let q = pose(w.ways[r].path, w.ways[r].entry + 78.0 + beat * 10.0)
+        let rot = std.f32.atan2(q.dy, q.dx)
+        p.put(mut out, S_ARROW, q.x + 5.0, q.y + 6.0, 136.0, 136.0, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.55 }, 0.0, PLAIN)
+        p.put(mut out, S_ARROW, q.x, q.y, 136.0, 136.0, rot, way_ink(using[r], 0.95), 0.0, PLAIN)
+    }
+}
+
+fn round(mut p: Pen, mut out: [f32], s: Shell) {
+    if s.kind == ARTY {   // high in the air it looks bigger and its shadow falls further away
+        let t = 1.0 - s.left / std.f32.max(s.far, 1.0)
+        let up = 4.0 * t * (1.0 - t)
+        let size = 13.0 * s.big * (1.0 + 0.9 * up)
+        p.put(mut out, S_GLOW, s.x + 60.0 * up, s.y + 48.0 * up, size * 1.7, size * 1.7, 0.0, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.5 }, 0.0, PLAIN)
+        p.put(mut out, S_WHITE, s.x, s.y, size * 1.5, size * 0.75, s.angle, Ink { r: 0.13, g: 0.12, b: 0.10, a: 1.0 }, 0.0, PLAIN)
+        p.put(mut out, S_WHITE, s.x, s.y, size * 0.3, size * 0.75, s.angle, Ink { r: 0.95, g: 0.6, b: 0.15, a: 1.0 }, 0.0, PLAIN)
+    } else if s.kind == ROCKET {
+        let (n, c) = std.f32.sin_cos(s.angle)
+        let k = s.big * 1.1
+        p.put(mut out, S_FIRE, s.x - c * 13.0 * k, s.y - n * 13.0 * k, 17.0 * k, 11.0 * k, s.angle, Ink { r: 1.0, g: 0.75, b: 0.3, a: 1.0 }, 0.8, PLAIN)
+        p.put(mut out, S_WHITE, s.x, s.y, 17.0 * k, 4.6 * k, s.angle, Ink { r: 0.8, g: 0.8, b: 0.78, a: 1.0 }, 0.0, PLAIN)
+        p.put(mut out, S_WHITE, s.x + c * 8.0 * k, s.y + n * 8.0 * k, 4.0 * k, 4.6 * k, s.angle, Ink { r: 0.75, g: 0.1, b: 0.05, a: 1.0 }, 0.0, PLAIN)
+        p.put(mut out, S_WHITE, s.x - c * 7.0 * k, s.y - n * 7.0 * k, 3.5 * k, 9.0 * k, s.angle, Ink { r: 0.6, g: 0.1, b: 0.06, a: 1.0 }, 0.0, PLAIN)
+    } else if s.speed > 1000.0 { p.put(mut out, S_STREAK, s.x, s.y, 90.0, 9.0, s.angle, Ink { r: 0.8, g: 0.92, b: 1.0, a: 1.0 }, 0.8, PLAIN) }
+    else { p.put(mut out, S_STREAK, s.x, s.y, 20.0 * s.big, 7.0 * s.big, s.angle, Ink { r: 1.0, g: 0.72, b: 0.35, a: 1.0 }, 0.6, PLAIN) }
+}
+
+fn line(mut p: Pen, mut out: [f32], x: f32, y: f32, tx: f32, ty: f32, wide: f32, ink: Ink) {
+    p.put(mut out, S_WHITE, (x + tx) * 0.5, (y + ty) * 0.5, std.f32.hypot(tx - x, ty - y), wide, std.f32.atan2(ty - y, tx - x), ink, 1.0, PLAIN)
+}
+
+fn ray(mut p: Pen, mut out: [f32], q: Ray, time: f32) {
+    if q.kind == LASER {
+        let wide = 2.0 + 3.5 * q.heat
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * 3.6, Ink { r: 1.0, g: 0.10, b: 0.05, a: 0.22 + 0.15 * q.heat })
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * 1.7, Ink { r: 1.0, g: 0.2, b: 0.1, a: 0.6 })
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * 0.6, Ink { r: 1.0, g: 0.85, b: 0.75, a: 1.0 })
+        p.put(mut out, S_GLOW, q.tx, q.ty, 30.0 + 40.0 * q.heat, 30.0 + 40.0 * q.heat, 0.0, Ink { r: 1.0, g: 0.35, b: 0.2, a: 0.9 }, 1.0, PLAIN)
+    } else if q.kind == CANNON {
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, 7.0, Ink { r: 0.55, g: 0.75, b: 1.0, a: 0.4 })
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, 2.5, Ink { r: 1.0, g: 1.0, b: 1.0, a: 0.9 })
+    } else if q.kind == RAY_REPAIR {   // sparks of green crossing over to the one being repaired
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, 9.0, Ink { r: 0.1, g: 0.9, b: 0.3, a: 0.25 })
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, 2.5, Ink { r: 0.5, g: 1.0, b: 0.55, a: 0.85 })
+        let rise = (time * 1.6) % 1.0
+        let ink = Ink { r: 0.4, g: 1.0, b: 0.45, a: 1.0 - rise }
+        p.put(mut out, S_WHITE, q.tx, q.ty - 14.0 - 18.0 * rise, 14.0, 4.5, 0.0, ink, 0.6, PLAIN)
+        p.put(mut out, S_WHITE, q.tx, q.ty - 14.0 - 18.0 * rise, 4.5, 14.0, 0.0, ink, 0.6, PLAIN)
+    } else {   // lightning: a broken line that jumps every other frame
+        let rng = Rng { s: (time * 30.0).to_u32() * 7919 + (q.tx * 3.0).to_u32() * 31 + 17 }
+        let dx = q.tx - q.x
+        let dy = q.ty - q.y
+        let d = std.f32.max(std.f32.hypot(dx, dy), 1.0)
+        let parts = std.num.max((d / 24.0).to_u32(), 2)
+        let ax = q.x
+        let ay = q.y
+        let fade = std.f32.min(q.left / 0.08, 1.0)
+        for k in 1..(parts + 1) {
+            let t = k.to_f32() / parts.to_f32()
+            let off = if k == parts { 0.0 } else { (rng.next() * 2.0 - 1.0) * 13.0 }
+            let bx = q.x + dx * t - dy / d * off
+            let by = q.y + dy * t + dx / d * off
+            line(mut p, mut out, ax, ay, bx, by, 9.0, Ink { r: 0.25, g: 0.4, b: 1.0, a: 0.35 * fade })
+            line(mut p, mut out, ax, ay, bx, by, 2.6, Ink { r: 0.85, g: 0.92, b: 1.0, a: fade })
+            ax = bx
+            ay = by
+        }
+    }
+}
+
+fn range_ring(mut p: Pen, mut out: [f32], x: f32, y: f32, range: f32, ok: bool) {
+    let ink = if ok { Ink { r: 1.0, g: 0.85, b: 0.5, a: 0.75 } } else { Ink { r: 1.0, g: 0.3, b: 0.2, a: 0.75 } }
+    p.put(mut out, S_CIRCLE, x, y, range * 2.0, range * 2.0, 0.0, ink, 0.0, PLAIN)
+}
+
+fn particle(mut p: Pen, mut out: [f32], q: Particle, i: u64) {
+    let t = q.age / q.life
+    let fade = 1.0 - t
+    let size = q.from + (q.to - q.from) * (1.0 - fade * fade)
+    let ink = Ink { r: q.r, g: q.g, b: q.b, a: q.a * fade }
+    let odd = (i % 2).to_u32()
+    if q.kind == P_SMOKE || q.kind == P_DUST {
+        let warm: f32 = if q.kind == P_DUST { 0.78 } else { 1.0 }
+        let grow = std.f32.min(t * 8.0, 1.0)
+        p.put(mut out, S_SMOKE + odd, q.x, q.y, size, size, q.rot, Ink { r: q.r, g: q.g * (0.5 + 0.5 * warm), b: q.b * warm, a: q.a * fade * grow }, 0.0, PLAIN)
+    } else if q.kind == P_FIRE {
+        let hot = Ink { r: 1.0, g: 0.95 * fade * fade + 0.18, b: 0.55 * fade * fade * fade, a: std.f32.min(fade * 1.6, 1.0) }
+        p.put(mut out, S_FIRE + odd, q.x, q.y, size, size, q.rot, hot, 0.75, PLAIN)
+    } else if q.kind == P_BLUE {
+        p.put(mut out, S_FIRE + odd, q.x, q.y, size, size, q.rot, Ink { r: 0.25 + 0.6 * fade * fade * fade, g: 0.5 + 0.4 * fade * fade, b: 1.0, a: std.f32.min(fade * 1.5, 1.0) }, 0.85, PLAIN)
+    } else if q.kind == P_GLOW { p.put(mut out, S_GLOW, q.x, q.y, size, size, 0.0, ink, 1.0, PLAIN) }
+    else if q.kind == P_SPARK {
+        let rot = std.f32.atan2(q.vy, q.vx)
+        p.put(mut out, S_STREAK, q.x, q.y, size * 1.6, size * 0.35, rot, Ink { r: 1.0, g: 0.75, b: 0.35, a: fade }, 0.9, PLAIN)
+    } else if q.kind == P_RING { p.put(mut out, S_RING, q.x, q.y, size, size, 0.0, ink, 0.8, PLAIN) }
+    else if q.kind == P_TRACER { p.put(mut out, S_STREAK, q.x, q.y, size, 4.0, q.rot, ink, 0.9, PLAIN) }
+    else { p.put(mut out, S_FLASH, q.x, q.y, size, size, q.rot, ink, 1.0, PLAIN) }
+}

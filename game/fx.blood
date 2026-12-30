@@ -1,0 +1,240 @@
+/// Particles and ground marks. Cosmetic only: it has its own random numbers, so it can't change a match.
+namespace td
+
+const MAX_PARTICLES: u64 = 2200
+const MAX_MARKS: u64 = 160
+
+@derive(Copy)
+pub struct Rng { pub s: u32 }
+
+/// Uniform in 0..1 (xorshift32).
+pub fn Rng.next(mut r: Rng) -> f32 {
+    let x = r.s
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    r.s = x
+    (x >> 8).to_f32() / 16777216.0
+}
+
+pub const P_SMOKE: u32 = 0
+pub const P_FIRE: u32 = 1
+pub const P_GLOW: u32 = 2
+pub const P_SPARK: u32 = 3
+pub const P_RING: u32 = 4
+pub const P_TRACER: u32 = 5
+pub const P_FLASH: u32 = 6
+pub const P_DUST: u32 = 7
+pub const P_BLUE: u32 = 8
+
+@derive(Copy)
+pub struct Particle {
+    pub kind: u32, pub x: f32, pub y: f32, pub vx: f32, pub vy: f32, pub age: f32, pub life: f32
+    pub from: f32, pub to: f32, pub rot: f32, pub spin: f32, pub r: f32, pub g: f32, pub b: f32, pub a: f32
+}
+
+@derive(Copy)
+pub struct Mark { pub x: f32, pub y: f32, pub size: f32, pub rot: f32, pub a: f32 }
+
+pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, rng: Rng, next_mark: u64 }
+
+pub fn new_fx() -> Fx { Fx { parts: [], marks: [], rng: Rng { s: 90210 }, next_mark: 0 } }
+
+fn blank(kind: u32, x: f32, y: f32, life: f32, from: f32, to: f32) -> Particle {
+    Particle { kind, x, y, vx: 0.0, vy: 0.0, age: 0.0, life, from, to, rot: 0.0, spin: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+}
+
+fn Fx.add(mut f: Fx, p: Particle) { if f.parts.len() < MAX_PARTICLES { f.parts.push(p) } }
+fn Fx.span(mut f: Fx, lo: f32, hi: f32) -> f32 { lo + (hi - lo) * f.rng.next() }
+
+pub fn Fx.step(mut f: Fx, dt: f32) {
+    let i: u64 = 0
+    while i < f.parts.len() {
+        let p = f.parts[i]
+        p.age += dt
+        if p.age >= p.life {
+            let last = f.parts.len() - 1
+            f.parts[i] = f.parts[last]
+            f.parts.truncate(last)
+            continue
+        }
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        let drag = 1.0 - 2.2 * dt
+        p.vx *= drag
+        p.vy *= drag
+        p.rot += p.spin * dt
+        f.parts[i] = p
+        i += 1
+    }
+}
+
+pub fn Fx.mark(mut f: Fx, x: f32, y: f32, size: f32, a: f32) {
+    let m = Mark { x, y, size, rot: f.span(0.0, 6.28), a }
+    if f.marks.len() < MAX_MARKS { f.marks.push(m) } else { f.marks[f.next_mark % MAX_MARKS] = m }
+    f.next_mark += 1
+}
+
+fn Fx.puff(mut f: Fx, kind: u32, x: f32, y: f32, speed: f32, life: f32, from: f32, to: f32, shade: f32, a: f32) {
+    let (s, c) = std.f32.sin_cos(f.span(0.0, 6.28))
+    let v = f.span(0.2, 1.0) * speed
+    let p = blank(kind, x + c * from * 0.2, y + s * from * 0.2, life * f.span(0.7, 1.2), from, to)
+    p.vx = c * v
+    p.vy = s * v
+    p.rot = f.span(0.0, 6.28)
+    p.spin = f.span(-1.2, 1.2)
+    p.r = shade
+    p.g = shade
+    p.b = shade
+    p.a = a
+    f.add(p)
+}
+
+pub fn Fx.blast(mut f: Fx, x: f32, y: f32, k: f32) {
+    let glow = blank(P_GLOW, x, y, 0.28, 190.0 * k, 260.0 * k)
+    glow.g = 0.62
+    glow.b = 0.25
+    f.add(glow)
+    for _i in 0..9u32 { let shade = f.span(0.10, 0.26); f.puff(P_SMOKE, x, y, 60.0 * k, 1.5, 34.0 * k, 105.0 * k, shade, 0.62) }
+    for _i in 0..13u32 { f.puff(P_FIRE, x, y, 105.0 * k, 0.52, 30.0 * k, 78.0 * k, 1.0, 1.0) }
+    for _i in 0..10u32 { f.puff(P_SPARK, x, y, 420.0 * k, 0.45, 11.0, 4.0, 1.0, 1.0) }
+    f.mark(x, y, 74.0 * k, 0.3)
+}
+
+pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32) {
+    if kind == 0 {
+        for _i in 0..5u32 { f.puff(P_DUST, x, y, 30.0, 0.7, 9.0, 26.0, 0.42, 0.55) }
+        f.mark(x, y, 20.0, 0.45)
+    } else if kind == 9 { f.blast(x, y, 0.4) } else if kind >= 6 && kind <= 8 {   // a boss goes up in a string of blasts
+        f.blast(x, y, 2.0)
+        for _i in 0..5u32 {
+            let nx = f.span(-60.0, 60.0)
+            let ny = f.span(-50.0, 50.0)
+            f.blast(x + nx, y + ny, 1.1)
+        }
+        f.ring(x, y, 200.0, 1.0, 0.7, 0.3)
+    } else if kind != 2 { f.blast(x, y, 0.85) } else {
+        f.blast(x, y, 1.35)
+        let nx = f.span(-16.0, 16.0)
+        let ny = f.span(-16.0, 16.0)
+        f.blast(x + nx, y + ny, 0.8)
+    }
+}
+
+/// A flak shell going off in the air: a dark puff with a spark in it, wider for wider splash.
+pub fn Fx.burst(mut f: Fx, x: f32, y: f32, splash: f32) {
+    let nx = f.span(-10.0, 10.0)
+    let ny = f.span(-10.0, 10.0)
+    f.puff(P_SMOKE, x + nx, y + ny, 14.0, 0.7, splash * 0.35, splash * 0.95, 0.12, 0.6)
+    f.puff(P_FIRE, x + nx, y + ny, 6.0, 0.16, splash * 0.2, splash * 0.5, 1.0, 0.9)
+}
+
+pub fn Fx.dust(mut f: Fx, x: f32, y: f32) {
+    for _i in 0..16u32 { f.puff(P_DUST, x, y, 120.0, 0.8, 26.0, 70.0, 0.55, 0.45) }
+}
+
+pub fn Fx.ring(mut f: Fx, x: f32, y: f32, size: f32, r: f32, g: f32, b: f32) {
+    let p = blank(P_RING, x, y, 0.6, size * 0.6, size * 2.4)
+    p.r = r
+    p.g = g
+    p.b = b
+    f.add(p)
+}
+
+pub fn Fx.frost(mut f: Fx, x: f32, y: f32, range: f32) {
+    let p = blank(P_RING, x, y, 0.55, 50.0, range * 2.05)
+    p.r = 0.35
+    p.g = 0.85
+    p.a = 0.9
+    f.add(p)
+    let glow = blank(P_GLOW, x, y, 0.4, 90.0, range * 1.7)
+    glow.r = 0.12
+    glow.g = 0.42
+    glow.b = 0.75
+    glow.a = 0.6
+    f.add(glow)
+}
+
+pub fn Fx.bullet(mut f: Fx, x: f32, y: f32, tx: f32, ty: f32, angle: f32) {
+    let hx = tx + f.span(-6.0, 6.0)
+    let hy = ty + f.span(-6.0, 6.0)
+    let d = std.f32.hypot(hx - x, hy - y)
+    let t = blank(P_TRACER, (x + hx) * 0.5, (y + hy) * 0.5, 0.055, d, d)
+    t.rot = std.f32.atan2(hy - y, hx - x)
+    t.g = 0.82
+    t.b = 0.45
+    t.a = 0.75
+    f.add(t)
+    let m = blank(P_FLASH, x, y, 0.05, 30.0, 36.0)
+    m.rot = angle
+    m.g = 0.85
+    m.b = 0.5
+    f.add(m)
+    if f.rng.next() < 0.5 { f.puff(P_SPARK, hx, hy, 150.0, 0.2, 7.0, 3.0, 1.0, 1.0) }
+    if f.rng.next() < 0.25 { f.puff(P_DUST, hx, hy, 20.0, 0.4, 5.0, 18.0, 0.5, 0.4) }
+}
+
+pub fn Fx.muzzle(mut f: Fx, x: f32, y: f32, angle: f32) {
+    let m = blank(P_FLASH, x, y, 0.09, 62.0, 82.0)
+    m.rot = angle
+    m.g = 0.75
+    m.b = 0.4
+    f.add(m)
+    let glow = blank(P_GLOW, x, y, 0.14, 110.0, 130.0)
+    glow.g = 0.6
+    glow.b = 0.25
+    glow.a = 0.7
+    f.add(glow)
+    let (s, c) = std.f32.sin_cos(angle)
+    for _i in 0..5u32 { let far = f.span(2.0, 22.0); f.puff(P_SMOKE, x + c * far, y + s * far, 34.0, 0.8, 12.0, 38.0, 0.6, 0.4) }
+}
+
+/// Welding light on a turret that is being upgraded.
+pub fn Fx.weld(mut f: Fx, x: f32, y: f32) {
+    let wx = x + f.span(-20.0, 20.0)
+    let wy = y + f.span(-20.0, 20.0)
+    let glow = blank(P_GLOW, wx, wy, 0.16, 46.0, 30.0)
+    glow.r = 0.6
+    glow.g = 0.85
+    f.add(glow)
+    for _i in 0..5u32 { f.puff(P_SPARK, wx, wy, 170.0, 0.3, 8.0, 3.0, 1.0, 1.0) }
+}
+
+pub fn Fx.trail(mut f: Fx, x: f32, y: f32) { f.puff(P_SMOKE, x, y, 5.0, 0.55, 7.0, 17.0, 0.72, 0.42) }
+
+/// Fire on something that burns.
+pub fn Fx.ember(mut f: Fx, x: f32, y: f32) {
+    if f.rng.next() < 0.16 { f.puff(P_FIRE, x + f.span(-12.0, 12.0), y + f.span(-12.0, 12.0), 16.0, 0.45, 12.0, 24.0, 1.0, 0.8) }
+    if f.rng.next() < 0.03 { f.puff(P_SMOKE, x, y, 12.0, 1.0, 10.0, 30.0, 0.16, 0.35) }
+}
+
+/// One lick of a flamethrower, thrown `reach` px along `angle`.
+pub fn Fx.flame(mut f: Fx, x: f32, y: f32, angle: f32, reach: f32, blue: bool) {
+    for _i in 0..5u32 {
+        let (s, c) = std.f32.sin_cos(angle + f.span(-0.24, 0.24))
+        let p = blank(if blue { P_BLUE } else { P_FIRE }, x, y, f.span(0.32, 0.5), 10.0, 52.0)
+        let v = reach * f.span(2.6, 3.5)
+        p.vx = c * v
+        p.vy = s * v
+        p.rot = f.span(0.0, 6.28)
+        p.spin = f.span(-3.0, 3.0)
+        f.add(p)
+    }
+}
+
+pub fn Fx.singe(mut f: Fx, x: f32, y: f32) {
+    let g = blank(P_GLOW, x, y, 0.1, 34.0, 26.0)
+    g.g = 0.3
+    g.b = 0.16
+    f.add(g)
+    if f.rng.next() < 0.5 { f.puff(P_SPARK, x, y, 160.0, 0.22, 7.0, 3.0, 1.0, 1.0) }
+    if f.rng.next() < 0.2 { f.puff(P_SMOKE, x, y, 14.0, 0.7, 6.0, 20.0, 0.5, 0.35) }
+}
+
+pub fn Fx.zap(mut f: Fx, x: f32, y: f32) {
+    let g = blank(P_GLOW, x, y, 0.16, 74.0, 44.0)
+    g.r = 0.45
+    g.g = 0.65
+    f.add(g)
+    for _i in 0..2u32 { f.puff(P_SPARK, x, y, 220.0, 0.22, 8.0, 3.0, 1.0, 1.0) }
+}
