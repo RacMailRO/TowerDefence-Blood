@@ -6,5 +6,5 @@ if (!process.argv.includes("--web-only")) execFileSync("blood", ["build", "td.ro
 fs.cpSync(root + "web", out, { recursive: true });
 const maps = fs.readdirSync(root + "levels").filter(f => /^harta\d+\.json$/.test(f)).map(f => f.slice(0, -5)).sort((a, b) => read(`levels/${a}.json`).order - read(`levels/${b}.json`).order);
 const list = maps.map(id => { const l = read(`levels/${id}.json`); fs.writeFileSync(`${out}date/${id}.json`, JSON.stringify(levelJson(id))); return { id, name: l.name, about: l.about, waves: l.waves.length, weather: l.weather ?? "" }; });
-const b = read("levels/balans.json"); fs.writeFileSync(out + "date/joc.json", JSON.stringify({ maps: list, towers: b.towers, enemies: b.enemies, atlas: read("dist/art/atlas.json") }));
+const b = read("levels/balans.json"); fs.writeFileSync(out + "date/joc.json", JSON.stringify({ version: fs.readFileSync(root + "VERSIUNE", "utf8").trim(), maps: list, towers: b.towers, enemies: b.enemies, atlas: read("dist/art/atlas.json") }));
 console.log("dist/", list.map(l => l.name).join(", "));

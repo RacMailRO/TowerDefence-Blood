@@ -1,0 +1,14 @@
+name: Problemă
+description: Ceva nu merge cum trebuie
+labels: [bug]
+body:
+  - type: textarea
+    id: ce
+    attributes: { label: Ce se întâmplă, description: "Harta, dificultatea și valul ajută. Poți trage aici o captură" }
+    validations: { required: true }
+  - type: input
+    id: versiune
+    attributes: { label: Versiunea, description: Scrie sus în dreapta, în meniul „Alege harta” }
+  - type: input
+    id: unde
+    attributes: { label: Calculator sau telefon }

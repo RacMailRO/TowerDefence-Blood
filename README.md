@@ -106,6 +106,15 @@ Deasupra butonului de val apar inamicii care urmează.
 - `art/`: modelele și peisajele 3D, scrise ca scripturi Blender
 - `tools/`: construirea jocului și partidele de probă
 
+## Versiuni și modificări
+
+Versiunea curentă e în `VERSIUNE` și se vede sus în dreapta, în meniul cu hărți. Ce s-a schimbat în fiecare e în [CHANGELOG.md](CHANGELOG.md).
+
+1. Orice modificare pornește dintr-un [issue](https://github.com/RacMailRO/TowerDefence-Blood/issues/new/choose).
+2. Se lucrează pe o ramură separată. `node tools/versiune.mjs nou "Ce s-a schimbat"` crește versiunea și scrie în changelog (`repara` pentru reparații, `mare` pentru schimbări mari), apoi `node tools/build.mjs` reface `dist/`.
+3. Se face un pull request care închide issue-ul. GitHub verifică dacă versiunea a crescut și are intrare în changelog.
+4. După verificare, pull requestul intră în `main` ca un singur commit, deci fiecare commit are versiunea lui.
+
 ## Construire (Linux, Blood 0.0.28, Clang, wasm-ld, Node 22)
 
 ```sh

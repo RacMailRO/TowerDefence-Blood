@@ -1,0 +1,11 @@
+name: Funcție nouă sau modificare
+description: Ce vrei să adaugi sau să schimbi în joc
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ce
+    attributes: { label: Ce vrei să se schimbe, description: Ce face jocul acum și ce ar trebui să facă }
+    validations: { required: true }
+  - type: textarea
+    id: gata
+    attributes: { label: Cum știm că e gata }
