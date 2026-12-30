@@ -185,6 +185,11 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
 
     for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly == 1 { enemy(mut p, mut out, w, w.enemies[i]) } }
     for i in 0..w.crafts.len() { craft(mut p, mut out, w, w.crafts[i]) }
+    if w.aiming {
+        let run = bomb_run(w, w.ghost_x, w.ghost_y)
+        for i in 0..run.len() { p.put(mut out, S_CIRCLE, run[i].x, run[i].y, 170.0, 170.0, 0.0, Ink { r: 1.0, g: 0.45, b: 0.15, a: 0.55 }, 0.0, PLAIN) }
+        for i in 0..run.len() { p.put(mut out, S_GLOW, run[i].x, run[i].y, 60.0, 60.0, 0.0, Ink { r: 1.0, g: 0.35, b: 0.1, a: 0.6 }, 0.6, PLAIN) }
+    }
     // Smoke first, so fire and flashes stay bright on top of it.
     for pass in 0..2u32 {
         for i in 0..w.fx.parts.len() {
@@ -197,6 +202,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
         let s = w.shells[i]
         if s.wait <= 0.0 && s.kind == ARTY { round(mut p, mut out, s) }
     }
+    for i in 0..w.planes.len() { p.model(mut out, S_CRAFT + 2, w.planes[i].x, w.planes[i].y, 190.0, w.planes[i].angle, 90.0, Ink { r: 0.42, g: 0.45, b: 0.4, a: 1.0 }) }
     for i in 0..w.rays.len() { ray(mut p, mut out, w.rays[i], w.time) }
     bonds(mut p, mut out, w)
     entrance(mut p, mut out, w)

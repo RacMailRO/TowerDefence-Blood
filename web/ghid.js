@@ -26,6 +26,7 @@ const RATES = ["nu îl lovește", "foarte slabă", "slabă", "bună", "foarte bu
   ["Blindajul", "Scade o parte fixă din fiecare lovitură. Loviturile mari trec mai ușor decât multe lovituri mici."],
   ["Valurile târzii", "De la un val la altul crește viața inamicilor și li se îngroașă blindajul. Ține mouse-ul pe un inamic din valul următor ca să vezi cât are atunci. Lungimea barei de viață arată cât de rezistent e fiecare tip."],
   ["Valul chemat devreme", "Pornește valul înainte de termen și primești bani în plus."],
+  ["Abilitățile", "Se încarcă singure cât timp vin valurile. Lovitura aeriană (J) lasă șapte bombe de-a lungul drumului și lovește doar la sol. Înghețarea (K) oprește tot ce e pe hartă 3 secunde, boșii mai puțin. Reparația (L) dă înapoi două vieți, dar viețile reparate nu ajută la medalie."],
   ["Stelele", "Bronzul aduce o stea, argintul două, aurul trei. Se numără la fiecare hartă și dificultate, din campanie și din jocul liber. Le cheltui în atelier, iar îmbunătățirile de acolo merg doar în campanie."],
   ["Hărțile", "O victorie pe o hartă o deschide pe următoarea. O hartă deschisă se joacă oricând și separat, la Joc liber."],
 ];

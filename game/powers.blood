@@ -1,0 +1,120 @@
+/// What the player can do besides building: bombs along the road, a moment of frost, a mended base. Each charges while waves run.
+namespace td
+
+pub const STRIKE: u32 = 0
+pub const FREEZE: u32 = 1
+pub const MEND: u32 = 2
+pub const POWERS: u64 = 3
+
+const BOMBS: u32 = 7
+const BOMB_GAP: f32 = 46.0
+const BOMB_REACH: f32 = 85.0
+/// Seconds from the call to the first bomb, and how fast the plane flies.
+const FLIGHT: f32 = 0.9
+const PLANE_SPEED: f32 = 520.0
+const FREEZE_TIME: f32 = 3.0
+const MENDED: u32 = 2
+
+/// The plane of a strike, only to look at.
+@derive(Copy)
+pub struct Plane { pub x: f32, pub y: f32, pub angle: f32, pub left: f32 }
+
+/// Seconds a power takes to charge.
+pub fn charge_time(which: u32) -> f32 { if which == STRIKE { 55.0 } else if which == FREEZE { 70.0 } else { 100.0 } }
+
+/// Every match starts with half the charging done.
+pub fn first_charge() -> Vec<f32> { [charge_time(STRIKE) * 0.5, charge_time(FREEZE) * 0.5, charge_time(MEND) * 0.5] }
+
+/// Which way the bombs fall in a row: along the closest road.
+fn run_angle(w: World, x: f32, y: f32) -> f32 {
+    let near: f32 = 140.0
+    let angle: f32 = 0.0
+    for r in 0..w.ways.len() {
+        if w.ways[r].air { continue }
+        let d = road_distance(w.ways[r].path, x, y)
+        if d >= near { continue }
+        near = d
+        let p = pose(w.ways[r].path, along(w.ways[r].path, x, y))
+        angle = std.f32.atan2(p.dy, p.dx)
+    }
+    angle
+}
+
+/// Where the bombs of a strike on this point fall.
+pub fn bomb_run(w: World, x: f32, y: f32) -> Vec<Spot> {
+    let (n, c) = std.f32.sin_cos(run_angle(w, x, y))
+    let out: Vec<Spot> = []
+    for k in 0..BOMBS {
+        let d = (k.to_f32() - (BOMBS.to_f32() - 1.0) * 0.5) * BOMB_GAP
+        out.push(Spot { x: x + c * d, y: y + n * d })
+    }
+    move out
+}
+
+@derive(Copy)
+pub struct Spot { pub x: f32, pub y: f32 }
+
+/// 0 = done, 1 = still charging, 2 = there is nothing it could do now.
+pub fn use_power(mut w: World, which: u32, x: f32, y: f32) -> u32 {
+    if w.state != PLAYING || which.to_u64() >= POWERS { return 2 }
+    if w.charge[which.to_u64()] > 0.0 { return 1 }
+    if which == STRIKE { strike(mut w, x, y) }
+    else if which == FREEZE { if !freeze(mut w) { return 2 } }
+    else {
+        if w.lives >= w.level.lives { return 2 }
+        let back = std.num.min(MENDED, w.level.lives - w.lives)
+        w.lives += back
+        w.mended += back   // a mended life doesn't count for the medal
+        let p = pose(w.ways[0].path, w.ways[0].path.length - 60.0)
+        w.fx.ring(p.x, p.y, 130.0, 0.4, 1.0, 0.45)
+        hear(mut w, SND_READY, p.x, p.y)
+    }
+    w.charge[which.to_u64()] = if w.free { 0.0 } else { charge_time(which) }
+    0
+}
+
+/// As strong as the wave: the same share of an enemy's health early and late.
+fn strike(mut w: World, x: f32, y: f32) {
+    let spots = bomb_run(w, x, y)
+    let angle = run_angle(w, x, y)
+    let (n, c) = std.f32.sin_cos(angle)
+    let force = 95.0 * strength(w, std.num.max(w.wave, 1))
+    for k in 0..spots.len() {
+        let s = spots[k]
+        w.shells.push(Shell { kind: ARTY, x: s.x - c * 90.0, y: s.y - n * 90.0, tx: s.x, ty: s.y, target: NONE, damage: force, splash: BOMB_REACH, angle, pierce: 0.6, stun: 0.0, speed: 300.0, wait: FLIGHT - 0.3 + k.to_f32() * BOMB_GAP / PLANE_SPEED, big: 1.3, mine: false, owner: 0, far: 90.0, left: 90.0 })
+    }
+    let back = PLANE_SPEED * FLIGHT
+    w.planes.push(Plane { x: spots[0].x - c * back, y: spots[0].y - n * back, angle, left: 2.0 * FLIGHT + BOMBS.to_f32() * BOMB_GAP / PLANE_SPEED })
+    hear(mut w, SND_ROCKET, x, y)
+}
+
+fn freeze(mut w: World) -> bool {
+    let any = false
+    for i in 0..w.enemies.len() {
+        let e = w.enemies[i]
+        if e.under || e.dist <= 0.0 { continue }
+        stop_enemy(mut w, i, FREEZE_TIME)
+        w.fx.frost(e.x, e.y, 34.0)
+        any = true
+    }
+    if any { hear(mut w, SND_CRYO, w.level.w * 0.5, w.level.h * 0.5) }
+    any
+}
+
+pub fn charge_up(mut w: World) {
+    if w.state != PLAYING { return }
+    for i in 0..w.charge.len() { w.charge[i] = std.f32.max(w.charge[i] - DT, 0.0) }
+    let i: u64 = 0
+    while i < w.planes.len() {
+        let p = w.planes[i]
+        let (n, c) = std.f32.sin_cos(p.angle)
+        p.x += c * PLANE_SPEED * DT
+        p.y += n * PLANE_SPEED * DT
+        p.left -= DT
+        w.planes[i] = p
+        if p.left > 0.0 { i += 1; continue }
+        let last = w.planes.len() - 1
+        w.planes[i] = w.planes[last]
+        w.planes.truncate(last)
+    }
+}

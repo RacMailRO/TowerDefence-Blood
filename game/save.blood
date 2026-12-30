@@ -20,6 +20,8 @@ struct Save {
     @std.Json(default) time: f32
     @std.Json(default) next_id: u32
     @std.Json(default) seed: u32
+    @std.Json(default) charge: Vec<f32>
+    @std.Json(default) mended: u32
     @std.Json(default) enemies: Vec<Enemy>
     @std.Json(default) towers: Vec<Tower>
     @std.Json(default) shells: Vec<Shell>
@@ -30,7 +32,7 @@ struct Save {
 pub fn save(w: World) -> str {
     std.json.encode<Save>(Save {
         difficulty: w.difficulty, tested: w.tested, money: w.money, lives: w.lives, state: w.state, wave: w.wave, wave_time: w.wave_time, spawned: w.spawned.clone(), countdown: w.countdown,
-        kills: w.kills, clock: w.clock, points: w.points, time: w.time, next_id: w.next_id, seed: w.rng.s,
+        kills: w.kills, clock: w.clock, points: w.points, time: w.time, next_id: w.next_id, seed: w.rng.s, charge: w.charge.clone(), mended: w.mended,
         enemies: w.enemies.clone(), towers: w.towers.clone(), shells: w.shells.clone(), patches: w.patches.clone(), crafts: w.crafts.clone(),
     })
 }
@@ -67,6 +69,8 @@ pub fn restore(mut w: World, data: [u8]) -> bool {
     w.shells = s.shells.clone()
     w.patches = s.patches.clone()
     w.crafts = s.crafts.clone()
+    w.mended = s.mended
+    if s.charge.len() == POWERS { w.charge = s.charge.clone() }
     w.selected = NONE
     true
 }

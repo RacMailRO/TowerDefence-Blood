@@ -219,6 +219,13 @@ pub struct World {
     pub rays: Vec<Ray>
     pub patches: Vec<Patch>
     pub crafts: Vec<Craft>
+    pub planes: Vec<Plane>
+    /// Seconds until each of the player's powers is ready.
+    pub charge: Vec<f32>
+    /// Lives given back by mending; they don't count for the medal or the score.
+    pub mended: u32
+    /// A strike is being aimed at the ghost's place.
+    pub aiming: bool
     pub fx: Fx
     pub sounds: Vec<Sound>
     pub money: u32
@@ -273,7 +280,7 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let lives = level.lives
     let seed = level.seed
     let w = World {
-        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], fx: new_fx(), sounds: [],
+        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], charge: first_charge(), mended: 0, aiming: false, fx: new_fx(), sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
@@ -315,7 +322,7 @@ pub fn hear(mut w: World, kind: u32, x: f32, y: f32) {
 
 pub fn set_free(mut w: World, on: bool) {
     w.free = on
-    if on { w.tested = true }
+    if on { w.tested = true; for i in 0..w.charge.len() { w.charge[i] = 0.0 } }
 }
 
 pub fn affords(w: World, cost: u32) -> bool { w.free || w.money >= cost }
@@ -504,7 +511,7 @@ pub fn next_wave(mut w: World) -> bool {
 }
 
 /// How many times stronger enemies are in wave `n`. Past the level's own waves it also compounds, so no defence holds forever.
-fn strength(w: World, n: u32) -> f32 {
+pub fn strength(w: World, n: u32) -> f32 {
     let k = 1.0 + w.level.hp_growth * (n - 1).to_f32()
     for _i in w.level.waves.len()..std.num.max(n.to_u64(), w.level.waves.len()) { k *= 1.06 }
     k
@@ -630,13 +637,14 @@ pub fn medal(w: World) -> u32 {
         return if w.wave > own * 2 { 3 } else if w.wave > own + own / 2 { 2 } else if w.wave > own { 1 } else { 0 }
     }
     if w.state != WON { return 0 }
-    if w.lives >= w.level.lives { 3 } else if w.lives >= w.level.silver { 2 } else { 1 }
+    let kept = w.lives - std.num.min(w.mended, w.lives)
+    if kept >= w.level.lives { 3 } else if kept >= w.level.silver { 2 } else { 1 }
 }
 
 /// Enemies and early waves always count. A win adds 200 for each life left and 10 for each second under par.
 pub fn score(w: World) -> u32 {
     if w.state != WON { return w.points }
-    w.points + w.lives * 200 + (std.f32.max(w.level.par - w.clock, 0.0) * 10.0).to_u32()
+    w.points + (w.lives - std.num.min(w.mended, w.lives)) * 200 + (std.f32.max(w.level.par - w.clock, 0.0) * 10.0).to_u32()
 }
 
 // ---- combat ----
@@ -814,6 +822,7 @@ pub fn step(mut w: World) {
     w.fx.step(DT)
     if w.state >= WON { return }
     if w.state == PLAYING { w.clock += DT }
+    charge_up(mut w)
     step_waves(mut w)
     move_enemies(mut w)
     if w.state == LOST { return }

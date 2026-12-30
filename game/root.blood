@@ -307,6 +307,32 @@ pub fn td_voice(kind: u32, rate: f32, mut out: [f32]) -> u32 {
     voice(kind, rate, mut out[0..n])
 }
 
+/// Uses one of the player's powers: 0 bombs at a point, 1 frost, 2 mending. See `use_power` for what comes back.
+@export("td_power")
+pub fn td_power(h: u64, which: u32, x: f32, y: f32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 2 }
+    defer { std.hot.box_put<World>(h, move w) }
+    use_power(mut w, which, x, y)
+}
+
+/// (seconds left, seconds in all) for each power.
+@export("td_charge")
+pub fn td_charge(h: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    if out.len() < POWERS * 2 { return 0 }
+    for i in 0..POWERS { out[i * 2] = w.charge[i]; out[i * 2 + 1] = charge_time(i.to_u32()) }
+    POWERS.to_u32()
+}
+
+/// 1 shows where the bombs would fall, at the point last given to `td_ghost`.
+@export("td_aim")
+pub fn td_aim(h: u64, on: u32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    w.aiming = on == 1
+}
+
 /// Writes the match as JSON and returns its length; 0 if `out` is too small.
 @export("td_save")
 pub fn td_save(h: u64, mut out: [u8]) -> u32 {
@@ -335,6 +361,9 @@ pub fn root(flag: u32) -> u32 {
         let h = td_open(b, 1)
         td_free(h, 0)
         let _ = td_save(h, mut b)
+        let _ = td_power(h, 0, 0.0, 0.0)
+        let _ = td_charge(h, mut f)
+        td_aim(h, 0)
         let _ = td_restore(h, b)
         td_scout(h, 0)
         let _ = td_survey(h, mut f)
