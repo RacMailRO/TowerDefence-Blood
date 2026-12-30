@@ -100,14 +100,17 @@ export async function createRenderer(canvas, art, maxFloats) {
   gl.useProgram(quad); gl.uniform1i(gl.getUniformLocation(quad, "tex"), 0); gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(land); gl.uniform1i(at(land, "tex"), 0); gl.uniform1i(at(land, "water"), 4); const landAt = ["view", "world", "time"].map(n => at(land, n)), airAt = ["view", "size", "origin", "time", "zoom", "kind"].map(n => at(air, n));
-  const full = (t, p = quad) => { gl.useProgram(p); gl.bindVertexArray(empty); gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  const full = (t, p = quad) => { gl.useProgram(p); gl.bindVertexArray(empty); gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; };
   const some = (from, to) => {
     if (to <= from) return;
     gl.useProgram(spr); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     for (let i = 0; i < 3; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + i * 16);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from); calls++;
   };
+  let calls = 0;
   return {
+    /** Draw calls of the last frame. */
+    get calls() { return calls; },
     /** The most screen pixels drawn per CSS pixel. */
     set sharpness(v) { sharp = v; },
     /** Swaps in another map's pictures and frees the previous ones. */
@@ -118,13 +121,14 @@ export async function createRenderer(canvas, art, maxFloats) {
       gl.useProgram(spr); gl.uniform2f(sprWorld, ...world);
     },
     draw(cam, list, under, all, time) {
+      calls = 0;
       const k = Math.min(devicePixelRatio, 3840 / cam.w, sharp), w = Math.round(cam.w * k), h = Math.round(cam.h * k);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const [x0, y0] = cam.toMap(0, 0), [x1, y1] = cam.toMap(cam.w, cam.h), v = [x0 / world[0], y0 / world[1], x1 / world[0], y1 / world[1]];
       gl.viewport(0, 0, w, h); gl.useProgram(quad); gl.uniform4f(quadView, ...v); gl.useProgram(spr); gl.uniform4f(sprView, ...v); gl.useProgram(land); gl.uniform4f(landAt[0], ...v); gl.uniform2f(landAt[1], ...world); gl.uniform1f(landAt[2], time % 3600);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, list.subarray(0, all * 12));
       full(map[0], land); some(0, under); full(map[1]); some(under, all);
-      if (sky > 0 && time) { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      if (sky > 0 && time) { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
     },
   };
 }

@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.7.0 (2026-12-31)
+
+- Panou de statistici (butonul Statistici sau tasta I): cadre pe secundă, cât lucrează procesorul la joc, memorie, numărul de obiecte și un grafic pe ultimul minut
+
 ## 0.6.0 (2026-12-31)
 
 - Arme noi: Radarul mărește raza turelelor din jur și dă de gol tancurile fantomă, iar Tunul electromagnetic străpunge tot ce e pe linie
