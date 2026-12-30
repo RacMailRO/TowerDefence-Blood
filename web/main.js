@@ -147,6 +147,7 @@ let guide = null, ran = false;
 function help(kind = -1) { guide ??= createGuide($("guide"), { turrets: TURRETS, enemies: ENEMIES, hits: HITS, towers: DATA.towers, foes: DATA.enemies, facts }); ran = playing && !over && !paused && !$("menu").open; if (ran) setPaused(true); guide.open(kind); }
 $("help").onclick = () => { const s = playing ? floats(hudPtr, 40)[10] : -1; help(placing >= 0 ? TURRETS[placing].at : s); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
 $("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
+$("version").textContent = `Versiunea ${DATA.version}`;
 function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; if (!$("menu").open) $("menu").showModal(); $("hard").querySelector(":checked").focus({ focusVisible: false }); }
 $("maps").onclick = menu; $("back").onclick = () => { $("menu").close(); setPaused(false); };
 $("menu").oncancel = e => { if ($("back").hidden) e.preventDefault(); else setPaused(false); };

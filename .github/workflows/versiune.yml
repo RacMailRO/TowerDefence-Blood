@@ -1,0 +1,15 @@
+name: Versiune
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Versiunea crește și are intrare în changelog
+        env: { BASE: "${{ github.base_ref }}" }
+        run: node tools/versiune.mjs --verifica "$(git show "origin/$BASE:VERSIUNE" 2>/dev/null || echo 0.0.0)"

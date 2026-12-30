@@ -1,0 +1,19 @@
+# Changelog
+
+Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
+
+## 0.4.0 (2026-12-31)
+
+- Versiunea se vede în meniul cu hărți, iar fiecare modificare e trecută în acest changelog
+- Modificările pornesc dintr-un issue și intră prin pull request, cu verificare automată a versiunii
+
+## 0.3.0 (2026-12-31)
+
+Prima versiune pusă pe GitHub.
+
+- Șase hărți cu anotimpuri și relief diferite, tuneluri, mai multe drumuri și trasee aeriene separate
+- Nouă arme cu patru niveluri și câte două direcții de dezvoltare
+- Treisprezece inamici, dintre care trei boși
+- Campanie cu stele și atelier, joc liber, patru dificultăți (Insane nu se termină), medalii și recorduri
+- Ghid pentru arme și inamici, hartă mică, sunet generat
+- Mod pentru telefon, instalare ca aplicație, publicare prin FTP
