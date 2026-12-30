@@ -83,6 +83,8 @@ pub struct Level {
     pub top: f32
     pub bottom: f32
     pub hp_growth: f32
+    /// How much armour grows with each wave, as a share of an enemy's own armour. Unarmoured ones get a little too.
+    pub armor_growth: f32
     /// Enemy speed on this map, 1 = normal: long roads are driven faster.
     pub pace: f32
     /// Seconds a good match lasts; finishing sooner is worth points.

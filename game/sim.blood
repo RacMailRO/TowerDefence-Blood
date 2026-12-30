@@ -83,7 +83,8 @@ pub struct Enemy {
     /// Damage it takes is multiplied by this while `brittle_left` lasts.
     pub brittle: f32
     pub brittle_left: f32
-    /// Armour burnt away for good.
+    /// What it came with; `melt` is what has been burnt away for good.
+    pub armor: f32
     pub melt: f32
     pub shield: f32
     pub max_shield: f32
@@ -459,6 +460,15 @@ fn strength(w: World, n: u32) -> f32 {
     k
 }
 
+/// The armour that enemy kind `k` wears in wave `n`: it thickens as the waves go by, so late waves call for heavier hits.
+pub fn armor_in(w: World, k: u64, n: u32) -> f32 {
+    let g = w.level.armor_growth * (std.num.max(n, 1) - 1).to_f32()
+    w.level.enemies[k].armor * (1.0 + g) + 2.0 * g
+}
+
+/// Full health of enemy kind `k` in wave `n`.
+pub fn health_in(w: World, k: u64, n: u32) -> f32 { w.level.enemies[k].hp * w.rules.hp * strength(w, std.num.max(n, 1)) }
+
 /// The groups of wave `n`, counted from 1. The level lists the first ones; the endless mode makes up the rest, always the same.
 pub fn wave_plan(w: World, n: u32) -> Vec<Group> {
     let out: Vec<Group> = []
@@ -530,12 +540,12 @@ fn spawn(mut w: World, kind: u32, route: u32, dist: f32, poor: bool) {
     let k = kind.to_u64()
     let spread = w.level.enemies[k].spread
     let lane = (w.rng.next() * 2.0 - 1.0) * spread
-    let hp = w.level.enemies[k].hp * w.rules.hp * strength(w, w.wave)
+    let hp = health_in(w, k, w.wave)
     w.next_id += 1
     let shield = w.level.enemies[k].shield * hp / w.level.enemies[k].hp
     let timer = if w.level.enemies[k].brood_count > 0 { w.level.enemies[k].brood_every } else { w.level.enemies[k].jam_every * 0.5 }
     if w.level.enemies[k].boss == 1 { hear(mut w, SND_BOSS, 0.0, 0.0) }
-    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false })
+    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, armor: armor_in(w, k, w.wave), melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false })
 }
 
 fn step_waves(mut w: World) {
@@ -712,7 +722,7 @@ pub fn hurt(mut w: World, i: u64, damage: f32, pierce: f32) {
         w.enemies[i] = e
         return
     }
-    let armor = std.f32.max(w.level.enemies[e.kind.to_u64()].armor - e.melt, 0.0) * (1.0 - pierce)
+    let armor = std.f32.max(e.armor - e.melt, 0.0) * (1.0 - pierce)
     e.hp -= std.f32.max(damage - armor, damage * 0.15) * e.brittle
     e.hit = 1.0
     w.enemies[i] = e

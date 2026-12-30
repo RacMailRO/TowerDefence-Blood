@@ -1,4 +1,5 @@
 {
+ "armor_growth": 0.025,
  "towers": [
   {
    "slow_time": 0,
@@ -129,7 +130,7 @@
  ],
  "enemies": [
   {
-   "hp": 46,
+   "hp": 38,
    "speed": 46,
    "armor": 0,
    "bounty": 6,
@@ -152,10 +153,10 @@
    "stealth": 0
   },
   {
-   "hp": 170,
+   "hp": 180,
    "speed": 88,
    "armor": 2,
-   "bounty": 16,
+   "bounty": 17,
    "lives": 1,
    "radius": 20,
    "spread": 24,
@@ -175,10 +176,10 @@
    "stealth": 0
   },
   {
-   "hp": 900,
+   "hp": 1000,
    "speed": 36,
    "armor": 5,
-   "bounty": 60,
+   "bounty": 72,
    "lives": 4,
    "radius": 30,
    "spread": 12,
@@ -198,10 +199,10 @@
    "stealth": 0
   },
   {
-   "hp": 240,
+   "hp": 300,
    "speed": 66,
    "armor": 1,
-   "bounty": 30,
+   "bounty": 36,
    "lives": 2,
    "radius": 30,
    "spread": 40,
@@ -221,10 +222,10 @@
    "stealth": 0
   },
   {
-   "hp": 480,
+   "hp": 520,
    "speed": 52,
    "armor": 3,
-   "bounty": 45,
+   "bounty": 50,
    "lives": 2,
    "radius": 30,
    "spread": 14,
@@ -244,10 +245,10 @@
    "stealth": 0
   },
   {
-   "hp": 400,
+   "hp": 420,
    "speed": 44,
    "armor": 3,
-   "bounty": 50,
+   "bounty": 54,
    "lives": 3,
    "radius": 30,
    "spread": 14,
@@ -267,10 +268,10 @@
    "stealth": 0
   },
   {
-   "hp": 4900,
+   "hp": 5600,
    "speed": 26,
    "armor": 8,
-   "bounty": 400,
+   "bounty": 440,
    "lives": 10,
    "radius": 30,
    "spread": 0,
@@ -290,10 +291,10 @@
    "stealth": 0
   },
   {
-   "hp": 4300,
+   "hp": 4900,
    "speed": 26,
    "armor": 6,
-   "bounty": 400,
+   "bounty": 440,
    "lives": 10,
    "radius": 30,
    "spread": 0,
@@ -313,10 +314,10 @@
    "stealth": 0
   },
   {
-   "hp": 4300,
+   "hp": 4900,
    "speed": 34,
    "armor": 4,
-   "bounty": 400,
+   "bounty": 440,
    "lives": 10,
    "radius": 30,
    "spread": 0,
@@ -336,7 +337,7 @@
    "stealth": 0
   },
   {
-   "hp": 60,
+   "hp": 45,
    "speed": 112,
    "armor": 0,
    "bounty": 8,
@@ -359,10 +360,10 @@
    "stealth": 0
   },
   {
-   "hp": 520,
+   "hp": 560,
    "speed": 48,
    "armor": 3,
-   "bounty": 60,
+   "bounty": 64,
    "lives": 3,
    "radius": 30,
    "spread": 14,
@@ -382,10 +383,10 @@
    "stealth": 0
   },
   {
-   "hp": 560,
+   "hp": 680,
    "speed": 58,
    "armor": 4,
-   "bounty": 45,
+   "bounty": 50,
    "lives": 3,
    "radius": 30,
    "spread": 14,
@@ -405,10 +406,10 @@
    "stealth": 0
   },
   {
-   "hp": 620,
+   "hp": 680,
    "speed": 62,
    "armor": 3,
-   "bounty": 55,
+   "bounty": 58,
    "lives": 3,
    "radius": 30,
    "spread": 12,

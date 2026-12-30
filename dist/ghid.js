@@ -16,6 +16,7 @@ const RATES = ["nu lovește", "slabă", "bună", "foarte bună"], RULES = [
   ["Direcțiile", "Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi una din două direcții și rămâi cu ea la turela aceea. Vânzarea dă înapoi 70% din bani."],
   ["Culorile", "Portocaliu înseamnă sol, albastru înseamnă aer, roșu înseamnă boss. Așa sunt colorate săgețile, harta mică și dungile de pe arme."],
   ["Blindajul", "Scade o parte fixă din fiecare lovitură. Loviturile mari trec mai ușor decât multe lovituri mici."],
+  ["Valurile târzii", "De la un val la altul crește viața inamicilor și li se îngroașă blindajul. Ține mouse-ul pe un inamic din valul următor ca să vezi cât are atunci. Lungimea barei de viață arată cât de rezistent e fiecare tip."],
   ["Valul chemat devreme", "Pornește valul înainte de termen și primești bani în plus."],
   ["Stelele", "Bronzul aduce o stea, argintul două, aurul trei. Se numără la fiecare hartă și dificultate, din campanie și din jocul liber. Le cheltui în atelier, iar îmbunătățirile de acolo merg doar în campanie."],
   ["Hărțile", "O victorie pe o hartă o deschide pe următoarea. O hartă deschisă se joacă oricând și separat, la Joc liber."],
@@ -44,7 +45,7 @@ export function createGuide(root, { turrets, enemies, hits, towers, foes, facts 
   }
   function enemy(k) {
     const e = enemies[k], d = foes[k], best = turrets.filter(t => NOTES[t.at].against?.[k] === 3), some = best.length ? best : turrets.filter(t => NOTES[t.at].against?.[k] === 2);
-    const stats = [["Viață", f(d.hp)], ...(d.shield ? [["Scut", f(d.shield)]] : []), ["Blindaj", f(d.armor)], ["Viteză", f(d.speed)], ["Vieți pierdute la bază", f(d.lives)], ["Bani", f(d.bounty)]];
+    const stats = [["Viață în valul 1", f(d.hp)], ...(d.shield ? [["Scut", f(d.shield)]] : []), ["Blindaj în valul 1", f(d.armor)], ["Viteză", f(d.speed)], ["Vieți pierdute la bază", f(d.lives)], ["Bani", f(d.bounty)]];
     return [make("header", {}, pic(`art/enemy-${k}.webp`), make("div", {}, make("h2", { textContent: e.name }), make("p", { className: "reach", textContent: d.fly ? "Zboară pe traseul aerian" : "Merge pe drum" }))), make("p", { textContent: e.tip }),
       make("dl", { className: "stats" }, ...stats.flatMap(([a, b]) => [make("dt", { textContent: a }), make("dd", { textContent: b })])),
       make("h3", { textContent: "Arme potrivite" }), make("ul", { className: "best" }, ...some.map(t => make("li", {}, pic(`art/shop-${t.pic}.webp`), make("span", { textContent: t.name }))))];

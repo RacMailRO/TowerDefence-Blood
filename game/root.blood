@@ -130,6 +130,20 @@ pub fn td_plan(h: u64, n: u32, mut out: [f32]) -> u32 {
     k.to_u32()
 }
 
+/// What enemy `kind` brings in wave `n`: health, shield, armour.
+@export("td_foe")
+pub fn td_foe(h: u64, kind: u32, n: u32, mut out: [f32]) -> bool {
+    if out.len() < 3 { return false }
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    let k = kind.to_u64()
+    if k >= w.level.enemies.len() { return false }
+    out[0] = health_in(w, k, n)
+    out[1] = w.level.enemies[k].shield * out[0] / w.level.enemies[k].hp
+    out[2] = armor_in(w, k, n)
+    true
+}
+
 /// Where wave `n` comes onto the map, as (x, y, what) triples: 1 ground, 2 air, 3 a boss. Returns how many.
 @export("td_entries")
 pub fn td_entries(h: u64, n: u32, mut out: [f32]) -> u32 {
@@ -262,6 +276,7 @@ pub fn root(flag: u32) -> u32 {
         let _ = td_sounds(h, mut f)
         let _ = td_radar(h, mut f)
         let _ = td_plan(h, 1, mut f)
+        let _ = td_foe(h, 0, 1, mut f)
         let _ = td_entries(h, 1, mut f)
         let _ = td_ways(h, 1, mut f)
         let _ = td_synth(0, 0, 44100.0, mut f)

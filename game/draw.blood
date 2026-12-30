@@ -71,7 +71,8 @@ fn head_sprite(kind: u32, v: u64) -> u32 { (if kind == FLAK { S_FLAK } else { S_
 
 fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else { 88.0 } }
 
-fn bar_size(kind: u32) -> f32 { if kind == 0 { 20.0 } else if kind == 1 { 40.0 } else if kind >= 6 && kind <= 8 { 110.0 } else if kind == 9 { 24.0 } else { 56.0 } }
+/// The length of a life bar says how much life it stands for.
+fn bar_size(w: World, kind: u32) -> f32 { std.f32.clamp(6.0 + 1.85 * std.f32.sqrt(w.level.enemies[kind.to_u64()].hp), 16.0, 124.0) }
 
 fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
     let cold = if e.stun > 0.0 && e.slow < 1.0 { Ink { r: 0.75, g: 1.25, b: 1.7, a: 1.0 } } else if e.slow < 1.0 { Ink { r: 0.62, g: 0.86, b: 1.25, a: 1.0 } } else { WHITE }
@@ -161,7 +162,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     for i in 0..w.enemies.len() {
         let e = w.enemies[i]
         if e.under || e.veiled { continue }
-        let full = bar_size(e.kind)
+        let full = bar_size(w, e.kind)
         if e.shield > 0.0 {
             let size = enemy_size(e.kind) * (if e.kind >= 6 && e.kind <= 8 { 1.1 } else { 1.3 })
             let a = 0.35 + 0.35 * e.shield / e.max_shield + 0.3 * e.flare
