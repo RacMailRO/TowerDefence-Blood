@@ -135,7 +135,7 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
   } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
   hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap();
   const back = from && restore(from); setFree(!!back && from.free); told = "";
-  pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
+  aimStrike(false); pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
   if (from && !back) forget();
   say(back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
@@ -185,14 +185,31 @@ $("shop").append(...TURRETS.map((t, i) => {
 const shop = [...$("shop").children];
 
 function pick(i) {
+  if (striking && i >= 0) aimStrike(false);
   placing = i; shop.forEach((b, k) => b.setAttribute("aria-pressed", k === i));
-  $("view").classList.toggle("placing", i >= 0);
+  $("view").classList.toggle("placing", i >= 0 || striking);
   if (i >= 0) { sound.start(); game.td_select(handle, -999, -999); say(touch ? `${TURRETS[i].name}. ${TURRETS[i].hint}` : TURRETS[i].hint); }
   aim = touch && i >= 0 ? aim ?? camera.toMap(camera.w / 2, camera.h / 2) : null; $("place").hidden = !aim; if (aim) text($("drop"), `Construiește ${free ? "" : DATA.towers[TURRETS[i].at].cost[0]}`.trim());
   ghost();
 }
 let aim = null;   // touch: where the turret waits for its button
 const ghost = () => { const at = aim ? aim : mouse && !drag?.moved ? camera.toMap(...mouse) : [-500, -500]; game.td_ghost(handle, placing < 0 ? 99 : TURRETS[placing].at, ...at); };
+
+// ---- the powers, which charge while waves run ----
+const POWERS = [["Lovitură aeriană", "Șapte bombe de-a lungul drumului. Doar ținte terestre."], ["Înghețare", "Oprește tot ce e pe hartă 3 secunde, boșii mai puțin."], ["Reparația bazei", "Dă înapoi două vieți. Nu ajută la medalie."]], powers = [...$("powers").children]; let striking = false;
+function aimStrike(on) { striking = on; game.td_aim(handle, on && !touch ? 1 : 0); powers[0].setAttribute("aria-pressed", on); $("view").classList.toggle("placing", on || placing >= 0); }
+function power(i, at = [0, 0]) {
+  sound.start(); if (!playing || over) return;
+  if (i === 0 && !striking) { const f = floats(smallPtr, 6); game.td_charge(handle, smallPtr, 6); if (f[0] <= 0 && floats(hudPtr, HUD)[4] === 1) { pick(-1); aimStrike(true); return say(`${touch ? "Atinge" : "Alege"} locul de pe drum unde să cadă bombele.`, 4000); } }
+  if (i === 0 && striking && !at[0]) return aimStrike(false);
+  const r = game.td_power(handle, i, ...at); aimStrike(false);
+  if (r === 1) deny(`${POWERS[i][0]} încă se încarcă.`); else if (r === 2) deny(floats(hudPtr, HUD)[4] !== 1 ? "Abilitățile se folosesc după ce pornește primul val." : i === 2 ? "Baza are toate viețile." : "Nu e niciun inamic pe hartă."); else if (paused) say("Se întâmplă după ce continui partida.");
+}
+powers.forEach((b, i) => { b.onclick = () => power(i); b.setAttribute("aria-label", POWERS[i][0]); });
+function showPowers() {
+  const n = game.td_charge(handle, smallPtr, 6), f = [...floats(smallPtr, 6)], idle = floats(hudPtr, HUD)[4] !== 1; if (!n) return;
+  powers.forEach((b, i) => { const left = Math.ceil(f[i * 2]); b.style.setProperty("--full", (1 - f[i * 2] / f[i * 2 + 1]).toFixed(2)); b.classList.toggle("ready", !left && !idle); const t = left ? `${left}` : b.dataset.key; if (b.dataset.left !== t) { b.dataset.left = t; b.title = `${POWERS[i][0]}. ${POWERS[i][1]} ${left ? `Gata în ${left} s de luptă.` : "Gata."} Tasta ${b.dataset.key}`; } });
+}
 
 // ---- pointer: a click acts, a drag moves the map ----
 let drag = null;
@@ -235,9 +252,10 @@ view.onpointerup = e => {
   if (drag?.id !== e.pointerId) return;
   const { button, moved } = drag; drag = null; view.classList.remove("dragging"); mouse = spot(e);
   if (moved || !playing || over) return;
-  if (button === 2) return pick(-1);
+  if (button === 2) { aimStrike(false); return pick(-1); }
   if (button) return;
   const at = camera.toMap(...mouse);
+  if (striking) return power(0, at);
   if (placing < 0) return void (touch ? selectNear(mouse) : game.td_select(handle, ...at));
   if (aim) { aim = at; return; }
   build(at, e.shiftKey);
@@ -290,7 +308,8 @@ addEventListener("keydown", e => {
   if (e.repeat) return;
   if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "i") showStats(); else if (k === "b") $("mini-show").click();
   else if (i >= 0) pick(placing === i ? -1 : i);
-  else if (k === "escape") { pick(-1); game.td_select(handle, -999, -999); }
+  else if ("jkl".includes(k)) power("jkl".indexOf(k));
+  else if (k === "escape") { aimStrike(false); pick(-1); game.td_select(handle, -999, -999); }
   else if (k === " ") { e.preventDefault(); document.activeElement.blur(); setPaused(!paused); }
   else if (k === "n") $("next").click(); else if (k === "f") $("speed").click();
   else if (k === "u" && !$("panel").hidden) upgrade(0); else if ("zxc".includes(k) && !$("ways").hidden) upgrade("zxc".indexOf(k) + 1); else if (k === "v" && !$("panel").hidden) $("sell").click();
@@ -495,7 +514,7 @@ function frame(now) {
     const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();
     hear();
     const c = game.td_draw(handle, listPtr, LIST) >>> 0;
-    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
+    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
     drawn = c >>> 16; stats.frame(now, moved - began, performance.now() - moved);
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
     playing = false; console.error(err); finish("Jocul s-a oprit", kept() ? "A apărut o eroare internă. Din „Alege altă hartă” poți continua de la ultima salvare." : "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");

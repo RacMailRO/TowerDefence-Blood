@@ -738,6 +738,46 @@ test "a saved match goes on exactly as the one that never stopped" {
     assert w.kills > 0
 }
 
+test "a strike bombs the road, but only once charged" {
+    let w = arena(one(0, 20))
+    assert use_power(mut w, STRIKE, 300.0, 300.0) == 2   // no wave yet
+    assert next_wave(mut w)
+    assert use_power(mut w, STRIKE, 300.0, 300.0) == 1
+    w.charge[0] = 0.0
+    let line = bomb_run(w, 300.0, 320.0)
+    assert line.len() == 7 && (line[0].y - line[6].y).abs() < 1.0 && line[6].x - line[0].x > 250.0   // along the road
+    run(mut w, 3)
+    assert w.kills == 0
+    assert use_power(mut w, STRIKE, w.enemies[0].x + 40.0, 300.0) == 0
+    run(mut w, 3)
+    assert w.kills > 5 && w.planes.is_empty() && w.shells.is_empty()
+}
+
+test "frost stops everyone for a moment, a boss for less" {
+    let w = arena([[Group { kind: 0, count: 3, gap: 0.1, start: 0.0 }, Group { kind: BOSS, count: 1, gap: 1.0, start: 0.0 }]])
+    assert next_wave(mut w)
+    w.charge[1] = 0.0
+    run(mut w, 1)
+    assert use_power(mut w, FREEZE, 0.0, 0.0) == 0
+    let before = w.enemies[0].dist
+    run(mut w, 2)
+    for i in 0..w.enemies.len() { if w.enemies[i].kind == BOSS { assert w.enemies[i].stun == 0.0 } else { assert w.enemies[i].stun > 0.0 } }
+    assert w.enemies[0].kind == BOSS || w.enemies[0].dist - before < 1.0
+    assert use_power(mut w, FREEZE, 0.0, 0.0) == 1
+}
+
+test "a mended base lives longer but earns no better medal" {
+    let w = arena(one(0, 1))
+    assert next_wave(mut w)
+    w.charge[2] = 0.0
+    assert use_power(mut w, MEND, 0.0, 0.0) == 2   // nothing to mend
+    w.lives = 4
+    assert use_power(mut w, MEND, 0.0, 0.0) == 0
+    assert w.lives == 5 && w.mended == 1 && w.charge[2] > 90.0
+    w.state = WON
+    assert medal(w) == 2
+}
+
 test "a save that is broken or from another map changes nothing" {
     let w = arena(one(0, 5))
     assert build(mut w, MG, 300.0, 200.0) == 0

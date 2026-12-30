@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.15.0 (2026-12-31)
+
+- Trei abilități cu reîncărcare: lovitură aeriană (J), înghețare (K) și reparația bazei (L). Se încarcă singure cât timp vin valurile
+- Viețile reparate nu se pun la medalie și la puncte, iar partida salvată ține minte încărcarea
+
 ## 0.14.0 (2026-12-31)
 
 - Ghidul compară toate cele 14 variante ale unei arme pe un singur ecran, cu bare. Mouse-ul pe o coloană arată cifrele, iar pe o direcție sau un inamic arată descrierea
