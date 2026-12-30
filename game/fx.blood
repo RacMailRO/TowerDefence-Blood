@@ -26,6 +26,7 @@ pub const P_TRACER: u32 = 5
 pub const P_FLASH: u32 = 6
 pub const P_DUST: u32 = 7
 pub const P_BLUE: u32 = 8
+pub const P_GAS: u32 = 9
 
 @derive(Copy)
 pub struct Particle {
@@ -220,6 +221,28 @@ pub fn Fx.flame(mut f: Fx, x: f32, y: f32, angle: f32, reach: f32, blue: bool) {
         p.spin = f.span(-3.0, 3.0)
         f.add(p)
     }
+}
+
+pub fn Fx.gas(mut f: Fx, x: f32, y: f32, angle: f32, reach: f32) {
+    for _i in 0..2u32 {
+        let (s, c) = std.f32.sin_cos(angle + f.span(-0.26, 0.26))
+        let p = blank(P_GAS, x, y, f.span(0.6, 1.0), 14.0, 74.0)
+        let v = reach * f.span(1.7, 2.6)
+        p.vx = c * v
+        p.vy = s * v
+        p.rot = f.span(0.0, 6.28)
+        p.spin = f.span(-1.5, 1.5)
+        f.add(p)
+    }
+}
+
+/// A radar's sweep.
+pub fn Fx.sweep(mut f: Fx, x: f32, y: f32, range: f32) {
+    let p = blank(P_RING, x, y, 1.2, 60.0, range * 2.05)
+    p.r = 0.35
+    p.b = 0.5
+    p.a = 0.3
+    f.add(p)
 }
 
 pub fn Fx.singe(mut f: Fx, x: f32, y: f32) {

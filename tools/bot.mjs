@@ -12,8 +12,8 @@ async function play(name, plan, map) {
   const bytes = new TextEncoder().encode(JSON.stringify(L)), p = e.blood_alloc(bytes.length, 16) >>> 0;
   new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
   const h = e.td_open(p, bytes.length, hard); if (!h) throw new Error("level rejected");
-  const hp = e.blood_alloc(160, 16) >>> 0, dp = e.blood_alloc(8000 * 48, 16) >>> 0;
-  const hud = () => { e.td_hud(h, hp, 40); return new Float32Array(e.memory.buffer, hp, 40); };
+  const hp = e.blood_alloc(192, 16) >>> 0, dp = e.blood_alloc(8000 * 48, 16) >>> 0;
+  const hud = () => { e.td_hud(h, hp, 48); return new Float32Array(e.memory.buffer, hp, 48); };
   // spots that watch the most road first, away from the exit's last stretch
   const spots = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = R.filter(q => Math.hypot(q[0] - x, q[1] - y) < 185).length / R.length; if (n > 0) spots.push([x, y, n]); }
   spots.sort((a, b) => b[2] - a[2]);
@@ -38,7 +38,7 @@ async function play(name, plan, map) {
 }
 const b = k => ["b", k], u = (n, way = 1) => ["u", n, way], all = (n, k) => [...Array(n)].map(() => b(k));
 /** Places `kinds` (weapon, direction) in groups of four and takes each group to the top before the next. */
-const plan = few => { const kinds = [...few, ...few]; const o = []; for (let g = 0; g < kinds.length; g += 4) { const part = kinds.slice(g, g + 4); part.forEach(([k]) => o.push(b(k))); for (let l = 0; l < 3; l++) part.forEach(([, way], i) => o.push(u(g + i, way))); } return o; };
+const plan = (few, ups = 3) => { const kinds = [...few, ...few]; const o = []; for (let g = 0; g < kinds.length; g += 4) { const part = kinds.slice(g, g + 4); part.forEach(([k]) => o.push(b(k))); for (let l = 0; l < ups; l++) part.forEach(([, way], i) => o.push(u(g + i, way))); } return o; };
 const PLANS = {
   "nothing": [], "only MG, no upgrades": all(40, 0), "mixed, no upgrades": [...Array(40)].map((_, i) => b([0, 6, 8, 1, 2, 3, 5, 4][i % 8])),
   "MG rotary + cannon AP": plan([[0, 1], [0, 1], [8, 1], [2, 1], [1, 1], [0, 1], [8, 1], [0, 1], [1, 1], [0, 1], [8, 1], [0, 1]]),
@@ -49,6 +49,9 @@ const PLANS = {
   "tesla B + rockets A": plan([[0, 2], [5, 2], [4, 1], [8, 1], [5, 2], [4, 1], [5, 2], [4, 1], [5, 2], [4, 1], [5, 2], [4, 1]]),
   "artillery A + MG": plan([[0, 1], [0, 1], [8, 1], [2, 1], [7, 1], [0, 1], [8, 1], [0, 1], [7, 1], [0, 1], [8, 1], [0, 1]]),
   "artillery B + MG": plan([[0, 2], [0, 2], [8, 2], [2, 2], [7, 2], [0, 2], [8, 2], [0, 2], [7, 2], [0, 2], [8, 2], [0, 2]]),
+  "radar + rail A + tesla C": plan([[0, 3], [5, 3], [8, 3], [9, 1], [10, 1], [5, 3], [8, 3], [10, 1], [10, 1], [5, 3], [8, 3], [10, 1]]),
+  "third ways": plan([[0, 3], [1, 3], [8, 3], [2, 3], [6, 3], [3, 3], [8, 3], [7, 3], [4, 3], [3, 3], [8, 3], [6, 3]]),
+  "to level 6": plan([[0, 2], [5, 1], [8, 2], [3, 1], [5, 1], [3, 1], [8, 2], [9, 1], [10, 1], [7, 2], [8, 2], [3, 1]], 5),
 };
 const some = process.argv[4]?.split(",").map(Number);   // which plans, by number
 for (const m of maps) for (const [name, p] of Object.entries(PLANS).filter((_, i) => !some || some.includes(i))) await play(name, p, m);

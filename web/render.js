@@ -33,7 +33,7 @@ void main(){
 }`;
 const SPRITE_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
-uniform vec4 rects[96]; uniform vec2 world; uniform vec4 view;
+uniform vec4 rects[160]; uniform vec2 world; uniform vec4 view;
 out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; out vec2 ground;
 void main(){
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec4 r=rects[int(c.x)]; uv=mix(r.xy,r.zw,q);
@@ -47,7 +47,12 @@ const vec3 SUN=vec3(-.622,-.485,.616);
 void main(){
   vec4 t=texture(atlas,uv);                       // premultiplied
   if(how.y>1.5){ o=vec4(0,0,0,t.a*ink.a); return; }
-  vec3 c=t.rgb*ink.rgb;
+  vec3 c=t.rgb;
+  if(how.y>1.05){                                 // levels 5 and 6: the gold of level 4 turns violet or red
+    float top=max(c.r,max(c.g,c.b))+1e-4, k=c.g/(c.r+1e-4), m=smoothstep(.25,.5,1.-c.b/top)*smoothstep(.5,.6,k)*(1.-smoothstep(1.02,1.12,k));
+    c=mix(c,top*1.05*(how.y<1.15?vec3(.62,.24,1.):vec3(1.,.13,.09)),m);
+  }
+  c*=ink.rgb;
   if(how.y>.5){
     vec3 n=texture(normals,uv).xyz*2.-1.; n=normalize(vec3(n.x,-n.y,max(n.z,.05)));
     n.xy=vec2(n.x*rot.x-n.y*rot.y,n.x*rot.y+n.y*rot.x);

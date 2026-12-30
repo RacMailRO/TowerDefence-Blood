@@ -32,7 +32,7 @@ pub fn td_draw(h: u64, mut out: [f32]) -> u32 {
 /// Numbers for the interface, in the order that web/main.js reads them.
 @export("td_hud")
 pub fn td_hud(h: u64, mut out: [f32]) -> bool {
-    if out.len() < 40 { return false }
+    if out.len() < 48 { return false }
     let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
     defer { std.hot.box_put<World>(h, move w) }
     out[0] = w.money.to_f32()
@@ -62,6 +62,10 @@ pub fn td_hud(h: u64, mut out: [f32]) -> bool {
         out[34] = if e.max_shield > 0.0 { e.shield / e.max_shield } else { -1.0 }
         out[35] = e.dist
     }
+    out[41] = w.towers.len().to_f32()
+    out[42] = w.shells.len().to_f32()
+    out[43] = w.fx.parts.len().to_f32()
+    out[44] = (w.rays.len() + w.patches.len() + w.fx.marks.len()).to_f32()
     let i = w.selected.to_u64()
     if i < w.towers.len() {
         let t = w.towers[i]
@@ -73,6 +77,12 @@ pub fn td_hud(h: u64, mut out: [f32]) -> bool {
         out[30] = upgrade_cost(w, i, 2).to_f32()
         out[22] = l.to_f32()
         out[31] = t.branch.to_f32()
+        out[40] = upgrade_cost(w, i, 3).to_f32()
+        let help = help_for(w, t)
+        out[36] = links(w, t).to_f32()
+        out[37] = help.range
+        out[38] = help.damage
+        out[39] = help.rate
         out[13] = sell_value(t).to_f32()
         out[14] = t.x
         out[15] = t.y
@@ -210,7 +220,7 @@ pub fn td_select(h: u64, x: f32, y: f32) -> bool {
     w.selected != NONE
 }
 
-/// `branch` 1 or 2 picks the direction when a turret goes from level 2 to 3.
+/// `branch` 1 to 3 picks the direction when a turret goes from level 2 to 3.
 @export("td_upgrade")
 pub fn td_upgrade(h: u64, branch: u32) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
@@ -260,7 +270,7 @@ pub fn td_synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
 @export("td_root")
 pub fn root(flag: u32) -> u32 {
     if flag == 77 {
-        let f: [f32; 40] = [0.0; 40]
+        let f: [f32; 48] = [0.0; 48]
         let b: [u8; 1] = [0u8]
         let h = td_open(b, 1)
         td_free(h, 0)

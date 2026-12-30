@@ -10,7 +10,7 @@ export const WORKSHOP = [
   { id: "vieti", name: "Fortificații", cost: [1, 2, 3], text: n => `+${n} ${n > 1 ? "vieți" : "viață"} la bază`, apply: (l, n) => { l.lives += n; l.silver += n; } },
   { id: "ingineri", name: "Ingineri", cost: [1, 2, 3], text: n => `Construcția și îmbunătățirea durează cu ${pct(.1 * n)} mai puțin`, apply: (l, n) => l.towers.forEach(t => { t.work = t.work.map(s => s * (1 - .1 * n)); }) },
   { id: "optica", name: "Optică", cost: [2, 3, 4], text: n => `+${pct(.02 * n)} rază la toate turelele`, apply: (l, n) => l.towers.forEach(t => { t.range = t.range.map(r => r * (1 + .02 * n)); }) },
-  { id: "munitie", name: "Muniție grea", cost: [2, 3, 4], text: n => `+${pct(.04 * n)} daune la mitralieră, tun, flăcări și artilerie`, apply: (l, n) => { stronger(.04)(l, n, [0, 1, 6, 7]); weapons(l, [6], t => { t.power = t.power.map(p => p * (1 + .04 * n)); }); } },
+  { id: "munitie", name: "Muniție grea", cost: [2, 3, 4], text: n => `+${pct(.04 * n)} daune la mitralieră, tun, flăcări, artilerie și tunul electromagnetic`, apply: (l, n) => { stronger(.04)(l, n, [0, 1, 6, 7, 10]); weapons(l, [6], t => { t.power = t.power.map(p => p * (1 + .04 * n)); }); } },
   { id: "energie", name: "Generatoare", cost: [2, 3, 4], text: n => `+${pct(.04 * n)} daune la laser și Tesla, criogenul ține cu ${pct(.1 * n)} mai mult`, apply: (l, n) => { stronger(.04)(l, n, [3, 5]); l.towers[2].slow_time *= 1 + .1 * n; } },
   { id: "aer", name: "Apărare aeriană", cost: [2, 3, 4], text: n => `+${pct(.04 * n)} daune la antiaeriană și rachete`, apply: (l, n) => stronger(.04)(l, n, [4, 8]) },
 ];

@@ -6,12 +6,12 @@ Serverul răspunde doar pe calculatorul tău. E nevoie de un browser cu WebGL2; 
 
 | Tastă | Ce face |
 |---|---|
-| 1 ... 9 | Alege arma (Shift + clic pune mai multe la rând) |
+| 1 ... 9, Q, E | Alege arma (Shift + clic pune mai multe la rând) |
 | Clic dreapta, Esc | Renunță |
 | N | Pornește valul următor |
 | Spațiu, F | Pauză, viteză 1x / 2x / 4x |
 | U, V | Îmbunătățește sau vinde turela selectată |
-| Z, X | Alege prima sau a doua direcție, la nivelul 2 |
+| Z, X, C | Alege prima, a doua sau a treia direcție, la nivelul 2 |
 | T | Bani nelimitați, pentru teste |
 | Rotiță, + și - | Mărește sau micșorează |
 | Tras cu mouse-ul, WASD, săgeți | Deplasează harta |
@@ -49,8 +49,9 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 
 - Turelele puse înainte de valul 1 sunt gata pe loc. După pornirea lui, construcția durează 2-6 secunde, după armă.
 - Îmbunătățirea durează mereu, iar turela nu trage în timpul ei.
-- Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi o direcție din două, iar alegerea rămâne pentru turela aceea.
-- Culoarea arată nivelul: metal simplu, verde, albastru, auriu. Forma arată direcția.
+- Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi o direcție din trei, iar alegerea rămâne pentru turela aceea. Nivelurile 5 și 6 costă mult: sunt pentru finalul partidei și pentru Insane.
+- Culoarea arată nivelul: metal simplu, verde, albastru, auriu, violet, roșu. Forma arată direcția.
+- Două turnuri Tesla aflate în rază se leagă: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă.
 - Dificultatea schimbă viața și viteza inamicilor, banii și pauza dintre valuri. Fiecare dificultate are recordul și medalia ei.
 - Insane nu se termină: după valurile hărții vin altele, tot mai grele, până cade baza. Se păstrează câte valuri ai rezistat. Bronz pentru toate valurile hărții, argint de la o dată și jumătate, aur de la de două ori.
 - Hărțile 2-6 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 84% și 111% din drumul principal. Inamicii se împart între ele.
@@ -63,17 +64,19 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 
 ## Arme
 
-| Armă | Lovește | Direcția 1 | Direcția 2 |
-|---|---|---|---|
-| Mitralieră | sol | Rotativă: trage tot mai repede | Calibru greu: trece prin blindaj |
-| Criogen | sol și aer | Îngheț total: oprește inamicii | Ger casant: inamicii primesc mai multe daune |
-| Antiaeriană | aer | Tir rapid: contra roiurilor de drone | Calibru mare: explozii largi, contra elicopterelor |
-| Aruncător de flăcări | sol | Napalm: lasă drumul în flăcări | Flacără albastră: topește blindajul |
-| Laser | sol și aer | Rază focalizată: pentru tancuri | Prismă: mai multe ținte |
-| Tun | sol | Perforant: lovește și în spate | Obuz de șoc: oprește inamicii o clipă |
-| Tesla | sol și aer | Lanț lung: mulți inamici | Supraîncărcare: oprește ținta |
-| Rachete | sol și aer | Roi: multe rachete mici | Rachetă grea: cel mai puternic inamic |
-| Artilerie | sol | Baraj: trei obuze | Bombă grea: explozie uriașă |
+| Armă | Lovește | Direcția 1 | Direcția 2 | Direcția 3 |
+|---|---|---|---|---|
+| Mitralieră | sol | Rotativă: trage tot mai repede | Calibru greu: trece prin blindaj | Gloanțe incendiare: focul trece de blindaj |
+| Criogen | sol și aer | Îngheț total: oprește inamicii | Ger casant: inamicii primesc mai multe daune | Câmp de gheață pe drum |
+| Antiaeriană | aer | Tir rapid: contra roiurilor de drone | Calibru mare: explozii largi, contra elicopterelor | Proiectile ghidate: contra Vulturului |
+| Aruncător de flăcări | sol | Napalm: lasă drumul în flăcări | Flacără albastră: topește blindajul | Gaz toxic: trece de blindaj și de scut |
+| Laser | sol și aer | Rază focalizată: pentru tancuri | Prismă: mai multe ținte | Pulsuri: grele, de foarte departe |
+| Tun | sol | Perforant: lovește și în spate | Obuz de șoc: oprește inamicii o clipă | Mitralii: tot ce e într-un con, aproape |
+| Tesla | sol și aer | Lanț lung: mulți inamici | Supraîncărcare: oprește ținta | Descărcare: tot ce e în rază |
+| Rachete | sol și aer | Roi: multe rachete mici | Rachetă grea: cel mai puternic inamic | Croazieră: raza cea mai mare |
+| Artilerie | sol | Baraj: trei obuze | Bombă grea: explozie uriașă | Mine: lăsate pe drum, în fața inamicilor |
+| Radar | nu trage | Supraveghere: rază mult mai mare pentru vecini | Dirijarea focului: vecinii lovesc mai tare | Contrabruiaj: vecinii trag mai repede și nu pot fi bruiați |
+| Tun electromagnetic | sol și aer | Străpungere: lovitură uriașă | Condensatori: trage des | Supratensiune: oprește inamicii |
 
 În lista de arme, dunga portocalie înseamnă sol, cea albastră aer.
 
@@ -86,7 +89,7 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 | Dronă | Mică și rapidă, zboară în roi |
 | Vehicul de bruiaj | Oprește turelele din jur câteva secunde |
 | Transportor blindat | Când e distrus, ies șase soldați |
-| Tanc fantomă | Nu poate fi lovit până nu ajunge lângă o turelă. Criogenul și exploziile îl dau de gol |
+| Tanc fantomă | Nu poate fi lovit până nu ajunge lângă o turelă sau în raza unui radar. Criogenul și exploziile îl dau de gol |
 | Vehicul de reparații | Îi repară pe cei din jur, dar nu pe el. Două vehicule nu repară mai repede decât unul |
 | Purtător de scut | Scutul oprește lovituri întregi și revine după o vreme. Tesla îi face daune triple |
 | Mastodontul (hărțile 1, 3 și 6) | Boss. Lasă soldați în urma lui |

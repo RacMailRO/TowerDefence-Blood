@@ -2,6 +2,14 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.6.0 (2026-12-31)
+
+- Arme noi: Radarul mărește raza turelelor din jur și dă de gol tancurile fantomă, iar Tunul electromagnetic străpunge tot ce e pe linie
+- A treia direcție de dezvoltare pentru toate armele: gloanțe incendiare, mitralii, câmp de gheață, pulsuri, descărcare, croazieră, mine, gaz toxic și proiectile ghidate
+- Nivelurile 5 și 6, violet și roșu
+- Două turnuri Tesla sau două lasere aflate în rază se leagă și lovesc mai tare
+- Reparat: antiaeriana nu avea sunet
+
 ## 0.5.0 (2026-12-31)
 
 - Viața inamicilor diferă clar: soldat 38, mașină 180, elicopter 300, tanc 1000. Lungimea barei de viață arată cât de rezistent e fiecare tip
