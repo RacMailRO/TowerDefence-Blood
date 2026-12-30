@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.11.0 (2026-12-31)
+
+- Muzică de fundal compusă pe loc: ritmul, instrumentele și intensitatea cresc cu numărul inamicilor, apropierea lor de bază și boșii, apoi se liniștesc
+- Fiecare hartă are altă tonalitate, iar în pauză muzica se aude înfundat
+- Muzica și efectele au volum separat; tasta M le oprește pe amândouă
+
 ## 0.10.0 (2026-12-31)
 
 - Toate sunetele sunt refăcute: împușcături și explozii cu greutate și distorsiune, metal în loc de clopoței, sirenă la începutul valului

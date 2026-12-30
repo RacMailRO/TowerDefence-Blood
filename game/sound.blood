@@ -34,9 +34,9 @@ pub const SOUND_COUNT: u32 = 29
 
 /// Two-pole filter; `low` and `band` hold its state.
 @derive(Copy)
-struct Filter { low: f32, band: f32 }
+pub struct Filter { pub low: f32, pub band: f32 }
 
-fn Filter.run(mut f: Filter, x: f32, cutoff: f32, damp: f32, rate: f32) -> f32 {
+pub fn Filter.run(mut f: Filter, x: f32, cutoff: f32, damp: f32, rate: f32) -> f32 {
     let g = std.f32.min(2.0 * std.f32.sin(std.f32.PI * std.f32.min(cutoff / rate, 0.16)), 0.95)
     f.low += g * f.band
     let high = x - f.low - damp * f.band
@@ -44,20 +44,20 @@ fn Filter.run(mut f: Filter, x: f32, cutoff: f32, damp: f32, rate: f32) -> f32 {
     f.low
 }
 
-fn decay(t: f32, time: f32) -> f32 { std.f32.exp(0.0 - t / time) }
+pub fn decay(t: f32, time: f32) -> f32 { std.f32.exp(0.0 - t / time) }
 
-fn tone(phase: f32) -> f32 { std.f32.sin(phase * std.f32.TAU) }
+pub fn tone(phase: f32) -> f32 { std.f32.sin(phase * std.f32.TAU) }
 
 /// Phase of a tone that falls from `from` to `to` Hz with time constant `time`.
 fn drop(t: f32, from: f32, to: f32, time: f32) -> f32 { to * t + (from - to) * time * (1.0 - decay(t, time)) }
 
 /// Pushes a sound into its limits, the way a loud thing overloads a microphone.
-fn grit(x: f32, drive: f32) -> f32 { let y = x * drive; y / (1.0 + y.abs()) }
+pub fn grit(x: f32, drive: f32) -> f32 { let y = x * drive; y / (1.0 + y.abs()) }
 
 /// Swells to full in `time` s.
-fn rise(t: f32, time: f32) -> f32 { std.f32.clamp(t / time, 0.0, 1.0) }
+pub fn rise(t: f32, time: f32) -> f32 { std.f32.clamp(t / time, 0.0, 1.0) }
 
-fn saw(phase: f32) -> f32 { (phase - phase.floor()) * 2.0 - 1.0 }
+pub fn saw(phase: f32) -> f32 { (phase - phase.floor()) * 2.0 - 1.0 }
 
 /// A struck plate of steel: many partials that fit no scale, so it never sounds like a bell or a note.
 fn plate(t: f32, base: f32, time: f32) -> f32 {
@@ -75,7 +75,7 @@ fn blast(mut f: Filter, noise: f32, t: f32, high: f32, low: f32, dark: f32, time
 }
 
 /// A thump that is felt more than heard.
-fn thump(t: f32, from: f32, to: f32, fall: f32, time: f32) -> f32 { if t < 0.0 { 0.0 } else { tone(drop(t, from, to, fall)) * decay(t, time) * rise(t, 0.0015) } }
+pub fn thump(t: f32, from: f32, to: f32, fall: f32, time: f32) -> f32 { if t < 0.0 { 0.0 } else { tone(drop(t, from, to, fall)) * decay(t, time) * rise(t, 0.0015) } }
 
 fn seconds(kind: u32) -> f32 {
     match kind {

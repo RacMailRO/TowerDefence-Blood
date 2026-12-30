@@ -27,7 +27,7 @@ button:disabled { cursor: default; }
 
 #tools { top: 0; right: 0; display: flex; align-items: stretch; border-width: 0 0 .12em .12em; border-radius: 0 0 0 .5em; }
 #tools > * { padding: .35em .8em; font-weight: 700; } #tools > * + * { border-left: .1em solid var(--ink); }
-#tools label { display: flex; align-items: center; gap: .5em; } #tools input { width: 5.5em; accent-color: var(--amber); }
+#tools label { display: flex; align-items: center; gap: .5em; } #tools input { width: 4.2em; accent-color: var(--amber); }
 #tools button:hover:not(:disabled) { background: #ffffff14; } #tools button:disabled { color: #8a8462; }
 #out, #in { min-width: 2.3em; font-size: 1.1em; }
 
@@ -151,7 +151,7 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 #offer { max-width: 34em; } #offer img { border-radius: 20px; } #offer h1 { font-size: 1.9em; margin-top: .3em; } #offer-steps { text-align: left; width: fit-content; margin: 0 auto 1em; padding-left: 1.4em; font-size: 1.15em; line-height: 1.5; }
 
 /* Touch: no hover, no zoom buttons, the turret waits for a button before it is built. */
-.tiny, #mute { display: none; } #full[hidden] { display: none; }
+.tiny, #mute, #hush { display: none; } #full[hidden] { display: none; }
 button, label { touch-action: manipulation; }
 #place { position: absolute; left: 50%; bottom: 8em; translate: -50%; display: flex; gap: .5em; } #place[hidden] { display: none; }
 #place button { min-height: 48px; padding: .4em 1.3em; border: .12em solid var(--ink); border-radius: .4em; font-weight: 700; background: var(--olive); box-shadow: 0 .25em .9em #0009; white-space: nowrap; } #place #drop { background: var(--amber); color: var(--ink); }
@@ -164,7 +164,7 @@ button, label { touch-action: manipulation; }
 /* Phones, lying or standing. The same tests as `small` in main.js. */
 @media (pointer: coarse) and (max-height: 540px), (pointer: coarse) and (max-width: 700px) {
   #stage { --u: 13px; --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
-  #tools label { display: none; } #mute { display: block; } #tools #mute[aria-pressed=true] { background: none; color: inherit; } #mute[aria-pressed=false] { color: #a49d76; text-decoration: line-through; }
+  #tools label { display: none; } #mute, #hush { display: block; } #tools :is(#mute, #hush)[aria-pressed=true] { background: none; color: inherit; } :is(#mute, #hush)[aria-pressed=false] { color: #a49d76; text-decoration: line-through; }
   #tools { right: var(--r); top: var(--t); } #tools > * { padding: .2em .75em; }
   #status { top: var(--t); left: calc(var(--l) + 10.3em); translate: none; } #status p:last-child span { display: none; } #status p { min-width: 0; padding: .3em .7em; gap: .35em; } #status b { font-size: 1.25em; }
   #mini-box { width: 10em; } #mini-box[data-at=ss] { left: var(--l); top: var(--t); } #mini-box button { min-height: 44px; min-width: 44px; opacity: .85; }
@@ -188,7 +188,7 @@ button, label { touch-action: manipulation; }
 }
 @media (pointer: coarse) and (max-width: 700px) and (orientation: portrait) {
   #status { left: 0; right: 0; justify-content: space-between; border-radius: 0; border-width: 0 0 .12em; } #status p { flex: auto; } #status p:last-child span { display: inline; }
-  #tools { top: calc(2.6em + var(--t)); } #tools > * { padding: .2em .55em; } #mini-box[data-at=ss] { top: calc(2.6em + var(--t)); }
+  #tools { top: calc(2.6em + var(--t)); } #tools > * { padding: .2em .55em; } #mini-box[data-at=ss] { top: calc(2.6em + 47px + var(--t)); }
   #full { display: none; } #stats, #stage:has(#mini-box[data-at=ds]:not([hidden])) #stats { top: calc(2.6em + 52px + var(--t)); }
   #shop { left: 0; right: 0; max-width: none; border-radius: 0; border-right: 0; } #shop button { flex: 1 0 44px; width: auto; }
   #controls { bottom: calc(64px + var(--b)); padding-bottom: 0; border-radius: .5em 0 0 .5em; border-bottom-width: .12em; }

@@ -1,3 +1,4 @@
+import { createMusic } from "./music.js";
 // Plays the samples that game/sound.blood computes. The browser allows sound only after the first click or key.
 export const S = { mg: 0, cannon: 1, hit: 2, boom: 3, cryo: 4, build: 5, work: 6, ready: 7, sell: 8, wave: 9, leak: 10, won: 11, lost: 12, denied: 13, wind: 14, heavy: 15, laser: 16, rocket: 17, tesla: 18, flame: 19, arty: 20, boss: 21, shield: 22, jam: 23, flak: 24, rail: 25, pulse: 26, toss: 27, buzz: 28 };
 //                gain, shortest gap between two (s), voices at once, how much of it echoes off the land
@@ -17,13 +18,21 @@ function land(ctx) {
   return b;
 }
 
-export function createSound(synth) {   // synth(kind, take, rate) -> Float32Array
-  let ctx, master, echo, wind, volume = .7; const bank = [], last = [], live = MIX.map(() => 0);
+/** `synth(kind, take, rate)` and `voice(kind, rate)` give samples: an effect, a note of an instrument. Effects and music have a volume each. */
+export function createSound(synth, voice) {
+  let ctx, master, echo, wind, music, tune = 0, volume = .7, score = .6; const bank = [], last = [], live = MIX.map(() => 0);
   try { const v = parseFloat(localStorage.getItem("td-volum")); if (v >= 0 && v <= 1) volume = v; } catch { /* storage can be blocked */ }
+  try { const v = parseFloat(localStorage.getItem("td-muzica")); if (v >= 0 && v <= 1) score = v; } catch { /* storage can be blocked */ }
   const buffer = (k, t) => { const d = synth(k, t, RATE), b = ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); return b; };
   return {
     get volume() { return volume; },
     set volume(v) { volume = v; if (ctx) master.gain.setTargetAtTime(v * v, ctx.currentTime, .02); try { localStorage.setItem("td-volum", v); } catch { /* not saved */ } },
+    get music() { return score; },
+    set music(v) { score = v; try { localStorage.setItem("td-muzica", v); } catch { /* not saved */ } },
+    /** Every frame: how tense the match is, 0 to 1, and whether it stands still. */
+    play_on(tension, hush) { if (this.running) music?.tick(tension, hush, score); },
+    get beat() { return music ? [music.level, music.tempo] : [0, 0]; },
+    tune(i) { tune = i; music?.tune(i); },
     get running() { return ctx?.state === "running"; },
     start() {
       if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
@@ -35,7 +44,7 @@ export function createSound(synth) {   // synth(kind, take, rate) -> Float32Arra
       echo = ctx.createConvolver(); echo.buffer = land(ctx); echo.connect(master);
       // One sound at a time, first takes first, so a phone doesn't freeze while they are computed.
       const jobs = []; for (let t = 0; t < TAKES; t++) for (let k = 0; k < MIX.length; k++) if (k !== S.wind && (!t || k < S.build || (k > S.wind && k !== S.boss))) jobs.push([k, t]);
-      const next = () => { const j = jobs.shift(); if (!j) return blow(); (bank[j[0]] ??= []).push(buffer(...j)); setTimeout(next); };
+      const next = () => { const j = jobs.shift(); if (!j) return blow(); if (j[1] === 1 && !music) { music = createMusic(ctx, squash, k => voice(k, RATE), RATE); music.tune(tune); } (bank[j[0]] ??= []).push(buffer(...j)); setTimeout(next); };
       const blow = () => { wind = ctx.createBufferSource(); wind.buffer = buffer(S.wind, 0); wind.loop = true; const g = ctx.createGain(); g.gain.value = MIX[S.wind][0]; wind.connect(g).connect(master); wind.start(); };
       next();
     },
