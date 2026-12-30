@@ -1,4 +1,5 @@
-/// Every sound in the game, computed sample by sample when the page loads. No recordings.
+/// Every sound in the game, computed sample by sample when the page loads. No recordings are played; guns, blasts, fire and electricity
+/// were tuned by measuring CC0 recordings: where their energy lies, how fast it dies, how unevenly.
 namespace td
 
 pub const SND_MG: u32 = 0
@@ -59,6 +60,13 @@ pub fn rise(t: f32, time: f32) -> f32 { std.f32.clamp(t / time, 0.0, 1.0) }
 
 pub fn saw(phase: f32) -> f32 { (phase - phase.floor()) * 2.0 - 1.0 }
 
+/// The report of a gun, shaped after recordings: a crack, a burst of air around `centre` Hz gone in a few hundredths, hardly any bass.
+fn report(mut f: Filter, mut g: Filter, noise: f32, t: f32, centre: f32, time: f32, rate: f32) -> f32 {
+    if t < 0.0 { return 0.0 }
+    let _ = f.run(noise * decay(t, time), centre, 0.7, rate)
+    noise * decay(t, 0.0014) * 1.1 + f.band * 1.9 + g.run(noise, 900.0 + 5200.0 * decay(t, time * 0.6), 0.9, rate) * decay(t, time * 0.7) * 1.3
+}
+
 /// A struck plate of steel: many partials that fit no scale, so it never sounds like a bell or a note.
 fn plate(t: f32, base: f32, time: f32) -> f32 {
     if t < 0.0 { return 0.0 }
@@ -115,6 +123,11 @@ fn seconds(kind: u32) -> f32 {
 /// Loudness that each sound is levelled to.
 fn level_of(kind: u32) -> f32 { if kind == SND_WIND { 0.5 } else if kind == SND_MG || kind == SND_LASER || kind == SND_FLAME || kind == SND_BUZZ { 0.8 } else { 0.95 } }
 
+/// Below this many Hz a sound is thinned out.
+fn floor_of(kind: u32) -> f32 {
+    match kind { 0 => 90.0, 15 => 70.0, 28 => 150.0, 24 => 80.0, 18 => 350.0, 26 => 220.0, 16 => 90.0, 19 => 60.0, 1 => 55.0, 17 => 60.0, 25 => 60.0, 4 => 90.0, 5 => 110.0, 7 => 110.0, 8 => 110.0, 27 => 110.0, 22 => 80.0, 23 => 60.0, 10 => 60.0, 2 => 45.0, 20 => 42.0, 3 => 34.0, _ => 20.0 }
+}
+
 /// Fills `out` with one take of a sound (takes differ slightly) and returns its length in samples.
 pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
     let n = std.num.min((seconds(kind) * rate).to_u64(), out.len())
@@ -124,35 +137,43 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
     let a = Filter { low: 0.0, band: 0.0 }
     let b = Filter { low: 0.0, band: 0.0 }
     let c = Filter { low: 0.0, band: 0.0 }
+    let rough: f32 = 0.5   // blasts, fire and echoes never fade evenly: their strength jumps around
+    let goal: f32 = 0.5
+    let spark: f32 = 0.0   // the crackle of a current
+    let sub: f32 = 0.0     // what lies too deep to be heard, taken out so it doesn't drown the rest
     let grain: f32 = 0.0   // bits of debris, ice or sparks: rare clicks that ring for a moment
     let peak: f32 = 0.0001
     for i in 0..n {
         let t = i.to_f32() / rate
         let noise = rng.next() * 2.0 - 1.0
         grain = if rng.next() < 70.0 / rate { rng.next() * 2.0 - 1.0 } else { grain * 0.985 }
+        if rng.next() < 48.0 / rate { goal = rng.next() }
+        rough += (goal - rough) * 260.0 / rate
+        spark = if rng.next() < 420.0 / rate { rng.next() } else { spark * (1.0 - 260.0 / rate) }
         let v = match kind {
-            0 => {   // a machine gun: the crack, the body, the bolt slamming shut
-                let bolt = if t > 0.042 { noise * decay(t - 0.042, 0.004) * 0.22 } else { 0.0 }
-                grit(noise * decay(t, 0.0016) * 1.4 + blast(mut a, noise, t, 5200.0 * bend, 700.0, 0.014, 0.03, rate) * 2.2 + thump(t, 170.0 * bend, 62.0, 0.018, 0.04) + bolt, 2.6) + b.run(noise, 620.0 * bend, 0.9, rate) * decay(t, 0.1) * 0.35
+            0 => {   // a machine gun: the report, the bolt, and the shot coming back off the land
+                let bolt = if t > 0.042 { noise * decay(t - 0.042, 0.003) * 0.16 } else { 0.0 }
+                let _ = c.run(noise, 760.0, 0.5, rate)
+                grit(report(mut a, mut b, noise, t, 820.0 * bend, 0.013, rate) + thump(t, 210.0 * bend, 105.0, 0.012, 0.02) * 0.35 + bolt, 2.0) + c.band * rough * rise(t, 0.02) * decay(t, 0.09) * 0.16
             }
             1 => {   // a cannon
-                let shot = noise * decay(t, 0.003) * 1.3 + blast(mut a, noise, t, 4600.0 * bend, 210.0, 0.045, 0.16, rate) * 2.4 + thump(t, 120.0 * bend, 36.0, 0.045, 0.26) * 1.5
-                grit(shot, 2.8) + b.run(noise, 190.0, 0.8, rate) * decay(t, 0.5) * 1.1 + plate(t - 0.16, 240.0 * bend, 0.07) * 0.12
+                let shot = report(mut a, mut b, noise, t, 330.0 * bend, 0.05, rate) * 1.2 + thump(t, 135.0 * bend, 58.0, 0.04, 0.08) * 0.55
+                grit(shot, 2.4) + c.run(noise, 420.0, 0.7, rate) * rough * rise(t, 0.03) * decay(t, 0.3) * 1.5 + plate(t - 0.16, 240.0 * bend, 0.05) * 0.08
             }
-            2 => {   // a shell going off on the road
-                let shot = noise * decay(t, 0.004) + blast(mut a, noise, t, 3600.0 * bend, 170.0, 0.06, 0.2, rate) * 2.4 + thump(t, 90.0 * bend, 32.0, 0.07, 0.24) * 1.3
-                grit(shot, 2.5) + b.run(noise, 240.0, 0.8, rate) * decay(t, 0.42) * 0.8 + c.run(grain, 2600.0, 0.5, rate) * rise(t, 0.12) * decay(t, 0.4) * 0.9
+            2 => {   // a shell going off on the road: torn air, then dirt and stones
+                let shot = noise * decay(t, 0.003) + blast(mut a, noise, t, 4200.0 * bend, 520.0, 0.05, 0.13, rate) * 1.7 * (0.35 + rough) + b.run(noise, 210.0 * bend, 0.5, rate) * (0.2 + rough) * decay(t, 0.2) * 2.6 + thump(t, 100.0 * bend, 48.0, 0.05, 0.1) * 0.6
+                grit(shot, 2.2) + c.run(grain, 2400.0, 0.5, rate) * rise(t, 0.08) * decay(t, 0.3) * 0.7
             }
-            3 => {   // a big explosion: a crack, a wall of air, then rubble coming down
-                let shot = noise * decay(t, 0.005) * 1.2 + blast(mut a, noise, t, 4200.0 * bend, 95.0, 0.11, 0.42, rate) * 2.6 + thump(t, 74.0 * bend, 23.0, 0.12, 0.6) * 1.6
-                grit(shot, 3.0) + b.run(noise, 85.0, 0.6, rate) * decay(t, 1.0) * 2.4 + c.run(grain, 1900.0 * bend, 0.45, rate) * rise(t, 0.3) * decay(t, 0.8) * 1.1
+            3 => {   // a big explosion: a crack, a wall of torn air, then rubble coming down
+                let shot = noise * decay(t, 0.004) * 1.1 + blast(mut a, noise, t, 4600.0 * bend, 430.0, 0.09, 0.3, rate) * 1.8 * (0.25 + rough) + b.run(noise, 150.0 * bend, 0.45, rate) * (0.2 + rough) * decay(t, 0.5) * 3.2 + thump(t, 82.0 * bend, 36.0, 0.09, 0.22) * 0.8
+                grit(shot, 2.3) + c.run(grain, 1700.0 * bend, 0.45, rate) * rise(t, 0.25) * decay(t, 0.6) * 0.9
             }
             4 => {   // cold gas let out under pressure, and ice cracking
                 let _ = a.run(noise, 1300.0 + 3900.0 * bend * decay(t, 0.2), 0.45, rate)
                 let _ = c.run(grain, 4400.0 * bend, 0.12, rate)
                 a.band * rise(t, 0.012) * decay(t, 0.2) * 0.75 + b.run(noise, 260.0, 0.7, rate) * decay(t, 0.12) * 1.6 + thump(t, 88.0, 38.0, 0.05, 0.12) * 0.7 + c.band * rise(t, 0.05) * decay(t, 0.4) * 0.6
             }
-            5 => grit(thump(t, 115.0 * bend, 42.0, 0.035, 0.11) * 1.4 + plate(t, 158.0 * bend, 0.11) * 0.8 + noise * decay(t, 0.005) * 0.6, 1.8) + a.run(noise, 1900.0, 0.8, rate) * rise(t - 0.14, 0.05) * decay(t, 0.22) * 0.5   // steel set down, then the hydraulics
+            5 => grit(thump(t, 115.0 * bend, 42.0, 0.035, 0.06) * 0.9 + plate(t, 245.0 * bend, 0.1) * 1.3 + noise * decay(t, 0.005) * 0.6, 1.8) + a.run(noise, 1900.0, 0.8, rate) * rise(t - 0.14, 0.05) * decay(t, 0.22) * 0.5   // steel set down, then the hydraulics
             6 => {   // an impact wrench
                 let u = t - (t / 0.052).floor() * 0.052
                 let on: f32 = if t < 0.42 { 1.0 } else { 0.0 }
@@ -160,7 +181,7 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
             }
             7 => {   // locked in place: two heavy clunks
                 let late = t - 0.17
-                grit(thump(t, 130.0, 58.0, 0.02, 0.06) + plate(t, 205.0, 0.06) * 0.6 + thump(late, 105.0, 44.0, 0.03, 0.1) * 1.4 + plate(late, 172.0, 0.1) * 0.9, 1.9) + a.run(noise, 1500.0, 0.8, rate) * rise(late, 0.02) * decay(t, 0.16) * 0.8
+                grit(thump(t, 130.0, 58.0, 0.02, 0.06) + plate(t, 330.0, 0.05) * 1.0 + thump(late, 125.0, 60.0, 0.03, 0.06) * 0.9 + plate(late, 262.0, 0.09) * 1.4, 1.9) + a.run(noise, 1500.0, 0.8, rate) * rise(late, 0.02) * decay(t, 0.16) * 0.8
             }
             8 => {   // taken apart: loose metal, then air let out
                 let turn = (t / 0.115).floor()
@@ -168,9 +189,9 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
                 grit(plate(t - turn * 0.115, 260.0 - 34.0 * turn, 0.045) * hit + thump(t, 95.0, 45.0, 0.03, 0.09), 1.7) + a.run(noise, 2400.0, 0.7, rate) * rise(t - 0.3, 0.05) * decay(t, 0.3) * 0.9
             }
             9 => {   // an air-raid siren winding up far away, over a drum
-                let sweep = 190.0 * t + 105.0 * (t - (1.0 - decay(t, 0.9)) * 0.9)
+                let sweep = 250.0 * t + 230.0 * (t - (1.0 - decay(t, 0.9)) * 0.9)
                 let edge = rise(t, 0.35) * rise(3.2 - t, 1.1)
-                a.run(saw(sweep) + saw(sweep * 1.007) * 0.8 + saw(sweep * 0.5) * 0.5, 900.0, 0.8, rate) * edge * 0.55 + thump(t, 82.0, 38.0, 0.05, 0.5) * 0.9 + b.run(noise, 140.0, 0.7, rate) * decay(t, 0.5)
+                a.run(saw(sweep) + saw(sweep * 1.007) * 0.8 + saw(sweep * 1.5) * 0.35, 1500.0, 0.8, rate) * edge * 0.6 + thump(t, 95.0, 48.0, 0.05, 0.2) * 0.5 + b.run(noise, 140.0, 0.7, rate) * decay(t, 0.5)
             }
             10 => {   // something got through: a hit on the base and two barks of the alarm
                 let u = if t < 0.42 { t } else { t - 0.42 }
@@ -190,7 +211,8 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
             }
             13 => grit(a.run(saw(t * 92.0) + saw(t * 97.0), 520.0, 0.7, rate) * rise(t, 0.004) * rise(0.16 - t, 0.02) + noise * decay(t, 0.002) * 0.5, 1.6)
             15 => {   // a heavy machine gun
-                grit(noise * decay(t, 0.002) * 1.4 + blast(mut a, noise, t, 4400.0 * bend, 420.0, 0.02, 0.055, rate) * 2.5 + thump(t, 135.0 * bend, 46.0, 0.028, 0.08) * 1.5, 3.0) + b.run(noise, 420.0, 0.9, rate) * decay(t, 0.16) * 0.5
+                let _ = c.run(noise, 520.0, 0.5, rate)
+                grit(report(mut a, mut b, noise, t, 560.0 * bend, 0.022, rate) + thump(t, 165.0 * bend, 78.0, 0.02, 0.035) * 0.5, 2.4) + c.band * rough * rise(t, 0.02) * decay(t, 0.14) * 0.24
             }
             16 => {   // a beam burning through air: a rough electric hum, no notes
                 let edge = rise(t, 0.03) * rise(0.42 - t, 0.12)
@@ -198,23 +220,21 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
                 let throb = 0.55 + 0.45 * saw(t * 100.0 * bend)
                 (b.run(saw(t * 50.0 * bend) + saw(t * 100.7 * bend) * 0.8, 640.0, 0.6, rate) * 0.8 + a.band * throb * 0.55) * edge
             }
-            17 => {   // a rocket: ignition, then a roar that flies off
-                let flutter = 0.7 + 0.3 * c.run(noise, 28.0, 0.7, rate) * 6.0
-                grit(noise * decay(t, 0.004) + thump(t, 105.0, 40.0, 0.05, 0.13) * 1.2 + a.run(noise, 260.0 + 2700.0 * bend * rise(t, 0.05) * decay(t, 0.45), 0.7, rate) * rise(t, 0.02) * decay(t, 0.42) * 2.6 * flutter, 2.2) + b.run(noise, 150.0, 0.7, rate) * decay(t, 0.5) * 0.9
+            17 => {   // a rocket: ignition, then a torn roar that flies off
+                grit(noise * decay(t, 0.004) + a.run(noise, 420.0 + 3000.0 * bend * rise(t, 0.05) * decay(t, 0.4), 0.7, rate) * rise(t, 0.015) * decay(t, 0.36) * (0.45 + rough) * 2.2 + b.run(noise, 230.0, 0.5, rate) * (0.3 + rough) * decay(t, 0.4) * 1.3, 2.0)
             }
-            18 => {   // an arc: a snap, then torn current
-                let gate: f32 = if saw(t * 100.0 * bend) + saw(t * 217.0) * 0.7 + saw(t * 31.0) * 0.5 > 0.35 { 1.0 } else { 0.08 }
-                let _ = a.run(noise, 5200.0, 0.4, rate)
-                grit(noise * decay(t, 0.003) * 1.6 + (a.band * 0.9 + noise * 0.5) * gate * decay(t, 0.09) + thump(t, 140.0, 50.0, 0.03, 0.05), 2.4) + b.run(noise, 330.0, 0.8, rate) * decay(t, 0.13) * 0.7
+            18 => {   // an arc: a snap, then a current that tears and spits; all of it high, like the recordings
+                let mains: f32 = if saw(t * 100.0 * bend) > 0.1 { 1.0 } else { 0.35 }
+                let _ = a.run(noise, 2600.0 * bend, 0.6, rate)
+                grit(noise * decay(t, 0.0025) * 1.8 + (a.band * 1.1 + noise * 0.42) * (0.12 + spark * 1.3) * mains * decay(t, 0.17), 2.0)
             }
-            19 => {   // burning fuel: a low roar that never holds still
-                let edge = rise(t, 0.08) * rise(0.55 - t, 0.2)
-                let lick = std.f32.clamp(0.65 + c.run(noise, 22.0, 0.6, rate) * 9.0, 0.1, 1.4)
-                (a.run(noise, 620.0 * bend, 0.8, rate) * lick * 1.2 + b.run(noise, 130.0, 0.6, rate) * 1.9 + grain * 0.05) * edge
+            19 => {   // burning fuel: a torn roar with the odd crackle
+                let edge = rise(t, 0.06) * rise(0.55 - t, 0.2)
+                (a.run(noise, 780.0 * bend, 0.8, rate) * (0.25 + rough) * 1.3 + b.run(noise, 210.0, 0.5, rate) * (0.4 + rough) * 1.5 + noise * spark * spark * 0.13) * edge
             }
-            20 => {   // artillery: deep, with a long dark tail
-                let shot = noise * decay(t, 0.004) * 0.9 + blast(mut a, noise, t, 2900.0 * bend, 110.0, 0.06, 0.26, rate) * 2.6 + thump(t, 98.0 * bend, 27.0, 0.08, 0.45) * 1.8
-                grit(shot, 2.9) + b.run(noise, 120.0, 0.7, rate) * decay(t, 0.8) * 1.9
+            20 => {   // artillery: deep, with a long torn tail
+                let shot = report(mut a, mut b, noise, t, 210.0 * bend, 0.085, rate) * 1.3 + thump(t, 105.0 * bend, 46.0, 0.06, 0.14) * 0.6
+                grit(shot, 2.5) + c.run(noise, 260.0, 0.6, rate) * rough * rise(t, 0.04) * decay(t, 0.55) * 2.2
             }
             21 => {   // a boss: a wall of low brass that opens and closes, over a blow
                 let u = if t < 1.7 { t } else { t - 1.7 }
@@ -233,22 +253,22 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
             }
             24 => {   // flak: the gun, then the burst up high
                 let late = t - 0.13
-                grit(noise * decay(t, 0.0018) * 1.2 + blast(mut a, noise, t, 5000.0 * bend, 520.0, 0.02, 0.05, rate) * 2.0 + thump(t, 185.0 * bend, 66.0, 0.025, 0.05), 2.5) + (if late > 0.0 { grit(blast(mut b, noise, late, 2300.0, 260.0, 0.04, 0.12, rate) * 2.0, 1.6) * 0.6 } else { 0.0 })
+                grit(report(mut a, mut b, noise, t, 640.0 * bend, 0.018, rate) + thump(t, 190.0 * bend, 92.0, 0.02, 0.03) * 0.4, 2.2) + (if late > 0.0 { grit(blast(mut c, noise, late, 3000.0, 380.0, 0.04, 0.12, rate) * 2.2 * (0.3 + rough), 1.6) * 0.5 } else { 0.0 })
             }
             25 => {   // a railgun: a whip crack, the discharge, the rails still shaking
-                let _ = b.run(noise, 1250.0 * bend, 0.08, rate)
-                grit(noise * decay(t, 0.007) * 2.0 + thump(t, 160.0, 28.0, 0.06, 0.32) * 1.8 + blast(mut a, noise, t, 6200.0, 180.0, 0.05, 0.18, rate) * 1.8, 3.0) + b.band * decay(t, 0.16) * 0.35 + c.run(noise, 130.0, 0.7, rate) * decay(t, 0.5) * 1.1
+                let _ = a.run(noise, 2400.0, 0.5, rate)
+                grit(report(mut c, mut b, noise, t, 480.0 * bend, 0.035, rate) * 1.4 + a.band * (0.1 + spark) * decay(t, 0.13) * 1.2 + thump(t, 150.0, 52.0, 0.05, 0.1) * 0.5, 2.6) + a.band * spark * decay(t, 0.3) * 0.16
             }
             26 => {   // a laser pulse: air burst open by heat
-                let _ = a.run(noise, 700.0 + 5200.0 * bend * decay(t, 0.05), 0.3, rate)
-                grit(noise * decay(t, 0.003) * 1.2 + a.band * decay(t, 0.1) * 1.2 + thump(t, 150.0, 44.0, 0.03, 0.09) * 1.1 + b.run(saw(t * 100.0), 800.0, 0.6, rate) * decay(t, 0.12) * 0.7, 2.2)
+                let _ = a.run(noise, 900.0 + 4800.0 * bend * decay(t, 0.05), 0.35, rate)
+                grit(noise * decay(t, 0.0025) * 1.3 + a.band * (0.3 + spark) * decay(t, 0.09) * 1.5 + b.run(noise, 700.0, 0.6, rate) * decay(t, 0.03) * 1.3, 2.0)
             }
             27 => {   // a mine thrown out of its tube
-                let _ = a.run(noise * decay(t, 0.03), 210.0 * bend, 0.1, rate)
-                grit(a.band * 2.4 * decay(t, 0.12) + thump(t, 125.0 * bend, 58.0, 0.03, 0.07) * 1.2 + noise * decay(t, 0.002) * 0.4, 1.8) + plate(t - 0.09, 420.0 * bend, 0.03) * 0.2
+                let _ = a.run(noise * decay(t, 0.03), 330.0 * bend, 0.1, rate)
+                grit(a.band * 3.2 * decay(t, 0.1) + b.run(noise, 1500.0, 0.8, rate) * decay(t, 0.03) + thump(t, 150.0 * bend, 80.0, 0.03, 0.04) * 0.7 + noise * decay(t, 0.002) * 0.4, 1.8) + plate(t - 0.09, 420.0 * bend, 0.03) * 0.2
             }
             28 => {   // a drone's light gun
-                grit(noise * decay(t, 0.001) * 1.2 + blast(mut a, noise, t, 5600.0 * bend, 1100.0, 0.01, 0.02, rate) * 1.8 + thump(t, 240.0, 95.0, 0.012, 0.018) * 0.6, 2.0) + b.run(noise, 800.0, 0.9, rate) * decay(t, 0.05) * 0.2
+                grit(report(mut a, mut b, noise, t, 1250.0 * bend, 0.008, rate), 1.9) + c.run(noise, 900.0, 0.9, rate) * rough * decay(t, 0.05) * 0.14
             }
             _ => {
                 // gusts repeat exactly after 6 s
@@ -256,7 +276,8 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
                 a.run(noise, 240.0 + 260.0 * gust, 0.9, rate) * gust
             }
         }
-        out[i] = v
+        sub += (v - sub) * std.f32.min(std.f32.TAU * floor_of(kind) / rate, 1.0)
+        out[i] = v - sub
     }
     if kind == SND_WIND {   // blend the tail into the head so the loop has no seam
         let blend = n / 6

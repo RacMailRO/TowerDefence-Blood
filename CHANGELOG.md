@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.12.0 (2026-12-31)
+
+- Armele, exploziile, focul, electricitatea și sirena sunt refăcute din cod după măsurători pe înregistrări reale: mai puțin bas de tobă, pocnet scurt, cozi neregulate
+- Electricitatea are acum doar trosnet înalt, iar construcția sună a metal lovit
+
 ## 0.11.1 (2026-12-31)
 
 - Panoul turelei e mai mic și translucid, iar câmpul de luptă se vede prin el. Durata fiecărei direcții stă lângă preț
