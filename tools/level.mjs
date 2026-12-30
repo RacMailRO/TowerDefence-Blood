@@ -5,7 +5,7 @@ const read = f => JSON.parse(fs.readFileSync(new URL(`../levels/${f}`, import.me
 export const ways = l => [{ path: l.path, wave: 1 }, ...(l.routes ?? []).map(r => ({ path: [...(r.from === null ? [] : l.path.slice(0, r.from + 1)), ...r.via, ...l.path.slice(r.to)], wave: r.wave }))];
 /** Every way, roads first, then the lanes of the aircraft in `air`. */
 export const lanes = l => [...ways(l).map(r => ({ ...r, air: 0 })), ...(l.air ?? []).map(r => ({ ...r, air: 1 }))];
-const AREA = [1, 4, 7, 8], round10 = n => Math.round(n / 10) * 10;
+const AREA = [1, 4, 7, 8, 12], round10 = n => Math.round(n / 10) * 10;
 /** Levels 5 and 6 of each direction, worked out from its level 4: `n` is 1 or 2. They cost a lot and need no numbers of their own in balans.json. */
 function master(t, kind, v, n) {
   const up = [1, 1.45, 2.1][n], way = v >> 1, o = {};   // way: 1, 2 or 3
@@ -18,6 +18,9 @@ function master(t, kind, v, n) {
   if (kind === 5 && way < 3 || kind === 4 && way === 1) o.power += n;
   if (kind === 8 && way === 3) o.power = +(o.power + .3 * n).toFixed(1);
   if (kind === 9) for (const f of ["power", "splash", "stun"]) o[f] = +(o[f] * (1 + .2 * n)).toFixed(3);
+  if (kind === 11) { for (const f of ["power", "splash"]) o[f] = +(o[f] * (1 + .2 * n)).toFixed(3); o.stun = Math.round(o.stun * up); }
+  if (kind === 12) { o.power += 2 * n; if (o.stun) o.stun = +(o.stun + .25 * n).toFixed(2); }
+  if (kind === 13) { if (way === 1) o.power += n; if (way === 2) o.splash += 8 * n; }
   return o;
 }
 /** The weapons with all 14 variants: 8 from balans.json, then levels 5 and 6 of the three directions. */

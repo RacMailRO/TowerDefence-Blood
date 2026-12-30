@@ -1,4 +1,4 @@
-/// The eleven weapons: how each one picks targets, fires and what its special `power` means.
+/// The fourteen weapons: how each one picks targets, fires and what its special `power` means.
 ///   machine gun  1: spins up to `power` times the rate of fire        2: heavy rounds, `pierce`
 ///   cannon       1: the shell flies on for `power` px behind the target 2: big blast that stops, `stun`
 ///   cryo         1: every third pulse freezes solid for `stun` s        2: chilled enemies take `power` times the damage
@@ -10,6 +10,9 @@
 ///   flak         only aircraft; bursts hurt everything within `splash`  1: fires far more often   2: wide clouds of splinters
 ///   radar        fires nothing: turrets within its range see `power` further   2: they hit `splash` harder   3: they fire `stun` faster and can't be jammed
 ///   railgun      one bolt through everything on its line, `pierce`       1: far and heavy   2: often   3: stops what it hits for `stun` s
+///   generator    fires nothing: turrets within its range fire `power` faster   2: work on them goes `splash` faster   3: brings `stun` coins each time while enemies are about
+///   minelayer    keeps `power` mines on the roads in its range, also between waves   1: heavy, through armour   2: many   3: each stops what it hits for `stun` s
+///   hangar       `power` drones that fly out to the enemies in its range   1: a swarm   2: bombers, `splash`, ground only   3: interceptors, `JET_EDGE` times the damage to aircraft
 /// The third directions:
 ///   machine gun: sets alight for `power` a second      cannon: shot that sweeps a cone            cryo: ice of radius `splash` on the road for `power` s
 ///   laser: single far pulses                           rockets: `power` missiles, very far        tesla: strikes everything in range at once
@@ -18,8 +21,8 @@
 /// Nothing reaches what is inside a tunnel. Bullets, shells and flames can't reach what flies; flak hits nothing else.
 namespace td
 
-pub fn hits_air(kind: u32) -> bool { kind == CRYO || kind == LASER || kind == ROCKET || kind == TESLA || kind == FLAK || kind == RAIL }
-pub fn hits_ground(kind: u32) -> bool { kind != FLAK && kind != RADAR }
+pub fn hits_air(kind: u32) -> bool { kind == CRYO || kind == LASER || kind == ROCKET || kind == TESLA || kind == FLAK || kind == RAIL || kind == HANGAR }
+pub fn hits_ground(kind: u32) -> bool { kind != FLAK && kind != RADAR && kind != GENERATOR }
 
 const MORTAR_NEAR: f32 = 120.0
 const TICK: f32 = 0.1
@@ -27,7 +30,8 @@ const SPIN_TIME: f32 = 3.0
 const HEAT_TIME: f32 = 2.5
 const FLAME_HALF: f32 = 0.42
 const SHOT_HALF: f32 = 0.42
-const MAX_PATCHES: u64 = 120
+const MAX_PATCHES: u64 = 220
+const JET_EDGE: f32 = 2.0
 
 const FIRST: u32 = 0
 const STRONGEST: u32 = 1
@@ -65,12 +69,12 @@ struct Arm { range: f32, damage: f32, interval: f32, splash: f32, slow: f32, pie
 /// Built, not being worked on and not jammed.
 pub fn at_work(t: Tower) -> bool { t.work <= 0.0 && t.jam <= 0.0 }
 
-/// What the radars in reach add. Several don't add up: the best of each counts.
+/// What the radars and generators in reach add. Several of a kind don't add up: the best of each counts.
 @derive(Copy)
-pub struct Help { pub range: f32, pub damage: f32, pub rate: f32, pub calm: bool }
+pub struct Help { pub range: f32, pub damage: f32, pub rate: f32, pub calm: bool, pub charge: f32, pub work: f32 }
 
 pub fn help_for(w: World, t: Tower) -> Help {
-    let h = Help { range: 0.0, damage: 0.0, rate: 0.0, calm: false }
+    let h = Help { range: 0.0, damage: 0.0, rate: 0.0, calm: false, charge: 0.0, work: 0.0 }
     if t.kind == RADAR { return h }
     let k = RADAR.to_u64()
     for i in 0..w.towers.len() {
@@ -82,6 +86,15 @@ pub fn help_for(w: World, t: Tower) -> Help {
         h.damage = std.f32.max(h.damage, w.level.towers[k].splash[v])
         h.rate = std.f32.max(h.rate, w.level.towers[k].stun[v])
         if r.branch == 3 && r.level >= 2 { h.calm = true }
+    }
+    let g = GENERATOR.to_u64()
+    for i in 0..w.towers.len() {
+        let r = w.towers[i]
+        if r.kind != GENERATOR || !at_work(r) || r.id == t.id { continue }
+        let v = variant(r.level, r.branch)
+        if std.f32.hypot(r.x - t.x, r.y - t.y) > w.level.towers[g].range[v] { continue }
+        h.work = std.f32.max(h.work, w.level.towers[g].splash[v])
+        if t.kind != GENERATOR { h.charge = std.f32.max(h.charge, w.level.towers[g].power[v]) }
     }
     h
 }
@@ -116,10 +129,11 @@ pub fn arm_of(w: World, t: Tower) -> Arm {
     let v = variant(t.level, t.branch)
     let help = help_for(w, t)
     let n = links(w, t)
+    let rate = help.rate + help.charge
     let steady = t.kind == FLAME || (t.kind == LASER && t.branch != 3)   // these never pause, so firing faster means burning hotter
-    let gain = (1.0 + help.damage) * (1.0 + link_bonus(t.kind) * n.to_f32()) * (if steady { 1.0 + help.rate } else { 1.0 })
+    let gain = (1.0 + help.damage) * (1.0 + link_bonus(t.kind) * n.to_f32()) * (if steady { 1.0 + rate } else { 1.0 })
     Arm {
-        range: w.level.towers[k].range[v] * (1.0 + help.range), damage: w.level.towers[k].damage[v] * gain, interval: w.level.towers[k].interval[v] / (if steady { 1.0 } else { 1.0 + help.rate }), splash: w.level.towers[k].splash[v],
+        range: w.level.towers[k].range[v] * (1.0 + help.range), damage: w.level.towers[k].damage[v] * gain, interval: w.level.towers[k].interval[v] / (if steady || t.kind == GENERATOR { 1.0 } else { 1.0 + rate }), splash: w.level.towers[k].splash[v],
         slow: w.level.towers[k].slow[v], pierce: w.level.towers[k].pierce[v], stun: w.level.towers[k].stun[v], power: w.level.towers[k].power[v] + (if t.kind == TESLA { n.to_f32() } else { 0.0 }), b: t.branch, level: t.level,
     }
 }
@@ -140,7 +154,7 @@ fn pulse(mut w: World, t: Tower, a: Arm, target: u64) {
         let e = w.enemies[target]
         if !flies(w, e) {
             let p = pose(w.ways[e.route.to_u64()].path, e.dist + 40.0)
-            w.patches.push(Patch { kind: ICE, x: p.x, y: p.y, left: a.power, force: a.slow, size: a.splash })
+            w.patches.push(Patch { kind: ICE, x: p.x, y: p.y, left: a.power, force: a.slow, size: a.splash, pierce: 0.0, stun: 0.0, owner: 0 })
         }
     }
     w.fx.frost(t.x, t.y, a.range)
@@ -267,7 +281,7 @@ fn launch(w: World, t: Tower, a: Arm, x: f32, y: f32, e: Enemy, wait: f32) -> Sh
     let far = std.f32.hypot(e.x - x, e.y - y)
     Shell {
         kind: t.kind, x, y, tx: e.x, ty: e.y, target: e.id, damage: a.damage, splash: a.splash, angle: t.angle, pierce: a.pierce, stun: a.stun, speed, wait,
-        big: if a.b == 2 { 1.5 } else if a.b == 3 { 1.2 } else { 1.0 }, mine: t.kind == ARTY && a.b == 3, far, left: far,
+        big: if a.b == 2 { 1.5 } else if a.b == 3 { 1.2 } else { 1.0 }, mine: t.kind == ARTY && a.b == 3, owner: 0, far, left: far,
     }
 }
 
@@ -392,6 +406,24 @@ pub fn step_towers(mut w: World) {
             w.towers[i] = t
             continue
         }
+        if t.kind == GENERATOR {
+            t.angle += DT * 0.8
+            if t.cooldown <= 0.0 {
+                t.cooldown = a.interval
+                if a.stun > 0.0 && w.state == PLAYING && !w.enemies.is_empty() {
+                    w.money += a.stun.to_u32()
+                    w.fx.ring(t.x, t.y, 64.0, 1.0, 0.8, 0.25)
+                }
+            }
+            w.towers[i] = t
+            continue
+        }
+        if t.kind == MINER {
+            if t.cooldown <= 0.0 { t.cooldown = if lay(mut w, mut t, a) { a.interval } else { 0.5 } }
+            w.towers[i] = t
+            continue
+        }
+        if t.kind == HANGAR { w.towers[i] = t; continue }   // its drones do the work: see step_crafts
         let target = std.u64.MAX
         if t.kind == LASER || t.kind == RAIL {   // stay on the same enemy, so the beam keeps heating it
             for j in 0..w.enemies.len() { if w.enemies[j].id == t.mark && !w.enemies[j].under && !w.enemies[j].veiled && std.f32.hypot(w.enemies[j].x - t.x, w.enemies[j].y - t.y) <= a.range { target = j } }
@@ -433,7 +465,7 @@ pub fn step_towers(mut w: World) {
             else if t.kind == FLAME {
                 t.cooldown = TICK
                 lick(mut w, mut t, a)
-                if a.b == 1 && t.shots % 8 == 0 && w.patches.len() < MAX_PATCHES { w.patches.push(Patch { kind: FIRE, x: e.x, y: e.y, left: 4.0, force: a.splash, size: 34.0 }) }
+                if a.b == 1 && t.shots % 8 == 0 && w.patches.len() < MAX_PATCHES { w.patches.push(Patch { kind: FIRE, x: e.x, y: e.y, left: 4.0, force: a.splash, size: 34.0, pierce: 0.0, stun: 0.0, owner: 0 }) }
             } else {
                 t.cooldown = if t.kind == MG { a.interval / (1.0 + (if a.b == 1 { a.power - 1.0 } else { 0.0 }) * t.heat) } else { a.interval }
                 t.recoil = 1.0
@@ -441,6 +473,151 @@ pub fn step_towers(mut w: World) {
             }
         }
         w.towers[i] = t
+    }
+}
+
+/// How many mines of one minelayer lie on the road or are on their way there.
+fn mines_of(w: World, id: u32) -> u32 {
+    let n: u32 = 0
+    for i in 0..w.patches.len() { if w.patches[i].owner == id { n += 1 } }
+    for i in 0..w.shells.len() { if w.shells[i].owner == id { n += 1 } }
+    n
+}
+
+/// Mines go when their minelayer is sold.
+pub fn clear_mines(mut w: World, id: u32) {
+    let left: Vec<Patch> = []
+    for i in 0..w.patches.len() { if w.patches[i].owner != id { left.push(w.patches[i]) } }
+    w.patches = move left
+    let flying: Vec<Shell> = []
+    for i in 0..w.shells.len() { if w.shells[i].owner != id { flying.push(w.shells[i]) } }
+    w.shells = move flying
+}
+
+/// Throws one mine onto a free bit of road in range; false when there is no room or it has as many as it can keep.
+fn lay(mut w: World, mut t: Tower, a: Arm) -> bool {
+    if mines_of(w, t.id) >= a.power.to_u32() || w.patches.len() >= MAX_PATCHES { return false }
+    let now = std.num.max(w.wave, 1)
+    let x: f32 = 0.0
+    let y: f32 = 0.0
+    let found: f32 = 0.0
+    for r in 0..w.ways.len() {   // every open bit of road in range is as likely as any other
+        if w.ways[r].air || w.ways[r].wave > now { continue }
+        let d = w.ways[r].entry + 40.0 + w.rng.next() * 24.0
+        while d < w.ways[r].path.length - 40.0 {
+            let at = d
+            d += 24.0
+            let p = pose(w.ways[r].path, at)
+            if std.f32.hypot(p.x - t.x, p.y - t.y) > a.range - 18.0 || covered(w, r, at) { continue }
+            let off = (w.rng.next() - 0.5) * 36.0
+            let mx = p.x - p.dy * off
+            let my = p.y + p.dx * off
+            let free = true
+            for i in 0..w.patches.len() { if w.patches[i].kind == MINE && std.f32.hypot(w.patches[i].x - mx, w.patches[i].y - my) < 30.0 { free = false; break } }
+            if !free { continue }
+            found += 1.0
+            if w.rng.next() * found < 1.0 { x = mx; y = my }
+        }
+    }
+    if found == 0.0 { return false }
+    let far = std.f32.hypot(x - t.x, y - t.y)
+    t.angle = std.f32.atan2(y - t.y, x - t.x)
+    t.recoil = 1.0
+    let (s, c) = std.f32.sin_cos(t.angle)
+    w.shells.push(Shell {
+        kind: ARTY, x: t.x + c * 30.0, y: t.y + s * 30.0, tx: x, ty: y, target: NONE, damage: a.damage, splash: a.splash, angle: t.angle, pierce: a.pierce, stun: a.stun, speed: 300.0, wait: 0.0,
+        big: if a.b == 1 { 1.2 } else { 0.8 }, mine: true, owner: t.id, far: std.f32.max(far - 30.0, 1.0), left: std.f32.max(far - 30.0, 1.0),
+    })
+    hear(mut w, SND_TOSS, t.x, t.y)
+    true
+}
+
+fn craft_speed(b: u32) -> f32 { if b == 3 { 380.0 } else if b == 2 { 180.0 } else { 240.0 } }
+
+/// Where drone `slot` waits on the roof of its hangar.
+fn pad(t: Tower, slot: u32) -> (f32, f32) {
+    let (s, c) = std.f32.sin_cos(slot.to_f32() * 2.4 + 0.6)
+    let far: f32 = if slot == 0 { 12.0 } else { 27.0 }
+    (t.x + c * far, t.y + s * far)
+}
+
+/// The enemy a drone should go for: one that none of its sisters is after, if there is one.
+fn quarry(w: World, t: Tower, a: Arm, q: Craft) -> u64 {
+    let taken: Vec<u32> = []
+    for i in 0..w.crafts.len() { if w.crafts[i].home == q.home && w.crafts[i].slot != q.slot { taken.push(w.crafts[i].target) } }
+    if a.b == 3 {   // interceptors look at the sky first
+        let up = pick(w, t.x, t.y, 0.0, a.range, FIRST, true, false, taken)
+        if up == std.u64.MAX { up = pick(w, t.x, t.y, 0.0, a.range, FIRST, true, false, []) }
+        if up != std.u64.MAX { return up }
+    }
+    let one = pick(w, t.x, t.y, 0.0, a.range, FIRST, a.b != 2, true, taken)
+    if one != std.u64.MAX { one } else { pick(w, t.x, t.y, 0.0, a.range, FIRST, a.b != 2, true, []) }
+}
+
+/// Drones: they leave the hangar for an enemy in its range, circle it while they shoot, and come home when there is nothing to do.
+pub fn step_crafts(mut w: World) {
+    for i in 0..w.towers.len() {   // every hangar has as many as its level says
+        let t = w.towers[i]
+        if t.kind != HANGAR || t.raising { continue }
+        let want = w.level.towers[HANGAR.to_u64()].power[variant(t.level, t.branch)].to_u32()
+        let have: u32 = 0
+        for k in 0..w.crafts.len() { if w.crafts[k].home == t.id { have += 1 } }
+        for slot in have..std.num.max(want, have) {
+            let (x, y) = pad(t, slot)
+            w.crafts.push(Craft { home: t.id, slot, x, y, angle: -1.57, target: NONE, cooldown: 0.0, parked: true })
+        }
+    }
+    let i: u64 = 0
+    while i < w.crafts.len() {
+        let q = w.crafts[i]
+        let home = std.u64.MAX
+        for k in 0..w.towers.len() { if w.towers[k].id == q.home { home = k } }
+        if home == std.u64.MAX || q.slot >= w.level.towers[HANGAR.to_u64()].power[variant(w.towers[home].level, w.towers[home].branch)].to_u32() {
+            let last = w.crafts.len() - 1
+            w.crafts[i] = w.crafts[last]
+            w.crafts.truncate(last)
+            continue
+        }
+        let t = w.towers[home]
+        let a = arm_of(w, t)
+        q.cooldown -= DT
+        let target = std.u64.MAX
+        if at_work(t) {
+            for j in 0..w.enemies.len() { let e = w.enemies[j]; if e.id == q.target && e.hp > 0.0 && !e.under && !e.veiled && std.f32.hypot(e.x - t.x, e.y - t.y) <= a.range + 30.0 { target = j } }
+            if target == std.u64.MAX && !w.enemies.is_empty() { target = quarry(w, t, a, q) }
+        }
+        let (gx, gy) = pad(t, q.slot)
+        if target == std.u64.MAX { q.target = NONE } else {
+            let e = w.enemies[target]
+            q.target = e.id
+            let (s, c) = std.f32.sin_cos(w.time * 1.7 + q.slot.to_f32() * 2.4)
+            let round: f32 = if a.b == 2 { 9.0 } else { 58.0 }
+            gx = e.x + c * round
+            gy = e.y + s * round
+        }
+        let far = std.f32.hypot(gx - q.x, gy - q.y)
+        let fly = std.f32.min(craft_speed(a.b) * DT, far)
+        if far > 0.01 { q.x += (gx - q.x) / far * fly; q.y += (gy - q.y) / far * fly }
+        q.parked = target == std.u64.MAX && far < 2.0
+        if target == std.u64.MAX {
+            q.angle = turn_to(q.angle, if q.parked { -1.57 } else { std.f32.atan2(gy - q.y, gx - q.x) }, 7.0 * DT)
+        } else {
+            let e = w.enemies[target]
+            let away = std.f32.hypot(e.x - q.x, e.y - q.y)
+            q.angle = turn_to(q.angle, if a.b == 2 { std.f32.atan2(gy - q.y, gx - q.x) } else { std.f32.atan2(e.y - q.y, e.x - q.x) }, 7.0 * DT)
+            if q.cooldown <= 0.0 && away < (if a.b == 2 { 24.0 } else { 105.0 }) {
+                q.cooldown = a.interval
+                if a.b == 2 {   // the bomb falls straight down
+                    explode(mut w, Shell { kind: ARTY, x: e.x, y: e.y, tx: e.x, ty: e.y, target: NONE, damage: a.damage, splash: a.splash, angle: 0.0, pierce: a.pierce, stun: a.stun, speed: 0.0, wait: 0.0, big: 1.0, mine: false, owner: 0, far: 0.0, left: 0.0 })
+                } else {
+                    hurt(mut w, target, a.damage * (if a.b == 3 && flies(w, e) { JET_EDGE } else { 1.0 }), a.pierce)
+                    w.fx.bullet(q.x, q.y, e.x, e.y, std.f32.atan2(e.y - q.y, e.x - q.x))
+                    hear(mut w, SND_BUZZ, q.x, q.y)
+                }
+            }
+        }
+        w.crafts[i] = q
+        i += 1
     }
 }
 
@@ -452,7 +629,7 @@ fn remove_shell(mut w: World, i: u64) {
 
 fn explode(mut w: World, s: Shell) {
     if s.mine {
-        if w.patches.len() < MAX_PATCHES { w.patches.push(Patch { kind: MINE, x: s.tx, y: s.ty, left: 30.0, force: s.damage, size: s.splash }) }
+        if w.patches.len() < MAX_PATCHES { w.patches.push(Patch { kind: MINE, x: s.tx, y: s.ty, left: if s.owner > 0 { 100000.0 } else { 30.0 }, force: s.damage, size: s.splash, pierce: s.pierce, stun: s.stun, owner: s.owner }) }
         w.fx.dust(s.tx, s.ty)
         return
     }
@@ -545,7 +722,7 @@ pub fn step_patches(mut w: World) {
             let last = w.patches.len() - 1
             w.patches[i] = w.patches[last]
             w.patches.truncate(last)
-            explode(mut w, Shell { kind: ARTY, x: p.x, y: p.y, tx: p.x, ty: p.y, target: NONE, damage: p.force, splash: p.size, angle: 0.0, pierce: 0.0, stun: 0.0, speed: 0.0, wait: 0.0, big: 1.0, mine: false, far: 0.0, left: 0.0 })
+            explode(mut w, Shell { kind: ARTY, x: p.x, y: p.y, tx: p.x, ty: p.y, target: NONE, damage: p.force, splash: p.size, angle: 0.0, pierce: p.pierce, stun: p.stun, speed: 0.0, wait: 0.0, big: 1.0, mine: false, owner: 0, far: 0.0, left: 0.0 })
             continue
         }
         if p.kind == FIRE {

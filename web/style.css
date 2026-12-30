@@ -31,13 +31,13 @@ button:disabled { cursor: default; }
 #tools button:hover:not(:disabled) { background: #ffffff14; } #tools button:disabled { color: #8a8462; }
 #out, #in { min-width: 2.3em; font-size: 1.1em; }
 
-#shop { left: 0; bottom: 0; display: flex; border-width: .12em .12em 0 0; border-radius: 0 .5em 0 0; }
-#shop button { position: relative; display: grid; justify-items: center; align-content: start; width: 5.25em; padding: .25em .1em .35em; text-align: center; }
-#shop button + button { border-left: .1em solid var(--ink); }
-#shop img { width: 3.7em; height: 3.7em; }
-#shop .name { font-weight: 700; font-size: .92em; line-height: 1; min-height: 2em; display: grid; align-content: center; }
+#shop { left: 0; bottom: 0; display: grid; grid-template-columns: repeat(7, auto); border-width: .12em .12em 0 0; border-radius: 0 .5em 0 0; }
+#shop button { position: relative; display: grid; grid-template: 1fr auto / auto 1fr; column-gap: .3em; align-items: center; width: 8.05em; height: 3.7em; padding: .15em .3em .25em .1em; text-align: left; }
+#shop button:not(:nth-child(7n + 1)) { border-left: .1em solid var(--ink); } #shop button:nth-child(n + 8) { border-top: .1em solid var(--ink); }
+#shop img { width: 3.2em; height: 3.2em; grid-row: 1 / 3; }
+#shop .name { font-weight: 700; font-size: .86em; line-height: 1; align-self: end; padding-top: .35em; }
 #shop .cost { font: 400 1.25em/1 "Saira Stencil One", sans-serif; }
-#shop button::before { content: attr(data-key); position: absolute; left: .35em; top: .1em; color: #b9b083; font-weight: 700; } #shop button[aria-pressed=true]::before { color: var(--ink); }
+#panel { z-index: 1; } #shop button::before { content: attr(data-key); position: absolute; z-index: 1; left: .35em; top: .1em; color: #b9b083; font-weight: 700; } #shop button[aria-pressed=true]::before { color: var(--ink); }
 /* what the weapon hits: an orange stripe for the ground, a blue one for the air */
 #shop button::after { content: ""; position: absolute; right: .35em; top: .4em; width: 1.1em; height: .42em; border: .1em solid var(--ink); background: #ffa829; } #shop [data-reach=aerian]::after { background: #52c7ff; } #shop [data-reach=nimic]::after { content: none; } #shop [data-reach~=și]::after { background: linear-gradient(90deg, #ffa829 50%, #52c7ff 0); }
 #shop button:hover { background: #ffffff14; }
@@ -168,8 +168,8 @@ button, label { touch-action: manipulation; }
   #tools { right: var(--r); top: var(--t); } #tools > * { padding: .2em .75em; }
   #status { top: var(--t); left: calc(var(--l) + 10.3em); translate: none; } #status p:last-child span { display: none; } #status p { min-width: 0; padding: .3em .7em; gap: .35em; } #status b { font-size: 1.25em; }
   #mini-box { width: 10em; } #mini-box[data-at=ss] { left: var(--l); top: var(--t); } #mini-box button { min-height: 44px; min-width: 44px; opacity: .85; }
-  #shop { left: var(--l); padding-bottom: var(--b); max-width: calc(100% - var(--l) - var(--r) - 18.6em); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
-  #shop button { flex: none; width: 52px; min-height: 56px; padding: .1em 0 .2em; touch-action: pan-x; } #shop .name { display: none; } #shop img { width: 50px; height: 38px; object-fit: cover; } #shop .cost { font-size: 1.1em; }
+  #shop { display: flex; left: var(--l); padding-bottom: var(--b); max-width: calc(100% - var(--l) - var(--r) - 18.6em); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  #shop button { flex: none; width: 52px; min-height: 56px; padding: .1em 0 .2em; touch-action: pan-x; } #shop button { display: grid; grid-template: none; justify-items: center; text-align: center; height: auto; } #shop button:nth-child(n) { border-top: 0; border-left: .1em solid var(--ink); } #shop .name { display: none; } #shop img { grid-row: auto; width: 50px; height: 38px; object-fit: cover; } #shop .cost { font-size: 1.1em; }
   #controls { right: var(--r); padding-bottom: var(--b); } #controls button { min-width: 0; padding: .3em .6em; min-height: 56px; } #pause { width: 5.2em; } #speed { width: 3em; } #next { width: 10em; min-width: 0 !important; } #next b { font-size: 1em; }
   #dock { right: var(--r); bottom: calc(62px + var(--b)); } #coming { max-width: 17em; } #coming img { width: 1.9em; height: 1.9em; } #coming .boss img { width: 2.3em; height: 2.3em; }
   #stats, #stage:has(#mini-box[data-at=ds]:not([hidden])) #stats { left: auto; right: calc(var(--r) + 8px); top: calc(52px + var(--t)); width: 23em; padding: .4em .6em; border-radius: .4em; font-size: 11px; max-height: calc(100% - 52px - 66px - var(--b) - var(--t)); overflow-y: auto; } #stage:has(#panel:not([hidden])) #stats { display: none; }

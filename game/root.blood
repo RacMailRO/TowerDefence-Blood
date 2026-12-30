@@ -63,7 +63,7 @@ pub fn td_hud(h: u64, mut out: [f32]) -> bool {
         out[35] = e.dist
     }
     out[41] = w.towers.len().to_f32()
-    out[42] = w.shells.len().to_f32()
+    out[42] = (w.shells.len() + w.crafts.len()).to_f32()
     out[43] = w.fx.parts.len().to_f32()
     out[44] = (w.rays.len() + w.patches.len() + w.fx.marks.len()).to_f32()
     let i = w.selected.to_u64()
@@ -83,6 +83,8 @@ pub fn td_hud(h: u64, mut out: [f32]) -> bool {
         out[37] = help.range
         out[38] = help.damage
         out[39] = help.rate
+        out[45] = help.charge
+        out[46] = help.work
         out[13] = sell_value(t).to_f32()
         out[14] = t.x
         out[15] = t.y

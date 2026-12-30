@@ -6,7 +6,7 @@ Serverul răspunde doar pe calculatorul tău. E nevoie de un browser cu WebGL2; 
 
 | Tastă | Ce face |
 |---|---|
-| 1 ... 9, Q, E | Alege arma (Shift + clic pune mai multe la rând) |
+| 1 ... 9, Q, E, R, G, Y | Alege arma (Shift + clic pune mai multe la rând) |
 | Clic dreapta, Esc | Renunță |
 | N | Pornește valul următor |
 | Spațiu, F | Pauză, viteză 1x / 2x / 4x |
@@ -79,6 +79,9 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 | Artilerie | sol | Baraj: trei obuze | Bombă grea: explozie uriașă | Mine: lăsate pe drum, în fața inamicilor |
 | Radar | nu trage | Supraveghere: rază mult mai mare pentru vecini | Dirijarea focului: vecinii lovesc mai tare | Contrabruiaj: vecinii trag mai repede și nu pot fi bruiați |
 | Tun electromagnetic | sol și aer | Străpungere: lovitură uriașă | Condensatori: trage des | Supratensiune: oprește inamicii |
+| Generator | nu trage | Supraalimentare: vecinii trag mult mai repede | Atelier: lucrările din jur merg mai repede | Vistierie: aduce bani în timpul valurilor |
+| Mine | sol | Antitanc: mine grele, trec prin blindaj | Câmp dens: multe mine mici | Electromagnetice: opresc inamicii |
+| Hangar cu drone | sol și aer | Roi: multe drone mici | Bombardiere: bombe, doar pe sol | Interceptoare: rapide, lovesc dublu aeronavele |
 
 În lista de arme, dunga portocalie înseamnă sol, cea albastră aer.
 

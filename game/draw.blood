@@ -25,7 +25,8 @@ const S_ROTOR: u32 = 78
 const S_NEW: u32 = 79    // the drone and the kinds after it
 const S_FLAK: u32 = 83
 const S_THIRD: u32 = 89  // third directions, two heads for each of the first nine weapons
-const S_LATE: u32 = 107   // the radar and the railgun, eight heads each
+const S_LATE: u32 = 107   // the radar and the weapons after it, eight heads each
+const S_CRAFT: u32 = 147  // the drones of a hangar: plain, bomber, interceptor
 
 const PLAIN: f32 = 0.0
 const LIT: f32 = 1.0
@@ -115,6 +116,19 @@ fn rotor(mut p: Pen, mut out: [f32], x: f32, y: f32, size: f32, rot: f32) {
     p.put(mut out, S_ROTOR, x, y, size, size, rot, Ink { r: 0.16, g: 0.17, b: 0.16, a: 0.95 }, 0.0, PLAIN)
 }
 
+/// One of our own drones: on its pad it sits low, in the air its shadow falls far away.
+fn craft(mut p: Pen, mut out: [f32], w: World, q: Craft) {
+    let level: u32 = 0
+    let b: u32 = 0
+    for i in 0..w.towers.len() { if w.towers[i].id == q.home { level = w.towers[i].level; b = w.towers[i].branch; if w.towers[i].raising { return } } }
+    let size: f32 = if b == 2 { 50.0 } else if b == 3 { 46.0 } else if b == 1 { 34.0 } else { 38.0 }
+    if q.parked { size *= 0.72 }
+    p.dyed(mut out, S_CRAFT + (if b < 2 { 0 } else { b - 1 }), q.x, q.y, size, q.angle, if q.parked { 3.0 } else { 34.0 }, Ink { r: 1.15, g: 1.15, b: 1.15, a: 1.0 }, dye_of(level))
+    if b == 3 || q.parked { return }
+    let spin = w.time * 29.0 + q.slot.to_f32()
+    for k in 0..4u32 { let (s, c) = std.f32.sin_cos(q.angle + 0.785 + k.to_f32() * 1.571); p.put(mut out, S_ROTOR, q.x + c * size * 0.33, q.y + s * size * 0.33, size * 0.44, size * 0.44, spin + k.to_f32(), Ink { r: 0.8, g: 0.9, b: 1.0, a: 0.6 }, 0.0, PLAIN) }
+}
+
 /// Turrets are drawn under the tree tops, except the ones that stand on the mountain over a tunnel.
 fn bases(mut p: Pen, mut out: [f32], w: World, high: bool) {
     for i in 0..w.towers.len() {
@@ -170,6 +184,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     route(mut p, mut out, w, true)
 
     for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly == 1 { enemy(mut p, mut out, w, w.enemies[i]) } }
+    for i in 0..w.crafts.len() { craft(mut p, mut out, w, w.crafts[i]) }
     // Smoke first, so fire and flashes stay bright on top of it.
     for pass in 0..2u32 {
         for i in 0..w.fx.parts.len() {
@@ -317,7 +332,7 @@ fn patch(mut p: Pen, mut out: [f32], q: Patch, time: f32) {
         p.put(mut out, S_GLOW, q.x, q.y, 40.0, 40.0, 0.0, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.9 }, 0.0, PLAIN)
         for k in 0..2u32 { p.put(mut out, S_WHITE, q.x, q.y, 17.0, 17.0, 0.785 * k.to_f32(), Ink { r: 0.23, g: 0.25, b: 0.14, a: 1.0 }, 0.0, PLAIN) }
         let on = 0.35 + 0.65 * std.f32.max(std.f32.sin(time * 5.0 + q.x), 0.0)
-        p.put(mut out, S_GLOW, q.x, q.y, 24.0, 24.0, 0.0, Ink { r: 1.0, g: 0.2, b: 0.08, a: on }, 0.9, PLAIN)
+        p.put(mut out, S_GLOW, q.x, q.y, 24.0, 24.0, 0.0, if q.stun > 0.0 { Ink { r: 0.25, g: 0.7, b: 1.0, a: on } } else { Ink { r: 1.0, g: 0.2, b: 0.08, a: on } }, 0.9, PLAIN)
     }
 }
 

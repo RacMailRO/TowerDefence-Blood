@@ -2,7 +2,7 @@
 // usage: node tools/arme.mjs [budget] [soldati | masini | tancuri | amestec]
 import fs from "node:fs"; import { levelJson } from "./level.mjs";
 const mod = await WebAssembly.compile(fs.readFileSync("dist/td.wasm")), budget = +(process.argv[2] ?? 2400), L = levelJson("harta1");
-const NAMES = ["mitraliera", "tun", "criogen", "laser", "rachete", "tesla", "flacari", "artilerie", "antiaeriana", "radar", "electromagnetic"], V = ["1", "2", "3A", "4A", "3B", "4B", "3C", "4C"];
+const NAMES = ["mitraliera", "tun", "criogen", "laser", "rachete", "tesla", "flacari", "artilerie", "antiaeriana", "radar", "electromagnetic", "generator", "mine", "hangar"], V = ["1", "2", "3A", "4A", "3B", "4B", "3C", "4C"];
 const total = (t, v) => t.cost[0] + (v ? t.cost[1] : 0) + (v > 1 ? t.cost[v & ~1] : 0) + (v > 2 && v % 2 ? t.cost[v] : 0);
 const WAVES = { soldati: [0, 150, .16], masini: [1, 60, .4], tancuri: [2, 16, 1.6], amestec: null };
 async function run(kind, v, wave, tough) {
@@ -20,8 +20,8 @@ async function run(kind, v, wave, tough) {
 }
 const only = process.argv[3], picked = Object.entries(WAVES).filter(([n]) => !only || n === only);
 console.log(`Cu ${budget} bani: de câte ori mai rezistenți pot fi inamicii ca să fie opriți în proporție de 80%.`);
-for (let k = 0; k < 11; k++) for (let v = 0; v < 8; v++) {
-  if (k === 2 || k === 8 || k === 9) continue;   // cryo deals no damage by itself, flak only hits aircraft, a radar only helps others
+for (let k = 0; k < 14; k++) for (let v = 0; v < 8; v++) {
+  if (k === 2 || k === 8 || k === 9 || k === 11) continue;   // cryo deals no damage by itself, flak only hits aircraft, a radar and a generator only help others
   const o = []; let head = ""; for (const [name, w] of picked) {
     let lo = -4, hi = 5; for (let s = 0; s < 6; s++) { const m = (lo + hi) / 2, r = await run(k, v, w, 2 ** m); if (r[0] / (w ? w[1] : 91) >= .8) lo = m; else hi = m; head = `${r[3]} x`; }
     o.push(`${name} ${(2 ** ((lo + hi) / 2)).toFixed(2).padStart(6)}`);

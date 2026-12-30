@@ -11,13 +11,16 @@ const TURRETS = [
   { at: 0, pic: "mg", name: "Mitralieră", hint: "Trage repede. Slabă contra blindajului. Doar ținte terestre.", ways: [["Rotativă", "Cu cât trage mai mult, cu atât trage mai repede."], ["Calibru greu", "Gloanțe grele care trec prin blindaj, rază mare."], ["Gloanțe incendiare", "Ținta arde câteva secunde, iar focul trece de blindaj."]] },
   { at: 2, pic: "cryo", name: "Criogen", hint: "Încetinește tot ce e în rază, pe sol și în aer. Nu produce daune.", ways: [["Îngheț total", "La fiecare al treilea puls oprește inamicii pe loc."], ["Ger casant", "Inamicii răciți primesc mai multe daune de la toate armele."], ["Câmp de gheață", "Lasă gheață pe drum, care încetinește tot ce calcă pe ea."]] },
   { at: 8, pic: "flak", name: "Antiaeriană", hint: "Schije care lovesc doar avioane, elicoptere și drone. Nu trage la sol.", ways: [["Tir rapid", "Multe proiectile mici. Curăță roiurile de drone."], ["Calibru mare", "Explozii largi și grele. Pentru elicoptere și Vulturul."], ["Proiectile ghidate", "Rachete care urmăresc aeronavele mari. Daune duble și mai mult la boși."]] },
-  { at: 6, pic: "flame", name: "Aruncător de flăcări", hint: "Rază mică. Arde grupuri întregi. Doar ținte terestre.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."], ["Gaz toxic", "Trece și de blindaj, și de scut."]] },
+  { at: 6, pic: "flame", name: "Aruncător de flăcări", short: "Flăcări", hint: "Rază mică. Arde grupuri întregi. Doar ținte terestre.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."], ["Gaz toxic", "Trece și de blindaj, și de scut."]] },
   { at: 3, pic: "laser", name: "Laser", hint: "Rază continuă, tot mai puternică pe aceeași țintă. Două lasere apropiate se întăresc.", ways: [["Rază focalizată", "Se încălzește mult mai tare. Pentru tancuri."], ["Prismă", "Se împarte pe mai multe ținte deodată."], ["Pulsuri", "Lovituri rare și grele, de foarte departe."]] },
   { at: 1, pic: "cannon", name: "Tun", hint: "Lovește greu și în jurul țintei. Doar ținte terestre.", ways: [["Perforant", "Proiectilul trece prin blindaj și lovește și ce e în spate."], ["Obuz de șoc", "Explozie mare care oprește inamicii o clipă."], ["Mitralii", "Aproape de drum, lovește tot ce e într-un con larg."]] },
   { at: 5, pic: "tesla", name: "Tesla", hint: "Fulgerul sare de la un inamic la altul. Bun contra scuturilor. Două Tesla apropiate se leagă și lovesc mai tare.", ways: [["Lanț lung", "Sare la mult mai mulți inamici."], ["Supraîncărcare", "Mai puține salturi, dar fiecare oprește ținta."], ["Descărcare", "Lovește deodată tot ce e în rază."]] },
   { at: 4, pic: "rocket", name: "Rachete", hint: "Salvă care își caută singură țintele, pe sol și în aer.", ways: [["Roi", "Multe rachete mici, fiecare cu ținta ei."], ["Rachetă grea", "Lovitură uriașă în cel mai puternic inamic."], ["Croazieră", "Rachete puține, dar bat mai departe decât orice altceva."]] },
   { at: 7, pic: "arty", name: "Artilerie", hint: "Bate foarte departe, dar nu aproape. Doar ținte terestre.", ways: [["Baraj", "Trei obuze pe salvă, pe o zonă largă."], ["Bombă grea", "Un singur obuz cu explozie uriașă."], ["Mine", "Lasă mine pe drum, în fața inamicilor."]] },
   { at: 9, pic: "radar", name: "Radar", hint: "Nu trage. Mărește raza turelelor din jur și dă de gol inamicii ascunși.", ways: [["Supraveghere", "Ajunge mai departe și mărește raza mult mai mult."], ["Dirijarea focului", "Turelele din jur lovesc și mai tare."], ["Contrabruiaj", "Turelele din jur trag mai repede și nu mai pot fi bruiate."]] },
+  { at: 12, pic: "miner", name: "Mine", hint: "Pune mine pe drumul din raza ei, și între valuri. Doar ținte terestre.", ways: [["Antitanc", "Mine puține și grele, care trec prin blindaj."], ["Câmp dens", "Multe mine mici, puse repede la loc."], ["Electromagnetice", "Explozia oprește pe loc tot ce prinde."]] },
+  { at: 11, pic: "generator", name: "Generator", hint: "Nu trage. Turelele din raza lui trag mai repede.", ways: [["Supraalimentare", "Rază mai mare și viteză de tragere mult mai mare pentru vecini."], ["Atelier", "Construcția și îmbunătățirile din jur merg mult mai repede."], ["Vistierie", "Aduce bani cât timp sunt inamici pe hartă."]] },
+  { at: 13, pic: "hangar", name: "Hangar cu drone", short: "Hangar", hint: "Dronele lui zboară la inamicii din rază, pe sol și în aer, și îi urmăresc.", ways: [["Roi", "Tot mai multe drone mici, fiecare cu ținta ei."], ["Bombardiere", "Drone lente care lasă bombe. Doar ținte terestre."], ["Interceptoare", "Drone foarte rapide. Caută întâi aeronavele și le lovesc dublu."]] },
   { at: 10, pic: "rail", name: "Tun electromagnetic", short: "Tun magnetic", hint: "Bate departe și străpunge tot ce e pe linie, pe sol și în aer. Trage rar.", ways: [["Străpungere", "Lovitură uriașă, care ignoră blindajul, de foarte departe."], ["Condensatori", "Trage de două ori mai des."], ["Supratensiune", "Oprește pe loc tot ce atinge."]] },
 ];
 // In the order of `enemies` in levels/balans.json.
@@ -35,8 +38,8 @@ const ENEMIES = [
   { name: "Tanc fantomă", tip: "Nu se vede până nu ajunge lângă o turelă. Criogenul și exploziile îl dau de gol." },
 ];
 const isBoss = k => k >= 6 && k <= 8, INSANE = 3;
-const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian", "nimic", "terestru și aerian"], AIRBORNE = [3, 8, 9];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly
-const KEYS = "123456789qe", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
+const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian", "nimic", "terestru și aerian", "nimic", "terestru", "terestru și aerian"], AIRBORNE = [3, 8, 9];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly
+const KEYS = "123456789qergy", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
 const weapon = at => TURRETS.find(t => t.at === at);
 const HUD = 48, SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -287,8 +290,11 @@ function facts(kind, d, v, f) {
   if (kind === 8) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", rate], ["Explozie", f(d.splash[v])], ...(way === 3 ? [["Daune la boși", `x${f(d.power[v], 1)}`]] : []));
   if (kind === 9) { out.push(["Raza vecinilor", `+${f(d.power[v] * 100)}%`]); if (d.splash[v]) out.push(["Daunele vecinilor", `+${f(d.splash[v] * 100)}%`]); if (d.stun[v]) out.push(["Viteza de tragere a vecinilor", `+${f(d.stun[v] * 100)}%`]); }
   if (kind === 10) out.push(["Daune", f(d.damage[v])], ["Foc la", f(d.interval[v], 1) + " s"], ["Ținte", "tot ce e pe linie"]);
-  if (d.stun[v] && kind !== 2 && kind !== 9) out.push(["Oprește ținta", f(d.stun[v], 2) + " s"]);
-  return [...out, ...pierce, ["Rază", f(d.range[v])], ...(kind === 9 ? [] : [["Lovește", HITS[kind]]])];
+  if (kind === 11) { out.push(["Viteza de tragere a vecinilor", `+${f(d.power[v] * 100)}%`]); if (way === 2) out.push(["Viteza lucrărilor", `+${f(d.splash[v] * 100)}%`]); if (way === 3) out.push(["Bani", `${f(d.stun[v])} la ${f(d.interval[v])} s`]); }
+  if (kind === 12) out.push(["Daune", f(d.damage[v])], ["Mine pe drum", f(d.power[v])], ["O mină la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
+  if (kind === 13) out.push([way === 2 ? "Daune pe bombă" : "Daune", f(d.damage[v])], ["Drone", f(d.power[v])], way === 2 ? ["Bombă la", f(d.interval[v], 1) + " s"] : ["Focuri pe secundă, fiecare", rate], ...(way === 2 ? [["Explozie", f(d.splash[v])]] : way === 3 ? [["Daune la aeronave", "x2"]] : []));
+  if (d.stun[v] && kind !== 2 && kind !== 9 && kind !== 11) out.push(["Oprește ținta", f(d.stun[v], 2) + " s"]);
+  return [...out, ...pierce, ["Rază", f(d.range[v])], ...(kind === 9 || kind === 11 ? [] : [["Lovește", kind === 13 && way === 2 ? "terestru" : HITS[kind]]])];
 }
 
 function hud() {
@@ -309,7 +315,7 @@ function hud() {
     const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
     const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
-    const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`)].filter(Boolean).join("\n");
+    const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`)].filter(Boolean).join("\n");
     text($("p-help"), help); $("p-help").hidden = !help;
     const busy = work > 0, done = busy ? `${100 - work / total * 100}%` : "0%";
     $("ways").hidden = !choose || busy; $("upgrade").hidden = choose && !busy;
