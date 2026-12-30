@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.10.0 (2026-12-31)
+
+- Toate sunetele sunt refăcute: împușcături și explozii cu greutate și distorsiune, metal în loc de clopoței, sirenă la începutul valului
+- Ecou de spațiu deschis, iar ce e departe se aude mai înfundat
+
 ## 0.9.1 (2026-12-31)
 
 - Panoul de statistici e mai mic și translucid. Cifrele mai rare stau la Detalii
