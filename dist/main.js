@@ -168,8 +168,8 @@ $("to-shop").onclick = () => { showWorkshop(); $("workshop").showModal(); };
 $("workshop-close").onclick = () => $("workshop").close(); $("workshop-reset").onclick = () => { campaign.reset(); showWorkshop(); $("workshop-close").focus(); }; $("workshop").onclose = showResults;
 // ---- the guide; it stops the match while it is open ----
 let guide = null, ran = false;
-function help(kind = -1) { guide ??= createGuide($("guide"), { turrets: TURRETS, enemies: ENEMIES, hits: HITS, towers: DATA.towers, foes: DATA.enemies, facts }); ran = playing && !over && !paused && !$("menu").open; if (ran) setPaused(true); guide.open(kind); }
-$("help").onclick = () => { const s = playing ? floats(hudPtr, HUD)[10] : -1; help(placing >= 0 ? TURRETS[placing].at : s); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
+function help(kind = -1, variant = 0) { guide ??= createGuide($("guide"), { turrets: TURRETS, enemies: ENEMIES, hits: HITS, towers: DATA.towers, foes: DATA.enemies, notes: DATA.notes, facts }); ran = playing && !over && !paused && !$("menu").open; if (ran) setPaused(true); guide.open(kind, variant); }
+$("help").onclick = () => { const s = playing ? floats(hudPtr, HUD) : []; placing >= 0 ? help(TURRETS[placing].at) : help(s[10] ?? -1, s[22]); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
 $("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
 $("version").textContent = `Versiunea ${DATA.version}`;
 function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; const k = $("back").hidden ? kept() : null; $("resume").hidden = !k; if (k) { const m = MAPS.findIndex(x => x.id === k.map); text($("resume-what"), `${MAPS[m].name}, ${HARD[k.hard]}, valul ${k.wave}${k.hard === INSANE ? "" : ` din ${MAPS[m].waves}`}`); $("resume").onclick = () => choose(m, k.hard, k.tour, k); } if (!$("menu").open) $("menu").showModal(); (k ? $("resume") : $("hard").querySelector(":checked")).focus({ focusVisible: false }); }

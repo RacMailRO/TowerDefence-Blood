@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.14.0 (2026-12-31)
+
+- Ghidul compară toate cele 14 variante ale unei arme pe un singur ecran, cu bare. Mouse-ul pe o coloană arată cifrele, iar pe o direcție sau un inamic arată descrierea
+- La fiecare inamic apar toate armele, în ordine, cu note măsurate din nou pentru nivelurile și direcțiile de acum
+
 ## 0.13.0 (2026-12-31)
 
 - Partida se salvează singură în browser, la câteva secunde, la pauză și la închiderea paginii. Din meniu, Continuă partida o reia exact de unde a rămas

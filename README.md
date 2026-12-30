@@ -148,3 +148,4 @@ python art/pack.py out/sprites dist harta1=out/harta1 harta2=out/harta2 harta3=o
 
 Dacă schimbi drumul sau decorul unei hărți, refă și imaginea ei.
 Fonturile Saira sunt sub licența OFL, din `web/fonts/`.
+- `node tools/note.mjs` măsoară fiecare armă împotriva fiecărui inamic, la aceiași bani, și scrie notele din ghid în `levels/note.json`. Rulează-l după ce schimbi echilibrul.
