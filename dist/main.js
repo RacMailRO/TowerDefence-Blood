@@ -439,7 +439,7 @@ function pointAt(n) {
     const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, scouting ? `${what === 2 ? "Pe sus" : "Pe sol"}, din valul ${ins[i][3]}` : what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : "De aici vin pe sol");
     const u = parseFloat(getComputedStyle(el).fontSize), w = el.offsetWidth / 2, h = el.offsetHeight / 2, px = Math.min(Math.max(x, w + u), camera.w - w - u); let py = Math.min(Math.max(y, h + u * 4.5), camera.h - h - u * 6);
     const low = $("coming").getBoundingClientRect().top - view.getBoundingClientRect().top - h - 6; if (low > 0 && px + w > camera.w - $("coming").offsetWidth - u && py > low) py = low;   // clear of the buttons and of the small map
-    if (!box.hidden) { const r = box.getBoundingClientRect(), s = view.getBoundingClientRect(), up = r.top - s.top - h - 6, down = r.bottom - s.top + h + 6; if (px - w < r.right - s.left && px + w > r.left - s.left && py > up && py < down) py = r.top - s.top > camera.h / 2 ? up : down; }
+    for (const it of [box, $("stats")]) if (!it.hidden) { const r = it.getBoundingClientRect(), s = view.getBoundingClientRect(), up = r.top - s.top - h - 6, down = r.bottom - s.top + h + 6; if (px - w < r.right - s.left && px + w > r.left - s.left && py > up && py < down) py = r.top - s.top > camera.h / 2 ? up : down; }
     el.style.translate = `${px - w}px ${py - h}px`; el.firstElementChild.style.rotate = `${Math.atan2(y - py, x - px)}rad`;
   });
 }

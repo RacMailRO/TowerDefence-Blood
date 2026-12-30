@@ -62,11 +62,11 @@ button:disabled { cursor: default; }
 #panel dl { display: grid; grid-template-columns: 1fr auto; row-gap: .1em; margin-bottom: .7em; }
 #panel dt { color: #b9b083; } #panel dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Statistics: under the tools, or on the left when the small map is there. */
-#stats { position: absolute; right: 0; top: 2.75em; width: 19em; padding: .5em .8em .6em; background: #15170ee6; border: .12em solid var(--ink); border-radius: .4em 0 0 .4em; font-variant-numeric: tabular-nums; } #stats[hidden] { display: none; }
+#stats { z-index: 1; position: absolute; right: 0; top: 3.4em; width: 15em; padding: .35em .6em .45em; font-size: .8em; line-height: 1.25; background: #15170e80; text-shadow: 0 0 .25em #000, 0 0 .1em #000; border-radius: .4em 0 0 .4em; font-variant-numeric: tabular-nums; } #stats[hidden] { display: none; }
 #stage:has(#mini-box[data-at=ds]:not([hidden])) #stats { right: auto; left: 0; border-radius: 0 .4em .4em 0; }
-#stats figure { margin: 0 0 .4em; } #stats figcaption { display: flex; align-items: baseline; gap: .6em; } #stats figcaption span:first-child { flex: 1; font-weight: 700; } #stats figcaption span + span { color: #b9b083; } #stats figcaption b { font: 400 1.35em/1.1 "Saira Stencil One", sans-serif; min-width: 2.6em; text-align: right; }
-#stats canvas { position: static; height: auto; background: #0d0e09; border-radius: .2em; touch-action: pan-y; }
-#stats dl { display: grid; grid-template-columns: 1fr auto; gap: .05em .8em; } #stats dt { color: #b9b083; } #stats dd { margin: 0; font-weight: 700; text-align: right; }
+#stats summary { cursor: pointer; color: #d8cda0; font-weight: 700; } #stats figure { margin: 0 0 .25em; } #stats figcaption { display: flex; align-items: baseline; gap: .6em; } #stats figcaption span:first-child { flex: 1; font-weight: 700; } #stats figcaption span + span { color: #d8cda0; } #stats figcaption b { font: 400 1.2em/1.1 "Saira Stencil One", sans-serif; min-width: 2.6em; text-align: right; }
+#stats canvas { position: static; height: auto; background: #0d0e0966; border-radius: .2em; touch-action: pan-y; }
+#tools button[aria-pressed=true]:hover:not(:disabled) { background: #f0e4c0; } #stats dl { display: grid; grid-template-columns: 1fr auto; gap: .05em .8em; } #stats dt { color: #d8cda0; } #stats dd { margin: 0; font-weight: 700; text-align: right; }
 #p-help { color: #a8d8ff; font-weight: 700; white-space: pre-line; margin: -.3em 0 .6em; } #p-help[hidden] { display: none; }
 #panel button { width: 100%; display: flex; justify-content: space-between; padding: .45em .6em; border-radius: .25em; font-weight: 700; }
 #upgrade { background: var(--amber); color: var(--ink); margin-bottom: .35em; }
