@@ -230,6 +230,11 @@ pub struct World {
     pub ghost: u32
     pub ghost_x: f32
     pub ghost_y: f32
+    /// Shows every way of the whole match, not only those of the coming wave.
+    pub scout: bool
+    /// For each way: what the match ever sends along it, GROUND, AIR or IDLE, and the first wave that does.
+    pub all_use: Vec<u32>
+    pub first_use: Vec<u32>
 }
 
 pub fn new_world(move level: Level, difficulty: u32) -> World {
@@ -253,10 +258,28 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     for r in 0..ways.len() { ways[r].lead = longest - ways[r].path.length }
     let lives = level.lives
     let seed = level.seed
-    World {
+    let w = World {
         level: move level, ways: move ways, rules, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], fx: new_fx(), sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
-        next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0,
+        next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
+    }
+    survey(mut w)
+    w
+}
+
+/// Looks through every wave for the ways it uses. The endless mode repeats itself every six waves past the level's own.
+fn survey(mut w: World) {
+    let n = w.ways.len()
+    w.all_use = Vec.filled<u32>(n, IDLE)
+    w.first_use = Vec.filled<u32>(n, 0)
+    let last = w.level.waves.len().to_u32() + (if w.endless { 6 } else { 0 })
+    for k in 1..last + 1 {
+        let using = way_use(w, k)
+        for r in 0..n {
+            if using[r] == IDLE || w.all_use[r] != IDLE { continue }
+            w.all_use[r] = if w.ways[r].air { AIR } else { GROUND }
+            w.first_use[r] = k
+        }
     }
 }
 

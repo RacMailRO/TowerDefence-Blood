@@ -242,14 +242,17 @@ fn way_ink(what: u32, a: f32) -> Ink {
 /// True while the coming wave is worth pointing at, and for a moment after it has started.
 fn announcing(w: World) -> bool { w.state < WON && (w.state == READY || w.countdown > 0.0 || w.wave_time < 5.0) }
 
+fn shown_ways(w: World) -> Vec<u32> { if w.scout { w.all_use.clone() } else { way_use(w, upcoming(w)) } }
+
 /// Arrows running along every way the coming wave uses, from one end to the other. Those of the air lanes float above the trees.
 fn route(mut p: Pen, mut out: [f32], w: World, air: bool) {
-    if !announcing(w) { return }
+    if !w.scout && !announcing(w) { return }
     let gap: f32 = if air { 150.0 } else { 120.0 }
     let size: f32 = if air { 58.0 } else { 46.0 }
-    let using = way_use(w, upcoming(w))
+    let using = shown_ways(w)
     for r in 0..w.ways.len() {
         if using[r] == IDLE || w.ways[r].air != air { continue }
+        let dim: f32 = if w.scout && w.first_use[r] > upcoming(w) { 0.72 } else { 1.0 }   // not in use yet
         let entry = w.ways[r].entry
         let end = w.ways[r].path.length
         let d = entry + (w.time * (if air { 130.0 } else { 80.0 })) % gap
@@ -262,7 +265,7 @@ fn route(mut p: Pen, mut out: [f32], w: World, air: bool) {
             let rot = std.f32.atan2(q.dy, q.dx)
             let drop: f32 = if air { 16.0 } else { 2.5 }
             p.put(mut out, S_ARROW, q.x + drop, q.y + drop, size, size, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: (if air { 0.3 } else { 0.5 }) * fade }, 0.0, PLAIN)
-            p.put(mut out, S_ARROW, q.x, q.y, size, size, rot, way_ink(what, 0.92 * fade), 0.0, PLAIN)
+            p.put(mut out, S_ARROW, q.x, q.y, size, size, rot, way_ink(what, 0.92 * fade * dim), 0.0, PLAIN)
         }
     }
 }
@@ -292,9 +295,9 @@ pub fn shares_entry(w: World, using: Vec<u32>, r: u64) -> bool {
 
 /// A big arrow wherever the coming wave enters.
 fn entrance(mut p: Pen, mut out: [f32], w: World) {
-    if !announcing(w) { return }
+    if !w.scout && !announcing(w) { return }
     let beat = std.f32.sin(w.time * 5.0)
-    let using = way_use(w, upcoming(w))
+    let using = shown_ways(w)
     for r in 0..w.ways.len() {
         if using[r] == IDLE || shares_entry(w, using, r) { continue }
         let q = pose(w.ways[r].path, w.ways[r].entry + 78.0 + beat * 10.0)

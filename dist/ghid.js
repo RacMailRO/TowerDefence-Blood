@@ -17,6 +17,7 @@ const RATES = ["nu lovește", "slabă", "bună", "foarte bună"], RULES = [
   ["Construcția", "Turelele puse înainte de valul 1 sunt gata pe loc. După aceea construcția durează, iar o turelă nu trage cât se îmbunătățește."],
   ["Direcțiile", "Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi una din trei direcții și rămâi cu ea la turela aceea. Nivelurile 5 și 6 costă mult și sunt pentru finalul partidei și pentru Insane. Vânzarea dă înapoi 70% din bani."],
   ["Culorile", "Portocaliu înseamnă sol, albastru înseamnă aer, roșu înseamnă boss. Așa sunt colorate săgețile, harta mică și dungile de pe arme."],
+  ["Traseele", "Înainte de primul val și în pauză, harta arată toate traseele din partidă și valul din care se folosește fiecare. Între valuri rămân doar cele ale valului următor."],
   ["Nivelurile", "Culoarea arată nivelul: metal simplu, verde, albastru, auriu, violet, roșu. Forma arată direcția."],
   ["Legăturile", "Două turnuri Tesla se leagă dacă unul e în raza celuilalt: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă."],
   ["Blindajul", "Scade o parte fixă din fiecare lovitură. Loviturile mari trec mai ușor decât multe lovituri mici."],
