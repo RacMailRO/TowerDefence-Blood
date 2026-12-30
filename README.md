@@ -57,6 +57,7 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Insane nu se termină: după valurile hărții vin altele, tot mai grele, până cade baza. Se păstrează câte valuri ai rezistat. Bronz pentru toate valurile hărții, argint de la o dată și jumătate, aur de la de două ori.
 - Hărțile 2-6 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 84% și 111% din drumul principal. Inamicii se împart între ele.
 - Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
+- Înainte de primul val și în pauză se văd toate traseele din partidă, fiecare cu valul din care se folosește. Cele care nu s-au deschis încă sunt puțin mai șterse.
 - Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
 - O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.
 - În tunel, vehiculele și soldații nu se văd și nu pot fi loviți. Pe dealul de deasupra poți construi. Aeronavele zboară peste munte. Harta mică arată mai șters ce e în tunel.

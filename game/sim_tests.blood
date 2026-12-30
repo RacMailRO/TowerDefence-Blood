@@ -599,3 +599,14 @@ test "gas goes past shields and armour" {
     let w = duel(FLAME, 3, GUARD, 1, 5)
     assert w.enemies.is_empty() || (w.enemies[0].hp < w.enemies[0].max_hp && w.enemies[0].shield > 0.0)
 }
+
+test "the whole match can be surveyed before it starts" {
+    let w = arena([[Group { kind: 0, count: 2, gap: 0.2, start: 0.0 }], [Group { kind: FLYER, count: 1, gap: 0.2, start: 0.0 }]])
+    w.level.routes.push(Route { wave: 2, air: 1, px: [0.0, 1000.0], py: [500.0, 500.0] })
+    w.level.routes.push(Route { wave: 9, air: 0, px: [0.0, 1000.0], py: [100.0, 100.0] })
+    let level = move w.level
+    let v = new_world(move level, NORMAL)
+    assert v.all_use[0] == GROUND && v.first_use[0] == 1
+    assert v.all_use[1] == AIR && v.first_use[1] == 2
+    assert v.all_use[2] == IDLE   // no wave ever opens it
+}

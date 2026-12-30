@@ -117,7 +117,7 @@ async function choose(i, difficulty = hard, own = mode === "campanie") {
   } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
   hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap(); setFree(false);
   pick(-1); setPaused(false); owed = 0; playing = true;
-  say("Alege o turelă de jos și pune-o lângă drum."); awake();
+  say("Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
@@ -406,22 +406,31 @@ function boss(s) {
 }
 
 /** While wave `n` can be called, an arrow at the edge for each way in that is off screen. A road used for the first time is announced. */
-const arrows = [$("from")]; let ins = [], insFor = "", using = [];
+const arrows = [$("from")]; let ins = [], insFor = "", using = [], told = "";
+/** Before the first wave and while the match is paused, every way of the whole match shows, with the wave it is first used in. */
+function survey() {
+  const c = game.td_survey(handle, smallPtr, SMALL), f = [...floats(smallPtr, c * 4)], all = LEVEL.routes.map(() => 0);
+  for (let n = 1; n <= LEVEL.waves.length + (playedAt === INSANE ? 6 : 0); n++) waysOf(n).forEach((u, r) => { if (u) all[r] = LEVEL.routes[r].air ? 2 : 1; });
+  return [Array.from({ length: c }, (_, i) => f.slice(i * 4, i * 4 + 4)), all];
+}
 function pointAt(n) {
-  const key = n ? `${current}:${playedAt}:${n}` : "";
+  const scouting = playing && !over && (paused || n === 1), key = scouting ? `${current}:${playedAt}:tot` : n ? `${current}:${playedAt}:${n}` : "";
+  game.td_scout(handle, scouting ? 1 : 0);
   if (key !== insFor) {
-    insFor = key; ins = n ? entriesOf(n) : [];
+    insFor = key; if (scouting) [ins, using] = survey(); else ins = n ? entriesOf(n) : [];
     while (arrows.length < ins.length) { const el = arrows[0].cloneNode(true); el.removeAttribute("id"); el.classList.add("from"); $("stage").append(el); arrows.push(el); }
-    using = n ? waysOf(n) : [];
+    if (!scouting) using = n ? waysOf(n) : [];
     const lane = m => waysOf(m).some((u, r) => u && LEVEL.routes[r].air), fresh = air => LEVEL.routes.some((r, i) => r.wave === n && r.air === air && using[i]);
-    if (n && lane(n) && !Array.from({ length: n - 1 }, (_, i) => i + 1).some(lane)) say("Valul următor vine pe sus, pe traseul albastru. Pregătește antiaeriene, laser, Tesla sau rachete.", 9000);
+    if (scouting || !n || told === key) { /* nothing new to say */ }
+    else if (lane(n) && !Array.from({ length: n - 1 }, (_, i) => i + 1).some(lane)) say("Valul următor vine pe sus, pe traseul albastru. Pregătește antiaeriene, laser, Tesla sau rachete.", 9000);
     else if (n > 1 && fresh(0)) say("S-a deschis un drum nou. Inamicii terestri se împart.", 6500);
     else if (n > 1 && fresh(1)) say("Aeronavele vin acum și dintr-o direcție nouă.", 6500);
+    if (!scouting && n) told = key;
   }
   arrows.forEach((el, i) => {
     const [x, y] = ins[i] ? camera.toScreen(...ins[i]) : [0, 0], out = ins[i] && playing && !over && (x < -20 || y < -20 || x > camera.w + 20 || y > camera.h + 20);
-    el.hidden = !out; if (!out) return;
-    const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : "De aici vin pe sol");
+    const here = scouting && ins[i] && !out; el.classList.toggle("here", !!here); el.hidden = !out && !here; if (el.hidden) return;
+    const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, scouting ? `${what === 2 ? "Pe sus" : "Pe sol"}, din valul ${ins[i][3]}` : what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : "De aici vin pe sol");
     const u = parseFloat(getComputedStyle(el).fontSize), w = el.offsetWidth / 2, h = el.offsetHeight / 2, px = Math.min(Math.max(x, w + u), camera.w - w - u); let py = Math.min(Math.max(y, h + u * 4.5), camera.h - h - u * 6);
     const low = $("coming").getBoundingClientRect().top - view.getBoundingClientRect().top - h - 6; if (low > 0 && px + w > camera.w - $("coming").offsetWidth - u && py > low) py = low;   // clear of the buttons and of the small map
     if (!box.hidden) { const r = box.getBoundingClientRect(), s = view.getBoundingClientRect(), up = r.top - s.top - h - 6, down = r.bottom - s.top + h + 6; if (px - w < r.right - s.left && px + w > r.left - s.left && py > up && py < down) py = r.top - s.top > camera.h / 2 ? up : down; }

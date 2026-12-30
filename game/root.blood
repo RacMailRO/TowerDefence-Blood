@@ -183,6 +183,37 @@ pub fn td_ways(h: u64, n: u32, mut out: [f32]) -> u32 {
     k.to_u32()
 }
 
+/// Shows (1) or hides (0) every way of the match on the map.
+@export("td_scout")
+pub fn td_scout(h: u64, on: u32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    w.scout = on == 1
+}
+
+/// Every place the match's enemies ever come in at, as (x, y, 1 ground or 2 air, first wave), and returns how many.
+@export("td_survey")
+pub fn td_survey(h: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let k: u64 = 0
+    for r in 0..w.ways.len() {
+        if w.all_use[r] == IDLE || shares_entry(w, w.all_use, r) || k * 4 + 3 >= out.len() { continue }
+        let q = pose(w.ways[r].path, w.ways[r].entry)
+        let first = w.first_use[r]
+        for o in r + 1..w.ways.len() {   // ways that begin at the same place count as one
+            let p = pose(w.ways[o].path, w.ways[o].entry)
+            if w.all_use[o] != IDLE && std.f32.hypot(p.x - q.x, p.y - q.y) < 60.0 { first = std.num.min(first, w.first_use[o]) }
+        }
+        out[k * 4] = q.x
+        out[k * 4 + 1] = q.y
+        out[k * 4 + 2] = w.all_use[r].to_f32()
+        out[k * 4 + 3] = first.to_f32()
+        k += 1
+    }
+    k.to_u32()
+}
+
 /// Test mode, 1 = everything is free.
 @export("td_free")
 pub fn td_free(h: u64, on: u32) {
@@ -274,6 +305,8 @@ pub fn root(flag: u32) -> u32 {
         let b: [u8; 1] = [0u8]
         let h = td_open(b, 1)
         td_free(h, 0)
+        td_scout(h, 0)
+        let _ = td_survey(h, mut f)
         td_step(h, 1)
         td_ghost(h, 0, 0.0, 0.0)
         let _ = td_draw(h, mut f)
