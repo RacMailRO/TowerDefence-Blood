@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.5.0 (2026-12-31)
+
+- Viața inamicilor diferă clar: soldat 38, mașină 180, elicopter 300, tanc 1000. Lungimea barei de viață arată cât de rezistent e fiecare tip
+- Blindajul inamicilor se îngroașă de la un val la altul, nu crește doar viața
+- Ținând mouse-ul pe un inamic din valul următor vezi viața, scutul și blindajul lui
+
 ## 0.4.0 (2026-12-31)
 
 - Versiunea se vede în meniul cu hărți, iar fiecare modificare e trecută în acest changelog

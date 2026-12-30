@@ -81,8 +81,8 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 
 | Inamic | Ce are special |
 |---|---|
-| Soldat, mașină, tanc | Mulți, rapizi, respectiv blindați |
-| Elicopter | Zboară pe traseul lui |
+| Soldat, mașină, tanc | Mulți, rapizi, respectiv blindați. Viață 38, 180 și 1000 în valul 1 |
+| Elicopter | Zboară pe traseul lui. Viață 300 în valul 1 |
 | Dronă | Mică și rapidă, zboară în roi |
 | Vehicul de bruiaj | Oprește turelele din jur câteva secunde |
 | Transportor blindat | Când e distrus, ies șase soldați |
@@ -92,6 +92,8 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 | Mastodontul (hărțile 1, 3 și 6) | Boss. Lasă soldați în urma lui |
 | Bastionul (hărțile 2, 4 și 6) | Boss cu scut mare, care revine |
 | Vulturul (hărțile 5 și 6) | Boss aerian. Cheamă elicoptere |
+
+De la un val la altul crește viața inamicilor și li se îngroașă blindajul, deci spre final contează loviturile grele și armele care trec de blindaj. Ține mouse-ul pe un inamic din valul următor ca să vezi câtă viață și cât blindaj are atunci.
 
 Boșii sunt greu de încetinit și costă 10 vieți dacă ajung la bază. Inamicii chemați de ei nu aduc bani sau puncte.
 Deasupra butonului de val apar inamicii care urmează.

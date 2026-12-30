@@ -378,7 +378,7 @@ function foresee(i) {
   const sum = wavePlan(i + 1);
   $("coming").replaceChildren(...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
     const el = document.createElement("span"), img = new Image(), b = document.createElement("b"); img.src = `art/enemy-${k}.webp`; img.alt = ENEMIES[k].name; b.textContent = isBoss(k) ? (n > 1 ? `${n} boși` : "Boss") : n;
-    el.title = `${ENEMIES[k].name}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.append(img, b); return el;
+    game.td_foe(handle, k, i + 1, smallPtr, 3); const [hp, shield, armor] = floats(smallPtr, 3); el.title = `${ENEMIES[k].name}. Viață ${count(Math.round(hp))}${shield ? `, scut ${count(Math.round(shield))}` : ""}, blindaj ${armor.toFixed(1).replace(".", ",")}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.append(img, b); return el;
   }));
 }
 
