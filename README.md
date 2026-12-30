@@ -19,6 +19,7 @@ Serverul răspunde doar pe calculatorul tău. E nevoie de un browser cu WebGL2; 
 | Clic pe harta mică | Te muți acolo. Stă în colțul care acoperă cel mai puțin drum; „Mută” o pune în alt colț |
 | H | Deschide ghidul și oprește partida cât îl citești |
 | B | Ascunde sau arată harta mică |
+| I | Deschide statisticile: cadre pe secundă, procesor, memorie, obiecte și un grafic pe ultimul minut |
 | M | Oprește sau pornește sunetul |
 
 ## Campanie și joc liber

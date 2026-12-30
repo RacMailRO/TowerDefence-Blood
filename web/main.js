@@ -2,6 +2,7 @@ import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide }
 import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
 import { createSound, S } from "./sound.js";
+import { createStats } from "./statistici.js";
 import { installed, offerInstall } from "./install.js";
 
 const $ = id => document.getElementById(id);
@@ -260,7 +261,7 @@ addEventListener("keydown", e => {
   if (k === "+" || k === "=") return camera.zoomBy(1.2);
   if (k === "-") return camera.zoomBy(1 / 1.2);
   if (e.repeat) return;
-  if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "b") $("mini-show").click();
+  if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "i") showStats(); else if (k === "b") $("mini-show").click();
   else if (i >= 0) pick(placing === i ? -1 : i);
   else if (k === "escape") { pick(-1); game.td_select(handle, -999, -999); }
   else if (k === " ") { e.preventDefault(); document.activeElement.blur(); setPaused(!paused); }
@@ -437,7 +438,10 @@ function hear() {
   }
 }
 
-let last = performance.now(), owed = 0;
+let last = performance.now(), owed = 0, drawn = 0;
+const stats = createStats($("stats"), () => { const s = floats(hudPtr, HUD); return { sprites: drawn, enemies: s[6], towers: s[41], shells: s[42], particles: s[43], effects: s[44], calls: renderer.calls, memory: game.memory.buffer.byteLength, width: view.width, height: view.height }; });
+function showStats() { const on = stats.toggle(); $("stats-open").setAttribute("aria-pressed", on); try { localStorage.setItem("td-statistici", on ? "1" : ""); } catch { /* this visit only */ } }
+$("stats-open").onclick = showStats; try { if (localStorage.getItem("td-statistici")) showStats(); } catch { /* closed */ }
 /** On a phone: draws fewer pixels while frames come late, never more than two per CSS pixel. */
 const SHARP = [2, 1.5, 1.2, 1]; let sharp = 0, late = 0; if (touch) renderer.sharpness = SHARP[0];
 function ease(dt) { if (!touch || sharp === SHARP.length - 1) return; late = Math.max(0, late + (dt > .024 ? 1 : -1)); if (late > 90) { late = 0; renderer.sharpness = SHARP[++sharp]; } }
@@ -448,10 +452,11 @@ function frame(now) {
     ease(dt); camera.update(dt, calm.matches); ghost();
     if (!paused && !over) owed += dt * SPEEDS[speed];
     const n = Math.min(Math.floor(owed / STEP), 24); owed = n === 24 ? 0 : owed - n * STEP;
-    if (n) game.td_step(handle, n);
+    const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();
     hear();
     const c = game.td_draw(handle, listPtr, LIST) >>> 0;
     renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); drawMini(now);
+    drawn = c >>> 16; stats.frame(now, moved - began, performance.now() - moved);
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
     playing = false; console.error(err); finish("Jocul s-a oprit", "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
   }

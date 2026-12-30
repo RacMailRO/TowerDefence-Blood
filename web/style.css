@@ -61,6 +61,12 @@ button:disabled { cursor: default; }
 #p-way { color: var(--amber); font-weight: 700; margin-bottom: .4em; }
 #panel dl { display: grid; grid-template-columns: 1fr auto; row-gap: .1em; margin-bottom: .7em; }
 #panel dt { color: #b9b083; } #panel dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Statistics: under the tools, or on the left when the small map is there. */
+#stats { position: absolute; right: 0; top: 2.75em; width: 19em; padding: .5em .8em .6em; background: #15170ee6; border: .12em solid var(--ink); border-radius: .4em 0 0 .4em; font-variant-numeric: tabular-nums; } #stats[hidden] { display: none; }
+#stage:has(#mini-box[data-at=ds]:not([hidden])) #stats { right: auto; left: 0; border-radius: 0 .4em .4em 0; }
+#stats figure { margin: 0 0 .4em; } #stats figcaption { display: flex; align-items: baseline; gap: .6em; } #stats figcaption span:first-child { flex: 1; font-weight: 700; } #stats figcaption span + span { color: #b9b083; } #stats figcaption b { font: 400 1.35em/1.1 "Saira Stencil One", sans-serif; min-width: 2.6em; text-align: right; }
+#stats canvas { position: static; height: auto; background: #0d0e09; border-radius: .2em; touch-action: pan-y; }
+#stats dl { display: grid; grid-template-columns: 1fr auto; gap: .05em .8em; } #stats dt { color: #b9b083; } #stats dd { margin: 0; font-weight: 700; text-align: right; }
 #p-help { color: #a8d8ff; font-weight: 700; white-space: pre-line; margin: -.3em 0 .6em; } #p-help[hidden] { display: none; }
 #panel button { width: 100%; display: flex; justify-content: space-between; padding: .45em .6em; border-radius: .25em; font-weight: 700; }
 #upgrade { background: var(--amber); color: var(--ink); margin-bottom: .35em; }
@@ -166,6 +172,7 @@ button, label { touch-action: manipulation; }
   #shop button { flex: none; width: 52px; min-height: 56px; padding: .1em 0 .2em; touch-action: pan-x; } #shop .name { display: none; } #shop img { width: 50px; height: 38px; object-fit: cover; } #shop .cost { font-size: 1.1em; }
   #controls { right: var(--r); padding-bottom: var(--b); } #controls button { min-width: 0; padding: .3em .6em; min-height: 56px; } #pause { width: 5.2em; } #speed { width: 3em; } #next { width: 10em; min-width: 0 !important; } #next b { font-size: 1em; }
   #dock { right: var(--r); bottom: calc(62px + var(--b)); } #coming { max-width: 17em; } #coming img { width: 1.9em; height: 1.9em; } #coming .boss img { width: 2.3em; height: 2.3em; }
+  #stats, #stage:has(#mini-box[data-at=ds]:not([hidden])) #stats { left: auto; right: calc(var(--r) + 8px); top: calc(52px + var(--t)); width: 23em; padding: .4em .6em; border-radius: .4em; font-size: 11px; max-height: calc(100% - 52px - 66px - var(--b) - var(--t)); overflow-y: auto; } #stage:has(#panel:not([hidden])) #stats { display: none; }
   #boss { width: 20em; top: calc(2.6em + var(--t)); }
   #toast { bottom: auto; top: calc(4.2em + var(--t)); font-size: 13px !important; max-width: 30em; width: max-content; text-align: center; }
   #stage:has(#boss:not([hidden])) #toast { top: calc(6em + var(--t)); }
@@ -182,7 +189,7 @@ button, label { touch-action: manipulation; }
 @media (pointer: coarse) and (max-width: 700px) and (orientation: portrait) {
   #status { left: 0; right: 0; justify-content: space-between; border-radius: 0; border-width: 0 0 .12em; } #status p { flex: auto; } #status p:last-child span { display: inline; }
   #tools { top: calc(2.6em + var(--t)); } #tools > * { padding: .2em .55em; } #mini-box[data-at=ss] { top: calc(2.6em + var(--t)); }
-  #full { display: none; }
+  #full { display: none; } #stats, #stage:has(#mini-box[data-at=ds]:not([hidden])) #stats { top: calc(2.6em + 52px + var(--t)); }
   #shop { left: 0; right: 0; max-width: none; border-radius: 0; border-right: 0; } #shop button { flex: 1 0 44px; width: auto; }
   #controls { bottom: calc(64px + var(--b)); padding-bottom: 0; border-radius: .5em 0 0 .5em; border-bottom-width: .12em; }
   #dock { bottom: calc(130px + var(--b)); } #place { bottom: calc(134px + var(--b)); } #toast { top: calc(11em + var(--t)); max-width: 90vw; }
