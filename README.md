@@ -111,6 +111,7 @@ Deasupra butonului de val apar inamicii care urmează.
 - `dist/`: jocul gata făcut. `td.wasm` e logica, `date/` are câte un fișier pentru fiecare hartă și `joc.json` cu armele, `harti/<hartă>/` are imaginile ei, `art/` are turelele și inamicii
 - `server.mjs`, `porneste.cmd`: serverul local
 - `game/`: logica, în Blood (`arms.blood` are armele), și testele ei
+- `game/save.blood`: partida începută, scrisă ca JSON; pagina o ține în browser și o reia din meniu.
 - `web/`: pagina, interfața, sunetul, muzica (`music.js`) și desenarea WebGL2. Sunetele și instrumentele se calculează în `game/sound.blood` și `game/music.blood`, fără înregistrări
 - `levels/`: câte un fișier pentru fiecare hartă și `balans.json` cu prețurile și puterea armelor. `hartaN.teren.json` spune unde nu se poate construi
 - `art/`: modelele și peisajele 3D, scrise ca scripturi Blender

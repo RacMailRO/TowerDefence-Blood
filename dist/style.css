@@ -118,6 +118,7 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 .pick legend { float: left; margin-right: .6em; color: #cdc394; }
 .pick label { position: relative; padding: .4em 1.2em; border-radius: .25em; background: var(--olive-deep); font-weight: 700; cursor: pointer; }
 .pick input { position: absolute; opacity: 0; inset: 0; } .pick label:hover { background: #1b1e11; } .pick label:has(:checked) { background: var(--amber); color: var(--ink); } .pick label:has(:focus-visible) { outline: .18em solid var(--amber); outline-offset: .12em; }
+#resume { display: flex; gap: .2em .8em; flex-wrap: wrap; justify-content: center; align-items: baseline; margin: 0 auto .7em !important; } #resume[hidden] { display: none; } #resume span { font-weight: 500; font-size: .85em; }
 #menu-top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2em 2.5em; margin-bottom: .5em; } #menu-top .pick { margin: 0; }
 #purse { display: flex; justify-content: center; align-items: center; gap: 1em; } #purse[hidden] { display: none; } #purse b { color: var(--amber); font-size: 1.25em; }
 #purse button, #to-guide { padding: .3em 1.1em; border-radius: .25em; font-weight: 700; background: var(--olive-deep); } #purse button:hover, #to-guide:hover { background: #1b1e11; } #purse .ready { background: var(--amber); color: var(--ink); } #purse .ready:hover { background: #ffbd5e; }

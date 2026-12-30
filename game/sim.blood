@@ -67,7 +67,7 @@ pub const RAY_REPAIR: u32 = 20
 
 const MAX_SOUNDS: u64 = 64
 
-@derive(Copy)
+@derive(std.Json, Copy)
 pub struct Enemy {
     pub id: u32
     pub kind: u32
@@ -112,7 +112,7 @@ pub struct Enemy {
     pub veiled: bool
 }
 
-@derive(Copy)
+@derive(std.Json, Copy)
 pub struct Tower {
     pub id: u32
     pub kind: u32
@@ -151,7 +151,7 @@ pub fn variant(level: u32, branch: u32) -> u64 {
 pub struct Sound { pub kind: u32, pub x: f32, pub y: f32 }
 
 /// A round in flight. Rockets chase their target; shells from artillery fall where they were aimed.
-@derive(Copy)
+@derive(std.Json, Copy)
 pub struct Shell {
     pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub target: u32, pub damage: f32, pub splash: f32, pub angle: f32
     pub pierce: f32, pub stun: f32, pub speed: f32, pub wait: f32, pub big: f32
@@ -171,11 +171,11 @@ pub const ICE: u32 = 1
 pub const MINE: u32 = 2
 
 /// `force` is damage a second for fire, the slowing factor for ice and the damage of the blast for a mine. `size` is its radius, for a mine that of the blast.
-@derive(Copy)
+@derive(std.Json, Copy)
 pub struct Patch { pub kind: u32, pub x: f32, pub y: f32, pub left: f32, pub force: f32, pub size: f32, pub pierce: f32, pub stun: f32, pub owner: u32 }
 
 /// A drone that belongs to the hangar with the id `home`; `slot` tells the drones of one hangar apart.
-@derive(Copy)
+@derive(std.Json, Copy)
 pub struct Craft {
     pub home: u32, pub slot: u32, pub x: f32, pub y: f32, pub angle: f32, pub target: u32, pub cooldown: f32
     /// On its pad.
@@ -208,6 +208,7 @@ pub struct World {
     pub level: Level
     pub ways: Vec<Way>
     pub rules: Rules
+    pub difficulty: u32
     pub endless: bool
     /// Test mode: everything is free. A match that used it even once earns no medal.
     pub free: bool
@@ -237,7 +238,7 @@ pub struct World {
     /// Points for enemies destroyed and waves called early.
     pub points: u32
     pub time: f32
-    next_id: u32
+    pub next_id: u32
     pub rng: Rng
     pub selected: u32
     pub ghost: u32
@@ -272,7 +273,7 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let lives = level.lives
     let seed = level.seed
     let w = World {
-        level: move level, ways: move ways, rules, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], fx: new_fx(), sounds: [],
+        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], fx: new_fx(), sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }

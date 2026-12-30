@@ -51,10 +51,10 @@ const load = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`
 const [module, DATA] = await Promise.all([load("td.wasm").then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)), load("date/joc.json").then(r => r.json())]);
 const MAPS = DATA.maps, HARD = ["Ușor", "Normal", "Greu", "Insane"], pictures = id => Object.fromEntries(["map", "canopy", "shadow", "water", "thumb"].map(n => [n, `harti/${id}/${n}${touch && (n === "map" || n === "canopy") ? "-mic" : ""}.webp`]));   // phones get smaller pictures
 let BASE, tour = false;   // BASE: the level as loaded; tour: this match belongs to the campaign
-let game, handle, listPtr, hudPtr, soundPtr, radarPtr, smallPtr, LEVEL, current = -1, hard = 1, playedAt = 1;
+let game, handle, listPtr, hudPtr, soundPtr, radarPtr, smallPtr, savePtr = 0, LEVEL, current = -1, hard = 1, playedAt = 1;
 const fresh = async () => { const e = (await WebAssembly.instantiate(module, {})).exports; e.__wasm_call_ctors?.(); return e; };
 async function open() {
-  game = await fresh();
+  game = await fresh(); savePtr = 0;
   const bytes = new TextEncoder().encode(JSON.stringify(LEVEL)), p = game.blood_alloc(bytes.length, 16) >>> 0;
   new Uint8Array(game.memory.buffer, p, bytes.length).set(bytes);
   handle = game.td_open(p, bytes.length, playedAt); game.blood_free(p, bytes.length);
@@ -97,6 +97,21 @@ function record(id, m) {
 const campaign = createCampaign(MAPS, results);
 const rows = (el, list) => el.replaceChildren(...list.flatMap(([a, b, hot]) => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = a; d.textContent = b; if (hot) d.className = "new"; return [t, d]; }));
 
+// ---- the match under way, kept in this browser so it can go on after the page was closed ----
+const SAVED = "td-partida", ROOM = 2 << 20; let savedAt = 0;
+const kept = () => { try { const k = JSON.parse(localStorage.getItem(SAVED)); return k?.data && MAPS.some(m => m.id === k.map) && k.hard in HARD ? k : null; } catch { return null; } };
+const forget = () => { try { localStorage.removeItem(SAVED); } catch { /* nothing was kept */ } };
+/** An unfinished match gives way to a new one only when that one's first wave starts. */
+function keep() {
+  if (!playing || over || lost) return; const s = floats(hudPtr, HUD), wave = s[2]; if (s[4] !== 1) return; savedAt = performance.now();
+  try {
+    savePtr ||= game.blood_alloc(ROOM, 16) >>> 0; const n = game.td_save(handle, savePtr, ROOM); if (!n) return;
+    localStorage.setItem(SAVED, JSON.stringify({ map: MAPS[current].id, hard: playedAt, tour, free, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
+  } catch (err) { console.warn("Partida nu s-a putut salva", err); }
+}
+function restore(k) { const b = new TextEncoder().encode(k.data), p = game.blood_alloc(b.length, 16) >>> 0; new Uint8Array(game.memory.buffer, p, b.length).set(b); const ok = game.td_restore(handle, p, b.length); game.blood_free(p, b.length); return !!ok; }
+addEventListener("pagehide", keep);
+
 // ---- maps ----
 $("list").append(...MAPS.map((l, i) => {
   const b = document.createElement("button"), img = new Image(), n = document.createElement("b"), d = document.createElement("span");
@@ -111,16 +126,18 @@ $("hard").append(...HARD.map((name, i) => {
 let mode = "campanie"; try { mode = localStorage.getItem("td-mod") === "liber" ? "liber" : mode; } catch { /* default */ }
 document.querySelectorAll("#mode input").forEach(r => { r.checked = r.value === mode; r.onchange = () => { mode = r.value; showResults(); try { localStorage.setItem("td-mod", mode); } catch { /* not saved */ } }; });
 const stars = (n, of = 3) => { const s = document.createElement("span"); s.className = "stars"; s.setAttribute("role", "img"); s.setAttribute("aria-label", `${n} din ${of} stele`); s.append("★".repeat(n), Object.assign(document.createElement("i"), { textContent: "★".repeat(of - n) })); return s; };
-async function choose(i, difficulty = hard, own = mode === "campanie") {
+async function choose(i, difficulty = hard, own = mode === "campanie", from = null) {
   sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own;
   try {
     if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; sound.tune(i); }
     LEVEL = tour ? campaign.equip(BASE) : BASE;
     await open();
   } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
-  hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap(); setFree(false);
-  pick(-1); setPaused(false); owed = 0; playing = true;
-  say("Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
+  hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap();
+  const back = from && restore(from); setFree(!!back && from.free); told = "";
+  pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
+  if (from && !back) forget();
+  say(back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
@@ -155,7 +172,7 @@ function help(kind = -1) { guide ??= createGuide($("guide"), { turrets: TURRETS,
 $("help").onclick = () => { const s = playing ? floats(hudPtr, HUD)[10] : -1; help(placing >= 0 ? TURRETS[placing].at : s); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
 $("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
 $("version").textContent = `Versiunea ${DATA.version}`;
-function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; if (!$("menu").open) $("menu").showModal(); $("hard").querySelector(":checked").focus({ focusVisible: false }); }
+function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; const k = $("back").hidden ? kept() : null; $("resume").hidden = !k; if (k) { const m = MAPS.findIndex(x => x.id === k.map); text($("resume-what"), `${MAPS[m].name}, ${HARD[k.hard]}, valul ${k.wave}${k.hard === INSANE ? "" : ` din ${MAPS[m].waves}`}`); $("resume").onclick = () => choose(m, k.hard, k.tour, k); } if (!$("menu").open) $("menu").showModal(); (k ? $("resume") : $("hard").querySelector(":checked")).focus({ focusVisible: false }); }
 $("maps").onclick = menu; $("back").onclick = () => { $("menu").close(); setPaused(false); };
 $("menu").oncancel = e => { if ($("back").hidden) e.preventDefault(); else setPaused(false); };
 $("other").onclick = () => { $("end").close(); menu(); };
@@ -242,7 +259,7 @@ function mute(what = "both") {
   $("volume").value = sound.volume; $("music").value = sound.music; showMute(); say(`${what === "both" ? "Sunet" : tune ? "Muzică" : "Efecte"}: ${on ? "oprit" : "pornit"}`.replace(/(Muzică: opri|Muzică: porni)t/, "$1tă").replace(/Efecte: (opri|porni)t/, "Efecte: $1te"));
 }
 
-function setPaused(v) { paused = v; $("pause").setAttribute("aria-pressed", v); text($("pause"), v ? "Continuă" : "Pauză"); awake(); }
+function setPaused(v) { if (v && !paused) keep(); paused = v; $("pause").setAttribute("aria-pressed", v); text($("pause"), v ? "Continuă" : "Pauză"); awake(); }
 // Phones: keep the screen on during a match, and offer the whole screen where the browser can give it.
 let lock = null;
 async function awake() { const on = playing && !paused && !over && !document.hidden; try { if (on && !lock) { lock = await navigator.wakeLock?.request("screen") ?? null; lock?.addEventListener("release", () => { lock = null; }); } else if (!on && lock) await lock.release(); } catch { lock = null; } }
@@ -278,7 +295,7 @@ addEventListener("keydown", e => {
   else if (k === "n") $("next").click(); else if (k === "f") $("speed").click();
   else if (k === "u" && !$("panel").hidden) upgrade(0); else if ("zxc".includes(k) && !$("ways").hidden) upgrade("zxc".indexOf(k) + 1); else if (k === "v" && !$("panel").hidden) $("sell").click();
 });
-document.addEventListener("visibilitychange", () => { held.clear(); fingers.clear(); drag = null; if (document.hidden && playing && !over) setPaused(true); });
+document.addEventListener("visibilitychange", () => { held.clear(); fingers.clear(); drag = null; if (document.hidden && playing && !over) { setPaused(true); keep(); } });
 
 function finish(title, body, button) { over = true; $("onward").hidden = true; $("again").classList.remove("quiet"); $("end-medal").replaceChildren(); $("end-stats").replaceChildren(); text($("end-title"), title); text($("end-text"), body); text($("again"), button); if (!$("end").open) $("end").showModal(); }
 
@@ -341,6 +358,7 @@ function hud() {
     } else { P.left = `${Math.min(Math.max(left, 8), camera.w - w - 8)}px`; P.top = `${Math.min(Math.max(py - h / 2, u * 5), camera.h - h - u * 7.5)}px`; }
   }
   if (!over && state >= 2) {
+    forget();
     const won = state === 2, score = s[23], medal = s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(MAPS[current].id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested ? {} : record(id, { won, score, medal, lives, time, wave: held });
     finish(won ? "Baza a rezistat" : "Baza a căzut", tested ? "Partidă de test cu bani nelimitați: nu intră la recorduri și medalii." : won ? (all ? "Medalie de aur: nu ai pierdut nicio viață." : `Medalie de ${MEDALS[medal][1].toLowerCase()}. Pentru ${medal === 1 ? `argint păstrează cel puțin ${LEVEL.silver} vieți` : "aur nu pierde nicio viață"}.`) : `Ai ajuns la valul ${wave} din ${waves}.`, won ? "Joacă din nou" : "Încearcă din nou");
     if (endless && !tested) {
@@ -477,10 +495,10 @@ function frame(now) {
     const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();
     hear();
     const c = game.td_draw(handle, listPtr, LIST) >>> 0;
-    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); drawMini(now);
+    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
     drawn = c >>> 16; stats.frame(now, moved - began, performance.now() - moved);
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
-    playing = false; console.error(err); finish("Jocul s-a oprit", "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
+    playing = false; console.error(err); finish("Jocul s-a oprit", kept() ? "A apărut o eroare internă. Din „Alege altă hartă” poți continua de la ultima salvare." : "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
   }
   sound.play_on(playing && !over && !lost ? floats(hudPtr, HUD)[47] : 0, playing && !over && paused);
   requestAnimationFrame(frame);

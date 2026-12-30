@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.13.0 (2026-12-31)
+
+- Partida se salvează singură în browser, la câteva secunde, la pauză și la închiderea paginii. Din meniu, Continuă partida o reia exact de unde a rămas
+- O partidă nouă o înlocuiește pe cea salvată abia când pornește primul val
+
 ## 0.12.0 (2026-12-31)
 
 - Armele, exploziile, focul, electricitatea și sirena sunt refăcute din cod după măsurători pe înregistrări reale: mai puțin bas de tobă, pocnet scurt, cozi neregulate

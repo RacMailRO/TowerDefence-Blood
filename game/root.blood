@@ -307,6 +307,25 @@ pub fn td_voice(kind: u32, rate: f32, mut out: [f32]) -> u32 {
     voice(kind, rate, mut out[0..n])
 }
 
+/// Writes the match as JSON and returns its length; 0 if `out` is too small.
+@export("td_save")
+pub fn td_save(h: u64, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let b = std.bytes.of_str(save(w))
+    if b.len() > out.len() { return 0 }
+    for i in 0..b.len() { out[i] = b[i] }
+    b.len().to_u32()
+}
+
+/// Goes on with a saved match in a world just opened on its map.
+@export("td_restore")
+pub fn td_restore(h: u64, data: [u8]) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    restore(mut w, data)
+}
+
 /// The build keeps only what its entry reaches, so this names every export once.
 @export("td_root")
 pub fn root(flag: u32) -> u32 {
@@ -315,6 +334,8 @@ pub fn root(flag: u32) -> u32 {
         let b: [u8; 1] = [0u8]
         let h = td_open(b, 1)
         td_free(h, 0)
+        let _ = td_save(h, mut b)
+        let _ = td_restore(h, b)
         td_scout(h, 0)
         let _ = td_survey(h, mut f)
         td_step(h, 1)
