@@ -3,7 +3,8 @@ namespace td
 
 pub const DT: f32 = 0.016666668
 pub const TOWER_R: f32 = 42.0
-pub const MAX_LEVEL: u32 = 3
+pub const MAX_LEVEL: u32 = 5
+pub const BRANCHES: u32 = 3
 const WAVE_BREAK: f32 = 20.0
 const SELL_PERCENT: u32 = 70
 
@@ -16,6 +17,8 @@ pub const TESLA: u32 = 5
 pub const FLAME: u32 = 6
 pub const ARTY: u32 = 7
 pub const FLAK: u32 = 8
+pub const RADAR: u32 = 9
+pub const RAIL: u32 = 10
 
 pub const READY: u32 = 0
 pub const PLAYING: u32 = 1
@@ -121,7 +124,7 @@ pub struct Tower {
     pub work: f32
     /// The work is the first construction, not an upgrade.
     pub raising: bool
-    /// The direction chosen at level 3: 0 = not yet, 1 or 2.
+    /// The direction chosen at level 3: 0 = not yet, 1 to 3.
     pub branch: u32
     /// Enemy it has kept firing at, and for how long: spin-up and beam heat build on it.
     pub mark: u32
@@ -133,9 +136,10 @@ pub struct Tower {
     pub high: bool
 }
 
-/// 0 and 1 are the first two levels, then two for each direction.
+/// 0 and 1 are the first two levels, then levels 3 and 4 of each direction, then levels 5 and 6 of each.
 pub fn variant(level: u32, branch: u32) -> u64 {
-    if level < 2 || branch < 2 { level.to_u64() } else { level.to_u64() + 2 }
+    let b = std.num.max(branch, 1)
+    (if level < 2 { level } else if level < 4 { 2 * b + level - 2 } else { 2 * b + level + 2 }).to_u64()
 }
 
 /// Something the player should hear, and where.
@@ -147,6 +151,8 @@ pub struct Sound { pub kind: u32, pub x: f32, pub y: f32 }
 pub struct Shell {
     pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub target: u32, pub damage: f32, pub splash: f32, pub angle: f32
     pub pierce: f32, pub stun: f32, pub speed: f32, pub wait: f32, pub big: f32
+    /// It lands as a mine.
+    pub mine: bool
     /// Whole flight and what is left of it, for the arc of artillery shells.
     pub far: f32, pub left: f32
 }
@@ -155,9 +161,14 @@ pub struct Shell {
 @derive(Copy)
 pub struct Ray { pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub heat: f32, pub left: f32 }
 
-/// Burning ground.
+/// Something left on the road.
+pub const FIRE: u32 = 0
+pub const ICE: u32 = 1
+pub const MINE: u32 = 2
+
+/// `force` is damage a second for fire, the slowing factor for ice and the damage of the blast for a mine. `size` is its radius, for a mine that of the blast.
 @derive(Copy)
-pub struct Patch { pub x: f32, pub y: f32, pub left: f32, pub burn: f32 }
+pub struct Patch { pub kind: u32, pub x: f32, pub y: f32, pub left: f32, pub force: f32, pub size: f32 }
 
 @derive(Copy)
 pub struct Span { pub from: f32, pub to: f32 }
@@ -347,7 +358,7 @@ pub fn build(mut w: World, kind: u32, x: f32, y: f32) -> u32 {
     0
 }
 
-/// The variant a turret would become. At level 2 the player has to name a direction, 1 or 2; before and after, it is ignored.
+/// The variant a turret would become. At level 2 the player has to name a direction, 1 to 3; before and after, it is ignored.
 fn next_variant(t: Tower, branch: u32) -> u64 { variant(t.level + 1, if t.branch > 0 { t.branch } else { branch }) }
 
 pub fn upgrade_cost(w: World, i: u64, branch: u32) -> u32 {
@@ -371,7 +382,7 @@ pub fn upgrade(mut w: World, i: u64, branch: u32) -> u32 {
     if w.state >= WON || i >= w.towers.len() || w.towers[i].level >= MAX_LEVEL { return 1 }
     if w.towers[i].work > 0.0 { return 3 }
     let choosing = w.towers[i].level == 1
-    if choosing && (branch == 0 || branch > 2) { return 4 }
+    if choosing && (branch == 0 || branch > BRANCHES) { return 4 }
     let cost = upgrade_cost(w, i, branch)
     if !affords(w, cost) { return 2 }
     let paid = pay(mut w, cost)
@@ -633,7 +644,11 @@ pub fn covered(w: World, r: u64, d: f32) -> bool {
 }
 
 fn spotted(w: World, e: Enemy, near: f32) -> bool {
-    for i in 0..w.towers.len() { if std.f32.hypot(w.towers[i].x - e.x, w.towers[i].y - e.y) < near { return true } }
+    for i in 0..w.towers.len() {
+        let t = w.towers[i]
+        let sees = if t.kind == RADAR && at_work(t) { std.f32.max(near, w.level.towers[RADAR.to_u64()].range[variant(t.level, t.branch)]) } else { near }
+        if std.f32.hypot(t.x - e.x, t.y - e.y) < sees { return true }
+    }
     false
 }
 
@@ -670,6 +685,7 @@ fn jam(mut w: World, i: u64) {
     for j in 0..w.towers.len() {
         let t = w.towers[j]
         if std.f32.hypot(t.x - e.x, t.y - e.y) > w.level.enemies[k].reach { continue }
+        if help_for(w, t).calm { continue }   // a radar that answers the jamming
         t.jam = w.level.enemies[k].jam
         t.heat = 0.0
         w.towers[j] = t

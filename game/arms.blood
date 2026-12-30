@@ -1,4 +1,4 @@
-/// The nine weapons: how each one picks targets, fires and what its special `power` means.
+/// The eleven weapons: how each one picks targets, fires and what its special `power` means.
 ///   machine gun  1: spins up to `power` times the rate of fire        2: heavy rounds, `pierce`
 ///   cannon       1: the shell flies on for `power` px behind the target 2: big blast that stops, `stun`
 ///   cryo         1: every third pulse freezes solid for `stun` s        2: chilled enemies take `power` times the damage
@@ -8,18 +8,26 @@
 ///   flamethrower sets alight for `power` a second                       1: the ground burns too   2: `splash` armour melts with each lick
 ///   artillery    `power` shells a salvo, can't fire closer than MORTAR_NEAR
 ///   flak         only aircraft; bursts hurt everything within `splash`  1: fires far more often   2: wide clouds of splinters
+///   radar        fires nothing: turrets within its range see `power` further   2: they hit `splash` harder   3: they fire `stun` faster and can't be jammed
+///   railgun      one bolt through everything on its line, `pierce`       1: far and heavy   2: often   3: stops what it hits for `stun` s
+/// The third directions:
+///   machine gun: sets alight for `power` a second      cannon: shot that sweeps a cone            cryo: ice of radius `splash` on the road for `power` s
+///   laser: single far pulses                           rockets: `power` missiles, very far        tesla: strikes everything in range at once
+///   flamethrower: gas, past armour and shields         artillery: `power` mines ahead of them     flak: guided missiles, `power` times the damage to bosses
+/// Tesla coils and lasers that stand within range of one of their own kind strengthen each other (see `links`).
 /// Nothing reaches what is inside a tunnel. Bullets, shells and flames can't reach what flies; flak hits nothing else.
 namespace td
 
-pub fn hits_air(kind: u32) -> bool { kind == CRYO || kind == LASER || kind == ROCKET || kind == TESLA || kind == FLAK }
-pub fn hits_ground(kind: u32) -> bool { kind != FLAK }
+pub fn hits_air(kind: u32) -> bool { kind == CRYO || kind == LASER || kind == ROCKET || kind == TESLA || kind == FLAK || kind == RAIL }
+pub fn hits_ground(kind: u32) -> bool { kind != FLAK && kind != RADAR }
 
 const MORTAR_NEAR: f32 = 120.0
 const TICK: f32 = 0.1
 const SPIN_TIME: f32 = 3.0
 const HEAT_TIME: f32 = 2.5
 const FLAME_HALF: f32 = 0.42
-const MAX_PATCHES: u64 = 80
+const SHOT_HALF: f32 = 0.42
+const MAX_PATCHES: u64 = 120
 
 const FIRST: u32 = 0
 const STRONGEST: u32 = 1
@@ -52,28 +60,88 @@ fn off_target(a: f32, b: f32) -> f32 { (std.f32.rem_euclid(b - a + std.f32.PI, s
 
 /// What a turret has to work with this moment.
 @derive(Copy)
-struct Arm { range: f32, damage: f32, interval: f32, splash: f32, slow: f32, pierce: f32, stun: f32, power: f32, v: u64 }
+struct Arm { range: f32, damage: f32, interval: f32, splash: f32, slow: f32, pierce: f32, stun: f32, power: f32, b: u32, level: u32 }
+
+/// Built, not being worked on and not jammed.
+pub fn at_work(t: Tower) -> bool { t.work <= 0.0 && t.jam <= 0.0 }
+
+/// What the radars in reach add. Several don't add up: the best of each counts.
+@derive(Copy)
+pub struct Help { pub range: f32, pub damage: f32, pub rate: f32, pub calm: bool }
+
+pub fn help_for(w: World, t: Tower) -> Help {
+    let h = Help { range: 0.0, damage: 0.0, rate: 0.0, calm: false }
+    if t.kind == RADAR { return h }
+    let k = RADAR.to_u64()
+    for i in 0..w.towers.len() {
+        let r = w.towers[i]
+        if r.kind != RADAR || r.work > 0.0 { continue }
+        let v = variant(r.level, r.branch)
+        if std.f32.hypot(r.x - t.x, r.y - t.y) > w.level.towers[k].range[v] { continue }
+        h.range = std.f32.max(h.range, w.level.towers[k].power[v])
+        h.damage = std.f32.max(h.damage, w.level.towers[k].splash[v])
+        h.rate = std.f32.max(h.rate, w.level.towers[k].stun[v])
+        if r.branch == 3 && r.level >= 2 { h.calm = true }
+    }
+    h
+}
+
+pub fn can_link(kind: u32) -> bool { kind == TESLA || kind == LASER }
+
+/// True for two turrets of one kind when either has the other in range.
+pub fn linked(w: World, a: Tower, b: Tower) -> bool {
+    if a.kind != b.kind || !can_link(a.kind) || !at_work(a) || !at_work(b) { return false }
+    let k = a.kind.to_u64()
+    std.f32.hypot(a.x - b.x, a.y - b.y) <= std.f32.max(w.level.towers[k].range[variant(a.level, a.branch)], w.level.towers[k].range[variant(b.level, b.branch)])
+}
+
+pub const MOST_LINKS: u32 = 2
+
+/// How many of its own kind lend it their power, `MOST_LINKS` at most.
+pub fn links(w: World, t: Tower) -> u32 {
+    if !can_link(t.kind) { return 0 }
+    let n: u32 = 0
+    for i in 0..w.towers.len() {
+        let o = w.towers[i]
+        if (o.x != t.x || o.y != t.y) && linked(w, t, o) { n += 1 }
+    }
+    std.num.min(n, MOST_LINKS)
+}
+
+/// Share of extra damage for each link.
+pub fn link_bonus(kind: u32) -> f32 { if kind == TESLA { 0.25 } else { 0.2 } }
 
 pub fn arm_of(w: World, t: Tower) -> Arm {
     let k = t.kind.to_u64()
     let v = variant(t.level, t.branch)
+    let help = help_for(w, t)
+    let n = links(w, t)
+    let steady = t.kind == FLAME || (t.kind == LASER && t.branch != 3)   // these never pause, so firing faster means burning hotter
+    let gain = (1.0 + help.damage) * (1.0 + link_bonus(t.kind) * n.to_f32()) * (if steady { 1.0 + help.rate } else { 1.0 })
     Arm {
-        range: w.level.towers[k].range[v], damage: w.level.towers[k].damage[v], interval: w.level.towers[k].interval[v], splash: w.level.towers[k].splash[v],
-        slow: w.level.towers[k].slow[v], pierce: w.level.towers[k].pierce[v], stun: w.level.towers[k].stun[v], power: w.level.towers[k].power[v], v,
+        range: w.level.towers[k].range[v] * (1.0 + help.range), damage: w.level.towers[k].damage[v] * gain, interval: w.level.towers[k].interval[v] / (if steady { 1.0 } else { 1.0 + help.rate }), splash: w.level.towers[k].splash[v],
+        slow: w.level.towers[k].slow[v], pierce: w.level.towers[k].pierce[v], stun: w.level.towers[k].stun[v], power: w.level.towers[k].power[v] + (if t.kind == TESLA { n.to_f32() } else { 0.0 }), b: t.branch, level: t.level,
     }
 }
 
-fn pulse(mut w: World, t: Tower, a: Arm) {
+fn pulse(mut w: World, t: Tower, a: Arm, target: u64) {
     let time = w.level.towers[CRYO.to_u64()].slow_time
     for j in 0..w.enemies.len() {
         let o = w.enemies[j]
         if o.under || std.f32.hypot(o.x - t.x, o.y - t.y) > a.range { continue }
         o.slow = std.f32.min(o.slow, if w.level.enemies[o.kind.to_u64()].boss == 1 { std.f32.max(a.slow, 0.75) } else { a.slow })
         o.slow_left = time
-        if a.power > 1.0 { o.brittle = std.f32.max(o.brittle, a.power); o.brittle_left = time }
+        if a.b == 2 { o.brittle = std.f32.max(o.brittle, a.power); o.brittle_left = time }
         w.enemies[j] = o
         if a.damage > 0.0 { hurt(mut w, j, a.damage, 1.0) }
         if t.shots % 3 == 0 { stop_enemy(mut w, j, a.stun) }
+    }
+    if a.b == 3 && target != std.u64.MAX && w.patches.len() < MAX_PATCHES {   // ice on the road, just ahead of the first one
+        let e = w.enemies[target]
+        if !flies(w, e) {
+            let p = pose(w.ways[e.route.to_u64()].path, e.dist + 40.0)
+            w.patches.push(Patch { kind: ICE, x: p.x, y: p.y, left: a.power, force: a.slow, size: a.splash })
+        }
     }
     w.fx.frost(t.x, t.y, a.range)
     if a.stun > 0.0 && t.shots % 3 == 0 { w.fx.ring(t.x, t.y, a.range * 0.85, 0.8, 0.95, 1.0) }
@@ -122,10 +190,62 @@ fn lightning(mut w: World, t: Tower, a: Arm, target: u64) {
     hear(mut w, SND_TESLA, t.x, t.y)
 }
 
+/// The discharge: everything in range at once.
+fn discharge(mut w: World, t: Tower, a: Arm) {
+    let shown: u32 = 0
+    for j in 0..w.enemies.len() {
+        let e = w.enemies[j]
+        if e.under || e.veiled || std.f32.hypot(e.x - t.x, e.y - t.y) > a.range { continue }
+        if shown < 14 { w.rays.push(Ray { kind: TESLA, x: t.x, y: t.y, tx: e.x, ty: e.y, heat: 1.0, left: 0.2 }); w.fx.zap(e.x, e.y); shown += 1 }
+        hurt(mut w, j, a.damage * (if e.shield > 0.0 { SHOCK } else { 1.0 }), a.pierce)
+        stop_enemy(mut w, j, a.stun)
+    }
+    w.fx.ring(t.x, t.y, a.range * 0.85, 0.45, 0.65, 1.0)
+    hear(mut w, SND_TESLA, t.x, t.y)
+}
+
+/// How far the railgun's bolt passes from an enemy, or a big number when it misses.
+fn in_line(t: Tower, range: f32, angle: f32, e: Enemy) -> bool {
+    let (s, c) = std.f32.sin_cos(angle)
+    let dx = e.x - t.x
+    let dy = e.y - t.y
+    let ahead = dx * c + dy * s
+    ahead > 0.0 && ahead < range && (dy * c - dx * s).abs() < 24.0
+}
+
+/// The enemy to aim at so that the bolt goes through as much health as possible.
+fn best_line(w: World, t: Tower, range: f32) -> u64 {
+    let best = std.u64.MAX
+    let top: f32 = 0.0
+    for i in 0..w.enemies.len() {
+        let e = w.enemies[i]
+        if e.under || e.veiled || std.f32.hypot(e.x - t.x, e.y - t.y) > range { continue }
+        let angle = std.f32.atan2(e.y - t.y, e.x - t.x)
+        let sum: f32 = 0.0
+        for j in 0..w.enemies.len() { let o = w.enemies[j]; if !o.under && !o.veiled && in_line(t, range, angle, o) { sum += o.hp + o.shield } }
+        if sum > top { top = sum; best = i }
+    }
+    best
+}
+
+fn bolt(mut w: World, t: Tower, a: Arm) {
+    let (s, c) = std.f32.sin_cos(t.angle)
+    for j in 0..w.enemies.len() {
+        let e = w.enemies[j]
+        if e.under || !in_line(t, a.range, t.angle, e) { continue }
+        hurt(mut w, j, a.damage, a.pierce)
+        stop_enemy(mut w, j, a.stun)
+        w.fx.zap(e.x, e.y)
+    }
+    w.rays.push(Ray { kind: RAIL, x: t.x + c * 46.0, y: t.y + s * 46.0, tx: t.x + c * a.range, ty: t.y + s * a.range, heat: if a.b == 1 { 1.0 } else { 0.5 }, left: 0.3 })
+    hear(mut w, SND_RAIL, t.x, t.y)
+}
+
 fn lick(mut w: World, mut t: Tower, a: Arm) {
     let (s, c) = std.f32.sin_cos(t.angle)
-    let blue = a.v >= 4
-    w.fx.flame(t.x + c * 44.0, t.y + s * 44.0, t.angle, a.range - 40.0, blue)
+    let blue = a.b == 2
+    let gas = a.b == 3
+    if gas { w.fx.gas(t.x + c * 44.0, t.y + s * 44.0, t.angle, a.range - 40.0) } else { w.fx.flame(t.x + c * 44.0, t.y + s * 44.0, t.angle, a.range - 40.0, blue) }
     for j in 0..w.enemies.len() {
         let o = w.enemies[j]
         let dx = o.x - t.x
@@ -134,19 +254,20 @@ fn lick(mut w: World, mut t: Tower, a: Arm) {
         o.burn = std.f32.max(if o.burn_left > 0.0 { o.burn } else { 0.0 }, a.power)
         o.burn_left = 3.0
         o.melt += a.splash * (if blue { 1.0 } else { 0.0 })
+        if gas { o.hp -= a.damage * TICK * o.brittle; o.hit = std.f32.max(o.hit, 0.3) }   // breathed in: neither armour nor a shield helps
         w.enemies[j] = o
-        hurt(mut w, j, a.damage * TICK, a.pierce)
+        if !gas { hurt(mut w, j, a.damage * TICK, a.pierce) }
     }
     t.shots += 1
     if t.shots % 3 == 1 { hear(mut w, SND_FLAME, t.x, t.y) }
 }
 
 fn launch(w: World, t: Tower, a: Arm, x: f32, y: f32, e: Enemy, wait: f32) -> Shell {
-    let speed: f32 = if t.kind == ROCKET { if a.v >= 4 { 330.0 } else { 390.0 } } else if t.kind == ARTY { 430.0 } else { 640.0 }
+    let speed: f32 = if t.kind == FLAK { 560.0 } else if t.kind == ROCKET { if a.b == 2 { 330.0 } else if a.b == 3 { 540.0 } else { 390.0 } } else if t.kind == ARTY { 430.0 } else { 640.0 }
     let far = std.f32.hypot(e.x - x, e.y - y)
     Shell {
         kind: t.kind, x, y, tx: e.x, ty: e.y, target: e.id, damage: a.damage, splash: a.splash, angle: t.angle, pierce: a.pierce, stun: a.stun, speed, wait,
-        big: if a.v >= 4 { 1.5 } else { 1.0 }, far, left: far,
+        big: if a.b == 2 { 1.5 } else if a.b == 3 { 1.2 } else { 1.0 }, mine: t.kind == ARTY && a.b == 3, far, left: far,
     }
 }
 
@@ -157,16 +278,45 @@ fn fire(mut w: World, mut t: Tower, a: Arm, target: u64) {
     t.shots += 1
     let sway = t.side.to_f32() - 0.5
     if t.kind == MG {
-        let off = sway * (if a.v < 2 { 10.0 + 4.0 * t.level.to_f32() } else if a.v == 2 { 6.0 } else if a.v == 3 { 18.0 } else { 13.0 })
+        let off = sway * (if a.b == 0 { 10.0 + 4.0 * t.level.to_f32() } else if a.b == 1 { if t.level == 2 { 6.0 } else { 18.0 } } else { 13.0 })
         let mx = t.x + c * 45.0 - s * off
         let my = t.y + s * 45.0 + c * off
         hurt(mut w, target, a.damage, a.pierce)
+        if a.b == 3 {
+            let o = w.enemies[target]
+            o.burn = std.f32.max(if o.burn_left > 0.0 { o.burn } else { 0.0 }, a.power)
+            o.burn_left = 3.0
+            w.enemies[target] = o
+        }
         w.fx.bullet(mx, my, e.x, e.y, t.angle)
-        hear(mut w, if a.v >= 4 { SND_HEAVY } else { SND_MG }, t.x, t.y)
+        hear(mut w, if a.b == 2 { SND_HEAVY } else { SND_MG }, t.x, t.y)
+        return
+    }
+    if t.kind == FLAK && a.b == 3 {
+        let off = sway * 34.0
+        let q = launch(w, t, a, t.x + c * 40.0 - s * off, t.y + s * 40.0 + c * off, e, 0.0)
+        if w.level.enemies[e.kind.to_u64()].boss == 1 { q.damage *= a.power }
+        w.shells.push(q)
+        hear(mut w, SND_ROCKET, t.x, t.y)
+        return
+    }
+    if t.kind == CANNON && a.b == 3 {   // canister shot
+        for j in 0..w.enemies.len() {
+            let o = w.enemies[j]
+            let away = std.f32.hypot(o.x - t.x, o.y - t.y)
+            if o.under || flies(w, o) || away > a.range || off_target(t.angle, std.f32.atan2(o.y - t.y, o.x - t.x)) > SHOT_HALF { continue }
+            hurt(mut w, j, a.damage * (1.0 - 0.4 * away / a.range), a.pierce)
+        }
+        for k in 0..9u32 {
+            let (n, m) = std.f32.sin_cos(t.angle + SHOT_HALF * (k.to_f32() / 4.0 - 1.0))
+            w.fx.bullet(t.x + c * 42.0, t.y + s * 42.0, t.x + m * a.range * 0.95, t.y + n * a.range * 0.95, t.angle)
+        }
+        w.fx.muzzle(t.x + c * 47.0, t.y + s * 47.0, t.angle)
+        hear(mut w, SND_CANNON, t.x, t.y)
         return
     }
     if t.kind == FLAK {
-        let off = sway * (if a.v == 2 || a.v == 3 { 22.0 } else { 15.0 })
+        let off = sway * (if a.b == 1 { 22.0 } else { 15.0 })
         for j in 0..w.enemies.len() {
             let o = w.enemies[j]
             let away = std.f32.hypot(o.x - e.x, o.y - e.y)
@@ -180,11 +330,11 @@ fn fire(mut w: World, mut t: Tower, a: Arm, target: u64) {
     if t.kind == ROCKET {
         let hit: Vec<u32> = []
         let next = target
-        let mode = if a.v >= 4 { STRONGEST } else { FIRST }
+        let mode = if a.b == 2 { STRONGEST } else { FIRST }
         for k in 0..a.power.to_u32() {
             let o = w.enemies[if next == std.u64.MAX { target } else { next }]
             hit.push(o.id)
-            let off = (if k % 2 == 0 { 1.0 } else { -1.0 }) * (if a.v == 4 { 0.0 } else { 12.0 + 5.0 * (k / 2).to_f32() })
+            let off = (if k % 2 == 0 { 1.0 } else { -1.0 }) * (if a.b == 2 && a.power < 2.0 { 0.0 } else { 12.0 + 5.0 * (k / 2).to_f32() })
             let q = launch(w, t, a, t.x + c * 26.0 - s * off, t.y + s * 26.0 + c * off, o, 0.09 * k.to_f32())
             q.angle = t.angle + off * 0.03
             w.shells.push(q)
@@ -205,6 +355,11 @@ fn fire(mut w: World, mut t: Tower, a: Arm, target: u64) {
             let loose: f32 = if a.power > 1.0 { 46.0 } else { 6.0 }
             q.tx = later.x + (w.rng.next() * 2.0 - 1.0) * loose
             q.ty = later.y + (w.rng.next() * 2.0 - 1.0) * loose
+            if q.mine {   // on the road, some way in front of them
+                let at = pose(w.ways[e.route.to_u64()].path, e.dist + 130.0 + w.rng.next() * 150.0)
+                q.tx = at.x + (w.rng.next() - 0.5) * 36.0
+                q.ty = at.y + (w.rng.next() - 0.5) * 36.0
+            }
             q.far = std.f32.hypot(q.tx - mx, q.ty - my)
             q.left = q.far
             q.target = NONE
@@ -214,9 +369,9 @@ fn fire(mut w: World, mut t: Tower, a: Arm, target: u64) {
         hear(mut w, SND_ARTY, t.x, t.y)
         return
     }
-    let off = sway * (if a.v == 5 { 15.0 } else { 0.0 })
+    let off = sway * (if a.b == 2 && a.level > 2 { 15.0 } else { 0.0 })
     let q = launch(w, t, a, mx - s * off, my + c * off, e, 0.0)
-    if a.v == 2 || a.v == 3 { q.speed = 1500.0; q.far = a.power }
+    if a.b == 1 { q.speed = 1500.0; q.far = a.power }
     w.shells.push(q)
     w.fx.muzzle(mx - s * off, my + c * off, t.angle)
     hear(mut w, SND_CANNON, t.x, t.y)
@@ -230,12 +385,19 @@ pub fn step_towers(mut w: World) {
         let a = arm_of(w, t)
         t.cooldown -= DT
         t.recoil = std.f32.max(t.recoil - DT * 5.0, 0.0)
-        let mode = if (t.kind == ROCKET && a.v >= 4) || (t.kind == CANNON && (a.v == 2 || a.v == 3)) || (t.kind == LASER && a.v < 4) { STRONGEST } else { FIRST }
+        let mode = if (t.kind == ROCKET && a.b == 2) || (t.kind == CANNON && a.b == 1) || (t.kind == LASER && a.b != 2) || (t.kind == FLAK && a.b == 3) { STRONGEST } else { FIRST }
+        if t.kind == RADAR {
+            t.angle += DT * 1.1
+            if t.cooldown <= 0.0 { t.cooldown = a.interval; if !w.enemies.is_empty() { w.fx.sweep(t.x, t.y, a.range) } }
+            w.towers[i] = t
+            continue
+        }
         let target = std.u64.MAX
-        if t.kind == LASER {   // stay on the same enemy, so the beam keeps heating it
+        if t.kind == LASER || t.kind == RAIL {   // stay on the same enemy, so the beam keeps heating it
             for j in 0..w.enemies.len() { if w.enemies[j].id == t.mark && !w.enemies[j].under && !w.enemies[j].veiled && std.f32.hypot(w.enemies[j].x - t.x, w.enemies[j].y - t.y) <= a.range { target = j } }
         }
-        if target == std.u64.MAX { target = pick(w, t.x, t.y, if t.kind == ARTY { MORTAR_NEAR } else { 0.0 }, a.range, mode, hits_air(t.kind), hits_ground(t.kind), []) }
+        if target == std.u64.MAX && t.kind == RAIL { target = best_line(w, t, a.range); if target != std.u64.MAX { t.mark = w.enemies[target].id } }
+        if target == std.u64.MAX && t.kind != RAIL { target = pick(w, t.x, t.y, if t.kind == ARTY { MORTAR_NEAR } else { 0.0 }, a.range, mode, hits_air(t.kind), hits_ground(t.kind), []) }
         if t.kind == CRYO || t.kind == TESLA { t.angle += DT * (if target == std.u64.MAX { 0.25 } else { 1.4 }) }
         if target == std.u64.MAX {
             t.heat = std.f32.max(t.heat - DT / 1.2, 0.0)
@@ -246,7 +408,7 @@ pub fn step_towers(mut w: World) {
             if t.cooldown <= 0.0 {
                 t.cooldown = a.interval
                 t.shots += 1
-                if t.kind == CRYO { pulse(mut w, t, a) } else { lightning(mut w, t, a, target) }
+                if t.kind == CRYO { pulse(mut w, t, a, target) } else if a.b == 3 { discharge(mut w, t, a) } else { lightning(mut w, t, a, target) }
             }
             w.towers[i] = t
             continue
@@ -254,16 +416,26 @@ pub fn step_towers(mut w: World) {
         let e = w.enemies[target]
         let want = std.f32.atan2(e.y - t.y, e.x - t.x)
         t.angle = turn_to(t.angle, want, w.level.towers[t.kind.to_u64()].turn * DT)
-        let aimed = off_target(t.angle, want) < (if t.kind == FLAME || t.kind == ROCKET { 0.35 } else { 0.12 })
-        if t.kind == MG && a.power > 1.0 { t.heat = std.f32.min(t.heat + DT / SPIN_TIME, 1.0) }
+        let aimed = off_target(t.angle, want) < (if t.kind == FLAME || t.kind == ROCKET || (t.kind == CANNON && a.b == 3) { 0.35 } else if t.kind == RAIL { 0.03 } else { 0.12 })
+        if t.kind == MG && a.b == 1 { t.heat = std.f32.min(t.heat + DT / SPIN_TIME, 1.0) }
         if t.cooldown <= 0.0 && aimed {
-            if t.kind == LASER { t.cooldown = TICK; beam(mut w, mut t, a, target) }
+            if t.kind == RAIL { t.cooldown = a.interval; t.recoil = 1.0; t.shots += 1; t.mark = NONE; bolt(mut w, t, a) }
+            else if t.kind == LASER && a.b == 3 {   // one pulse
+                t.cooldown = a.interval
+                t.shots += 1
+                let (s, c) = std.f32.sin_cos(t.angle)
+                hurt(mut w, target, a.damage, a.pierce)
+                w.rays.push(Ray { kind: LASER, x: t.x + c * 48.0, y: t.y + s * 48.0, tx: e.x, ty: e.y, heat: 1.6, left: 0.2 })
+                w.fx.singe(e.x, e.y)
+                hear(mut w, SND_PULSE, t.x, t.y)
+            }
+            else if t.kind == LASER { t.cooldown = TICK; beam(mut w, mut t, a, target) }
             else if t.kind == FLAME {
                 t.cooldown = TICK
                 lick(mut w, mut t, a)
-                if (a.v == 2 || a.v == 3) && t.shots % 8 == 0 && w.patches.len() < MAX_PATCHES { w.patches.push(Patch { x: e.x, y: e.y, left: 4.0, burn: a.splash }) }
+                if a.b == 1 && t.shots % 8 == 0 && w.patches.len() < MAX_PATCHES { w.patches.push(Patch { kind: FIRE, x: e.x, y: e.y, left: 4.0, force: a.splash, size: 34.0 }) }
             } else {
-                t.cooldown = if t.kind == MG { a.interval / (1.0 + (a.power - 1.0) * t.heat) } else { a.interval }
+                t.cooldown = if t.kind == MG { a.interval / (1.0 + (if a.b == 1 { a.power - 1.0 } else { 0.0 }) * t.heat) } else { a.interval }
                 t.recoil = 1.0
                 fire(mut w, mut t, a, target)
             }
@@ -279,11 +451,16 @@ fn remove_shell(mut w: World, i: u64) {
 }
 
 fn explode(mut w: World, s: Shell) {
+    if s.mine {
+        if w.patches.len() < MAX_PATCHES { w.patches.push(Patch { kind: MINE, x: s.tx, y: s.ty, left: 30.0, force: s.damage, size: s.splash }) }
+        w.fx.dust(s.tx, s.ty)
+        return
+    }
     let through = s.kind == CANNON && s.speed > 1000.0
     let (n, c) = std.f32.sin_cos(s.angle)
     for j in 0..w.enemies.len() {
         let e = w.enemies[j]
-        if e.under || (s.kind != ROCKET && flies(w, e)) { continue }
+        if e.under || (if flies(w, e) { s.kind != ROCKET && s.kind != FLAK } else { s.kind == FLAK }) { continue }
         let dx = e.x - s.tx
         let dy = e.y - s.ty
         let away = std.f32.hypot(dx, dy)
@@ -303,6 +480,8 @@ fn explode(mut w: World, s: Shell) {
     hear(mut w, if s.splash > 95.0 { SND_BOOM } else { SND_HIT }, s.tx, s.ty)
 }
 
+fn homes(s: Shell) -> bool { s.kind == ROCKET || s.kind == FLAK }
+
 pub fn step_shells(mut w: World) {
     let i: u64 = 0
     while i < w.shells.len() {
@@ -310,28 +489,28 @@ pub fn step_shells(mut w: World) {
         if s.wait > 0.0 { s.wait -= DT; w.shells[i] = s; i += 1; continue }
         let alive = s.target == NONE
         for j in 0..w.enemies.len() { if w.enemies[j].id == s.target && !w.enemies[j].under { s.tx = w.enemies[j].x; s.ty = w.enemies[j].y; alive = true } }
-        if !alive && s.kind == ROCKET {   // its enemy is gone: look for another one nearby
-            let o = pick(w, s.x, s.y, 0.0, 170.0, FIRST, true, true, [])
+        if !alive && homes(s) {   // its enemy is gone: look for another one nearby
+            let o = pick(w, s.x, s.y, 0.0, 170.0, FIRST, true, s.kind == ROCKET, [])
             if o != std.u64.MAX { s.target = w.enemies[o].id; s.tx = w.enemies[o].x; s.ty = w.enemies[o].y }
         }
         let dx = s.tx - s.x
         let dy = s.ty - s.y
         let d = std.f32.hypot(dx, dy)
         let fly = s.speed * DT
-        if d <= fly || (s.kind == ROCKET && d < 14.0) {
+        if d <= fly || (homes(s) && d < 14.0) {
             explode(mut w, s)
             remove_shell(mut w, i)
             continue
         }
         let want = std.f32.atan2(dy, dx)
         // a rocket swings round to its target; close in it turns as sharply as it must
-        s.angle = if s.kind == ROCKET { turn_to(s.angle, want, DT * (6.0 + 900.0 / d)) } else { want }
+        s.angle = if homes(s) { turn_to(s.angle, want, DT * (6.0 + 900.0 / d)) } else { want }
         let (n, c) = std.f32.sin_cos(s.angle)
         s.x += c * fly
         s.y += n * fly
         s.left = std.f32.max(s.left - fly, 0.0)
         w.shells[i] = s
-        if s.kind == ROCKET { w.fx.trail(s.x - c * 10.0 * s.big, s.y - n * 10.0 * s.big) } else if s.kind == CANNON && s.speed < 1000.0 { w.fx.trail(s.x, s.y) }
+        if homes(s) { w.fx.trail(s.x - c * 10.0 * s.big, s.y - n * 10.0 * s.big) } else if s.kind == CANNON && s.speed < 1000.0 { w.fx.trail(s.x, s.y) }
         i += 1
     }
 }
@@ -347,15 +526,32 @@ pub fn step_patches(mut w: World) {
             w.patches.truncate(last)
             continue
         }
+        let sprung = false
         for j in 0..w.enemies.len() {
             let o = w.enemies[j]
-            if o.under || flies(w, o) || std.f32.hypot(o.x - p.x, o.y - p.y) > 34.0 { continue }
-            o.burn = std.f32.max(if o.burn_left > 0.0 { o.burn } else { 0.0 }, p.burn)
-            o.burn_left = std.f32.max(o.burn_left, 1.0)
+            let away = std.f32.hypot(o.x - p.x, o.y - p.y)
+            if o.under || flies(w, o) || away > (if p.kind == MINE { 26.0 } else { p.size }) { continue }
+            if p.kind == MINE { sprung = true; break }
+            if p.kind == ICE {
+                o.slow = std.f32.min(o.slow, if w.level.enemies[o.kind.to_u64()].boss == 1 { std.f32.max(p.force, 0.75) } else { p.force })
+                o.slow_left = std.f32.max(o.slow_left, 0.4)
+            } else {
+                o.burn = std.f32.max(if o.burn_left > 0.0 { o.burn } else { 0.0 }, p.force)
+                o.burn_left = std.f32.max(o.burn_left, 1.0)
+            }
             w.enemies[j] = o
         }
-        w.fx.ember(p.x, p.y)
-        w.fx.ember(p.x, p.y)
+        if sprung {
+            let last = w.patches.len() - 1
+            w.patches[i] = w.patches[last]
+            w.patches.truncate(last)
+            explode(mut w, Shell { kind: ARTY, x: p.x, y: p.y, tx: p.x, ty: p.y, target: NONE, damage: p.force, splash: p.size, angle: 0.0, pierce: 0.0, stun: 0.0, speed: 0.0, wait: 0.0, big: 1.0, mine: false, far: 0.0, left: 0.0 })
+            continue
+        }
+        if p.kind == FIRE {
+            w.fx.ember(p.x, p.y)
+            w.fx.ember(p.x, p.y)
+        }
         w.patches[i] = p
         i += 1
     }

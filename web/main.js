@@ -7,15 +7,17 @@ import { installed, offerInstall } from "./install.js";
 const $ = id => document.getElementById(id);
 // `at` is the weapon's number in game/arms.blood; the shop shows them in this order, cheapest first.
 const TURRETS = [
-  { at: 0, pic: "mg", name: "Mitralieră", hint: "Trage repede. Slabă contra blindajului. Doar ținte terestre.", ways: [["Rotativă", "Cu cât trage mai mult, cu atât trage mai repede."], ["Calibru greu", "Gloanțe grele care trec prin blindaj, rază mare."]] },
-  { at: 2, pic: "cryo", name: "Criogen", hint: "Încetinește tot ce e în rază, pe sol și în aer. Nu produce daune.", ways: [["Îngheț total", "La fiecare al treilea puls oprește inamicii pe loc."], ["Ger casant", "Inamicii răciți primesc mai multe daune de la toate armele."]] },
-  { at: 8, pic: "flak", name: "Antiaeriană", hint: "Schije care lovesc doar avioane, elicoptere și drone. Nu trage la sol.", ways: [["Tir rapid", "Multe proiectile mici. Curăță roiurile de drone."], ["Calibru mare", "Explozii largi și grele. Pentru elicoptere și Vulturul."]] },
-  { at: 6, pic: "flame", name: "Aruncător de flăcări", hint: "Rază mică. Arde grupuri întregi. Doar ținte terestre.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."]] },
-  { at: 3, pic: "laser", name: "Laser", hint: "Rază continuă, tot mai puternică pe aceeași țintă. Lovește pe sol și în aer.", ways: [["Rază focalizată", "Se încălzește mult mai tare. Pentru tancuri."], ["Prismă", "Se împarte pe mai multe ținte deodată."]] },
-  { at: 1, pic: "cannon", name: "Tun", hint: "Lovește greu și în jurul țintei. Doar ținte terestre.", ways: [["Perforant", "Proiectilul trece prin blindaj și lovește și ce e în spate."], ["Obuz de șoc", "Explozie mare care oprește inamicii o clipă."]] },
-  { at: 5, pic: "tesla", name: "Tesla", hint: "Fulgerul sare de la un inamic la altul. Bun contra scuturilor, pe sol și în aer.", ways: [["Lanț lung", "Sare la mult mai mulți inamici."], ["Supraîncărcare", "Mai puține salturi, dar fiecare oprește ținta."]] },
-  { at: 4, pic: "rocket", name: "Rachete", hint: "Salvă care își caută singură țintele, pe sol și în aer.", ways: [["Roi", "Multe rachete mici, fiecare cu ținta ei."], ["Rachetă grea", "Lovitură uriașă în cel mai puternic inamic."]] },
-  { at: 7, pic: "arty", name: "Artilerie", hint: "Bate foarte departe, dar nu aproape. Doar ținte terestre.", ways: [["Baraj", "Trei obuze pe salvă, pe o zonă largă."], ["Bombă grea", "Un singur obuz cu explozie uriașă."]] },
+  { at: 0, pic: "mg", name: "Mitralieră", hint: "Trage repede. Slabă contra blindajului. Doar ținte terestre.", ways: [["Rotativă", "Cu cât trage mai mult, cu atât trage mai repede."], ["Calibru greu", "Gloanțe grele care trec prin blindaj, rază mare."], ["Gloanțe incendiare", "Ținta arde câteva secunde, iar focul trece de blindaj."]] },
+  { at: 2, pic: "cryo", name: "Criogen", hint: "Încetinește tot ce e în rază, pe sol și în aer. Nu produce daune.", ways: [["Îngheț total", "La fiecare al treilea puls oprește inamicii pe loc."], ["Ger casant", "Inamicii răciți primesc mai multe daune de la toate armele."], ["Câmp de gheață", "Lasă gheață pe drum, care încetinește tot ce calcă pe ea."]] },
+  { at: 8, pic: "flak", name: "Antiaeriană", hint: "Schije care lovesc doar avioane, elicoptere și drone. Nu trage la sol.", ways: [["Tir rapid", "Multe proiectile mici. Curăță roiurile de drone."], ["Calibru mare", "Explozii largi și grele. Pentru elicoptere și Vulturul."], ["Proiectile ghidate", "Rachete care urmăresc aeronavele mari. Daune duble și mai mult la boși."]] },
+  { at: 6, pic: "flame", name: "Aruncător de flăcări", hint: "Rază mică. Arde grupuri întregi. Doar ținte terestre.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."], ["Gaz toxic", "Trece și de blindaj, și de scut."]] },
+  { at: 3, pic: "laser", name: "Laser", hint: "Rază continuă, tot mai puternică pe aceeași țintă. Două lasere apropiate se întăresc.", ways: [["Rază focalizată", "Se încălzește mult mai tare. Pentru tancuri."], ["Prismă", "Se împarte pe mai multe ținte deodată."], ["Pulsuri", "Lovituri rare și grele, de foarte departe."]] },
+  { at: 1, pic: "cannon", name: "Tun", hint: "Lovește greu și în jurul țintei. Doar ținte terestre.", ways: [["Perforant", "Proiectilul trece prin blindaj și lovește și ce e în spate."], ["Obuz de șoc", "Explozie mare care oprește inamicii o clipă."], ["Mitralii", "Aproape de drum, lovește tot ce e într-un con larg."]] },
+  { at: 5, pic: "tesla", name: "Tesla", hint: "Fulgerul sare de la un inamic la altul. Bun contra scuturilor. Două Tesla apropiate se leagă și lovesc mai tare.", ways: [["Lanț lung", "Sare la mult mai mulți inamici."], ["Supraîncărcare", "Mai puține salturi, dar fiecare oprește ținta."], ["Descărcare", "Lovește deodată tot ce e în rază."]] },
+  { at: 4, pic: "rocket", name: "Rachete", hint: "Salvă care își caută singură țintele, pe sol și în aer.", ways: [["Roi", "Multe rachete mici, fiecare cu ținta ei."], ["Rachetă grea", "Lovitură uriașă în cel mai puternic inamic."], ["Croazieră", "Rachete puține, dar bat mai departe decât orice altceva."]] },
+  { at: 7, pic: "arty", name: "Artilerie", hint: "Bate foarte departe, dar nu aproape. Doar ținte terestre.", ways: [["Baraj", "Trei obuze pe salvă, pe o zonă largă."], ["Bombă grea", "Un singur obuz cu explozie uriașă."], ["Mine", "Lasă mine pe drum, în fața inamicilor."]] },
+  { at: 9, pic: "radar", name: "Radar", hint: "Nu trage. Mărește raza turelelor din jur și dă de gol inamicii ascunși.", ways: [["Supraveghere", "Ajunge mai departe și mărește raza mult mai mult."], ["Dirijarea focului", "Turelele din jur lovesc și mai tare."], ["Contrabruiaj", "Turelele din jur trag mai repede și nu mai pot fi bruiate."]] },
+  { at: 10, pic: "rail", name: "Tun electromagnetic", short: "Tun magnetic", hint: "Bate departe și străpunge tot ce e pe linie, pe sol și în aer. Trage rar.", ways: [["Străpungere", "Lovitură uriașă, care ignoră blindajul, de foarte departe."], ["Condensatori", "Trage de două ori mai des."], ["Supratensiune", "Oprește pe loc tot ce atinge."]] },
 ];
 // In the order of `enemies` in levels/balans.json.
 const ENEMIES = [
@@ -32,9 +34,10 @@ const ENEMIES = [
   { name: "Tanc fantomă", tip: "Nu se vede până nu ajunge lângă o turelă. Criogenul și exploziile îl dau de gol." },
 ];
 const isBoss = k => k >= 6 && k <= 8, INSANE = 3;
-const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian"], AIRBORNE = [3, 8, 9];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly
+const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian", "nimic", "terestru și aerian"], AIRBORNE = [3, 8, 9];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly
+const KEYS = "123456789qe", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
 const weapon = at => TURRETS.find(t => t.at === at);
-const SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
+const HUD = 48, SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const touch = matchMedia("(pointer: coarse)").matches, small = matchMedia("(pointer: coarse) and (max-height: 540px), (pointer: coarse) and (max-width: 700px)");   // the same tests as in style.css
@@ -52,7 +55,7 @@ async function open() {
   new Uint8Array(game.memory.buffer, p, bytes.length).set(bytes);
   handle = game.td_open(p, bytes.length, playedAt); game.blood_free(p, bytes.length);
   if (!handle) throw new Error("level");
-  listPtr = game.blood_alloc(LIST * 4, 16) >>> 0; hudPtr = game.blood_alloc(160, 16) >>> 0; soundPtr = game.blood_alloc(768, 16) >>> 0; radarPtr = game.blood_alloc(RADAR * 4, 16) >>> 0; smallPtr = game.blood_alloc(SMALL * 4, 16) >>> 0;
+  listPtr = game.blood_alloc(LIST * 4, 16) >>> 0; hudPtr = game.blood_alloc(HUD * 4, 16) >>> 0; soundPtr = game.blood_alloc(768, 16) >>> 0; radarPtr = game.blood_alloc(RADAR * 4, 16) >>> 0; smallPtr = game.blood_alloc(SMALL * 4, 16) >>> 0;
 }
 /** Wave `n`, from 1: how many of each kind. In the endless mode the module makes up the ones past the map's own. */
 function wavePlan(n) { const sum = new Map(), c = game.td_plan(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 2); for (let i = 0; i < c; i++) sum.set(f[i * 2], (sum.get(f[i * 2]) ?? 0) + f[i * 2 + 1]); return sum; }
@@ -145,7 +148,7 @@ $("workshop-close").onclick = () => $("workshop").close(); $("workshop-reset").o
 // ---- the guide; it stops the match while it is open ----
 let guide = null, ran = false;
 function help(kind = -1) { guide ??= createGuide($("guide"), { turrets: TURRETS, enemies: ENEMIES, hits: HITS, towers: DATA.towers, foes: DATA.enemies, facts }); ran = playing && !over && !paused && !$("menu").open; if (ran) setPaused(true); guide.open(kind); }
-$("help").onclick = () => { const s = playing ? floats(hudPtr, 40)[10] : -1; help(placing >= 0 ? TURRETS[placing].at : s); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
+$("help").onclick = () => { const s = playing ? floats(hudPtr, HUD)[10] : -1; help(placing >= 0 ? TURRETS[placing].at : s); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
 $("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
 $("version").textContent = `Versiunea ${DATA.version}`;
 function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; if (!$("menu").open) $("menu").showModal(); $("hard").querySelector(":checked").focus({ focusVisible: false }); }
@@ -155,8 +158,8 @@ $("other").onclick = () => { $("end").close(); menu(); };
 
 $("shop").append(...TURRETS.map((t, i) => {
   const b = document.createElement("button"), img = new Image(), n = document.createElement("span"), c = document.createElement("span");
-  img.src = `art/shop-${t.pic}.webp`; img.alt = ""; n.className = "name"; n.textContent = t.name; c.className = "cost"; c.textContent = DATA.towers[t.at].cost[0];
-  b.dataset.reach = HITS[t.at]; b.title = `${t.hint} Tasta ${i + 1}`; b.dataset.key = i + 1; b.append(img, n, c); b.onclick = () => pick(placing === i ? -1 : i); return b;
+  img.src = `art/shop-${t.pic}.webp`; img.alt = ""; n.className = "name"; n.textContent = t.short ?? t.name; c.className = "cost"; c.textContent = DATA.towers[t.at].cost[0];
+  b.dataset.reach = HITS[t.at]; b.title = `${t.name}. ${t.hint} Tasta ${KEYS[i].toUpperCase()}`; b.dataset.key = KEYS[i].toUpperCase(); b.append(img, n, c); b.onclick = () => pick(placing === i ? -1 : i); return b;
 }));
 const shop = [...$("shop").children];
 
@@ -239,9 +242,9 @@ document.addEventListener("fullscreenchange", () => text($("full"), document.ful
 $("pause").onclick = () => setPaused(!paused);
 $("speed").onclick = () => { speed = (speed + 1) % 3; text($("speed"), SPEEDS[speed] + "x"); };
 $("next").onclick = () => { if (game.td_next_wave(handle)) setPaused(false); };
-const upgrade = way => { const r = game.td_upgrade(handle, way); if (r === 2) deny("Nu ai destui bani pentru îmbunătățire."); else if (r === 4) say("Alege una dintre cele două direcții."); };
+const upgrade = way => { const r = game.td_upgrade(handle, way); if (r === 2) deny("Nu ai destui bani pentru îmbunătățire."); else if (r === 4) say("Alege una dintre cele trei direcții."); };
 $("upgrade").onclick = () => upgrade(0);
-const ways = [1, 2].map(w => { const b = document.createElement("button"); b.append(...["b", "i", "span"].map(t => document.createElement(t))); b.onclick = () => upgrade(w); b.title = `Tasta ${w === 1 ? "Z" : "X"}`; return b; }); $("ways").append(...ways);
+const ways = [1, 2, 3].map(w => { const b = document.createElement("button"); b.append(...["b", "i", "span"].map(t => document.createElement(t))); b.onclick = () => upgrade(w); b.title = `Tasta ${"ZXC"[w - 1]}`; return b; }); $("ways").append(...ways);
 $("sell").onclick = () => game.td_sell(handle);
 $("again").onclick = () => { $("end").close(); again(); };
 let free = false, entry = [0, 0];
@@ -252,7 +255,7 @@ const ARROWS = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowd
 addEventListener("keyup", e => held.delete(e.key.toLowerCase())); addEventListener("blur", () => held.clear());
 addEventListener("keydown", e => {
   if (!playing || over || $("menu").open || $("guide").open || e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.toLowerCase(), i = "123456789".indexOf(k);
+  const k = e.key.toLowerCase(), i = KEYS.indexOf(k);
   if (ARROWS[k] && e.target !== $("volume")) { e.preventDefault(); held.add(k); return; }
   if (k === "+" || k === "=") return camera.zoomBy(1.2);
   if (k === "-") return camera.zoomBy(1 / 1.2);
@@ -262,7 +265,7 @@ addEventListener("keydown", e => {
   else if (k === "escape") { pick(-1); game.td_select(handle, -999, -999); }
   else if (k === " ") { e.preventDefault(); document.activeElement.blur(); setPaused(!paused); }
   else if (k === "n") $("next").click(); else if (k === "f") $("speed").click();
-  else if (k === "u" && !$("panel").hidden) upgrade(0); else if (k === "z" && !$("ways").hidden) upgrade(1); else if (k === "x" && !$("ways").hidden) upgrade(2); else if (k === "v" && !$("panel").hidden) $("sell").click();
+  else if (k === "u" && !$("panel").hidden) upgrade(0); else if ("zxc".includes(k) && !$("ways").hidden) upgrade("zxc".indexOf(k) + 1); else if (k === "v" && !$("panel").hidden) $("sell").click();
 });
 document.addEventListener("visibilitychange", () => { held.clear(); fingers.clear(); drag = null; if (document.hidden && playing && !over) setPaused(true); });
 
@@ -270,22 +273,25 @@ function finish(title, body, button) { over = true; $("onward").hidden = true; $
 
 /** The numbers worth comparing for a weapon at one variant. */
 function facts(kind, d, v, f) {
-  const rate = f(1 / d.interval[v], 1), out = [], pierce = d.pierce[v] ? [["Trece de blindaj", f(d.pierce[v] * 100) + "%"]] : [];
-  if (kind === 0) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", d.power[v] > 1 ? `${rate}-${f(d.power[v] / d.interval[v], 1)}` : rate]);
-  if (kind === 1) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", f(1 / d.interval[v], 2)], v === 2 || v === 3 ? ["Lovește în spate", f(d.power[v])] : ["Explozie", f(d.splash[v])]);
-  if (kind === 2) { out.push(["Încetinire", f(100 - d.slow[v] * 100) + "%"]); if (d.stun[v]) out.push(["Îngheț", f(d.stun[v], 1) + " s"]); if (d.power[v] > 1) out.push(["Daune primite", "+" + f(d.power[v] * 100 - 100) + "%"]); }
-  if (kind === 3) out.push(["Daune pe secundă", `${f(d.damage[v])}-${f(d.damage[v] * d.power[v])}`], ["Ținte", f(d.splash[v])]);
+  const way = wayOf(v), rate = f(1 / d.interval[v], 1), out = [], pierce = d.pierce[v] ? [["Trece de blindaj", f(d.pierce[v] * 100) + "%"]] : [];
+  if (kind === 0) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", way === 1 ? `${rate}-${f(d.power[v] / d.interval[v], 1)}` : rate], ...(way === 3 ? [["Ardere pe secundă", f(d.power[v])]] : []));
+  if (kind === 1) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", f(1 / d.interval[v], 2)], way === 1 ? ["Lovește în spate", f(d.power[v])] : way === 3 ? ["Ținte", "tot conul"] : ["Explozie", f(d.splash[v])]);
+  if (kind === 2) { out.push(["Încetinire", f(100 - d.slow[v] * 100) + "%"]); if (d.stun[v]) out.push(["Îngheț", f(d.stun[v], 1) + " s"]); if (way === 2) out.push(["Daune primite", "+" + f(d.power[v] * 100 - 100) + "%"]); if (way === 3) out.push(["Gheață pe drum", f(d.power[v]) + " s"]); }
+  if (kind === 3 && way === 3) out.push(["Daune", f(d.damage[v])], ["Puls la", f(d.interval[v], 1) + " s"]);
+  else if (kind === 3) out.push(["Daune pe secundă", `${f(d.damage[v])}-${f(d.damage[v] * d.power[v])}`], ["Ținte", f(d.splash[v])]);
   if (kind === 4) out.push(["Daune", f(d.damage[v])], ["Rachete pe salvă", f(d.power[v])], ["Salvă la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
-  if (kind === 5) out.push(["Daune", f(d.damage[v])], ["Ținte", f(d.power[v])]);
-  if (kind === 6) { out.push(["Daune pe secundă", f(d.damage[v])], ["Ardere pe secundă", f(d.power[v])]); if (v === 2 || v === 3) out.push(["Drum în flăcări", f(d.splash[v]) + "/s"]); }
-  if (kind === 7) out.push(["Daune", f(d.damage[v])], ["Obuze pe salvă", f(d.power[v])], ["Salvă la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
-  if (kind === 8) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", rate], ["Explozie", f(d.splash[v])]);
-  if (d.stun[v] && kind !== 2) out.push(["Oprește ținta", f(d.stun[v], 2) + " s"]);
-  return [...out, ...pierce, ["Rază", f(d.range[v])], ["Lovește", HITS[kind]]];
+  if (kind === 5) out.push(["Daune", f(d.damage[v])], ["Ținte", way === 3 ? "tot ce e în rază" : f(d.power[v])]);
+  if (kind === 6) { out.push(["Daune pe secundă", f(d.damage[v])], ["Ardere pe secundă", f(d.power[v])]); if (way === 1) out.push(["Drum în flăcări", f(d.splash[v]) + "/s"]); }
+  if (kind === 7) out.push(["Daune", f(d.damage[v])], [way === 3 ? "Mine pe salvă" : "Obuze pe salvă", f(d.power[v])], ["Salvă la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
+  if (kind === 8) out.push(["Daune", f(d.damage[v])], ["Focuri pe secundă", rate], ["Explozie", f(d.splash[v])], ...(way === 3 ? [["Daune la boși", `x${f(d.power[v], 1)}`]] : []));
+  if (kind === 9) { out.push(["Raza vecinilor", `+${f(d.power[v] * 100)}%`]); if (d.splash[v]) out.push(["Daunele vecinilor", `+${f(d.splash[v] * 100)}%`]); if (d.stun[v]) out.push(["Viteza de tragere a vecinilor", `+${f(d.stun[v] * 100)}%`]); }
+  if (kind === 10) out.push(["Daune", f(d.damage[v])], ["Foc la", f(d.interval[v], 1) + " s"], ["Ținte", "tot ce e pe linie"]);
+  if (d.stun[v] && kind !== 2 && kind !== 9) out.push(["Oprește ținta", f(d.stun[v], 2) + " s"]);
+  return [...out, ...pierce, ["Rază", f(d.range[v])], ...(kind === 9 ? [] : [["Lovește", HITS[kind]]])];
 }
 
 function hud() {
-  game.td_hud(handle, hudPtr, 40); const s = [...floats(hudPtr, 40)]; entry = [s[28], s[29]];
+  game.td_hud(handle, hudPtr, HUD); const s = [...floats(hudPtr, HUD)]; entry = [s[28], s[29]];
   const endless = playedAt === INSANE, [money, lives, wave, waves, state, countdown, , kills, canCall, bonus] = s;
   text($("money"), free ? "∞" : String(money)); text($("wave"), endless ? String(wave) : `${wave}/${waves}`); text($("lives"), String(lives)); text($("score"), count(s[23])); $("lives").classList.toggle("low", lives <= 5);
   shop.forEach((b, i) => b.classList.toggle("poor", !free && money < LEVEL.towers[TURRETS[i].at].cost[0]));
@@ -297,15 +303,17 @@ function hud() {
   const [kind, level, up, back, x, y, dmg, range, gap, slow, work, total] = s.slice(10), raising = s[26] > 0;
   $("panel").hidden = kind < 0 || state >= 2;
   if (!$("panel").hidden) {
-    const def = LEVEL.towers[kind], now = weapon(kind), v = s[22], way = s[31], choose = level === 1, next = level === 3 || choose ? -1 : v + 1;
+    const def = LEVEL.towers[kind], now = weapon(kind), v = s[22], way = s[31], choose = level === 1, next = level === TOP || choose ? -1 : nextOf(level, way);
     text($("p-name"), now.name); text($("p-way"), `${way ? `${now.ways[way - 1][0]}, ` : ""}nivel ${level + 1}`);
     const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
     const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
+    const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`)].filter(Boolean).join("\n");
+    text($("p-help"), help); $("p-help").hidden = !help;
     const busy = work > 0, done = busy ? `${100 - work / total * 100}%` : "0%";
     $("ways").hidden = !choose || busy; $("upgrade").hidden = choose && !busy;
     if (choose && !busy) ways.forEach((b, i) => {
-      const to = 2 + i * 2, cost = i ? s[30] : up, [n, t, c] = b.children; b.disabled = !free && money < cost;
+      const to = 2 + i * 2, cost = [up, s[30], s[40]][i], [n, t, c] = b.children; b.disabled = !free && money < cost;
       text(n, now.ways[i][0]); text(c, String(cost)); text(t, `${now.ways[i][1]} Durează ${f(def.work[to])} s.`);
     });
     $("upgrade").disabled = !up || busy || (!free && money < up); $("upgrade").style.setProperty("--done", done);

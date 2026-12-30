@@ -26,7 +26,9 @@ pub const SND_BOSS: u32 = 21
 pub const SND_SHIELD: u32 = 22
 pub const SND_JAM: u32 = 23
 pub const SND_FLAK: u32 = 24
-pub const SOUND_COUNT: u32 = 21
+pub const SND_RAIL: u32 = 25
+pub const SND_PULSE: u32 = 26
+pub const SOUND_COUNT: u32 = 27
 
 /// Two-pole filter; `low` and `band` hold its state.
 @derive(Copy)
@@ -88,6 +90,8 @@ fn seconds(kind: u32) -> f32 {
         22 => 0.7
         23 => 0.9
         24 => 0.5
+        25 => 1.1
+        26 => 0.6
         _ => 0.0
     }
 }
@@ -192,6 +196,15 @@ pub fn synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {
                 let body = a.run(noise, 900.0 + 2400.0 * bend * decay(t, 0.03), 0.7, rate)
                 let late = std.f32.max(t - 0.09, 0.0)
                 body * (decay(t, 0.04) + (if t > 0.09 { decay(late, 0.07) * 0.8 } else { 0.0 })) * 1.3 + tone(drop(t, 230.0 * bend, 80.0, 0.03)) * decay(t, 0.05)
+            }
+            25 => {   // a railgun: a crack like a whip, then the rails ringing out
+                let crack = noise * decay(t, 0.012) * 1.2
+                let ring = tone(drop(t, 2600.0 * bend, 380.0, 0.05)) * decay(t, 0.1) + clank(t, 520.0 * bend, 0.22) * 0.35
+                crack + ring + tone(drop(t, 150.0, 38.0, 0.06)) * decay(t, 0.2) * 1.2 + a.run(noise, 3000.0, 0.5, rate) * decay(t, 0.12) * 0.5
+            }
+            26 => {   // a laser pulse
+                let zip = tone(drop(t, 3200.0 * bend, 260.0, 0.07))
+                (zip + 0.5 * tone(drop(t, 1600.0 * bend, 130.0, 0.09))) * decay(t, 0.12) + noise * decay(t, 0.01) * 0.6
             }
             _ => {
                 // gusts repeat exactly after 6 s

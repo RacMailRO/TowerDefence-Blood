@@ -32,14 +32,14 @@ button:disabled { cursor: default; }
 #out, #in { min-width: 2.3em; font-size: 1.1em; }
 
 #shop { left: 0; bottom: 0; display: flex; border-width: .12em .12em 0 0; border-radius: 0 .5em 0 0; }
-#shop button { position: relative; display: grid; justify-items: center; align-content: start; width: 6.1em; padding: .25em .2em .35em; text-align: center; }
+#shop button { position: relative; display: grid; justify-items: center; align-content: start; width: 5.25em; padding: .25em .1em .35em; text-align: center; }
 #shop button + button { border-left: .1em solid var(--ink); }
 #shop img { width: 3.7em; height: 3.7em; }
 #shop .name { font-weight: 700; font-size: .92em; line-height: 1; min-height: 2em; display: grid; align-content: center; }
 #shop .cost { font: 400 1.25em/1 "Saira Stencil One", sans-serif; }
 #shop button::before { content: attr(data-key); position: absolute; left: .35em; top: .1em; color: #b9b083; font-weight: 700; } #shop button[aria-pressed=true]::before { color: var(--ink); }
 /* what the weapon hits: an orange stripe for the ground, a blue one for the air */
-#shop button::after { content: ""; position: absolute; right: .35em; top: .4em; width: 1.1em; height: .42em; border: .1em solid var(--ink); background: #ffa829; } #shop [data-reach=aerian]::after { background: #52c7ff; } #shop [data-reach~=și]::after { background: linear-gradient(90deg, #ffa829 50%, #52c7ff 0); }
+#shop button::after { content: ""; position: absolute; right: .35em; top: .4em; width: 1.1em; height: .42em; border: .1em solid var(--ink); background: #ffa829; } #shop [data-reach=aerian]::after { background: #52c7ff; } #shop [data-reach=nimic]::after { content: none; } #shop [data-reach~=și]::after { background: linear-gradient(90deg, #ffa829 50%, #52c7ff 0); }
 #shop button:hover { background: #ffffff14; }
 #shop button.poor .cost { color: var(--red); } #shop button.poor img { filter: grayscale(.8) brightness(.7); }
 #shop button[aria-pressed=true] { background: var(--amber); color: var(--ink); }
@@ -61,6 +61,7 @@ button:disabled { cursor: default; }
 #p-way { color: var(--amber); font-weight: 700; margin-bottom: .4em; }
 #panel dl { display: grid; grid-template-columns: 1fr auto; row-gap: .1em; margin-bottom: .7em; }
 #panel dt { color: #b9b083; } #panel dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#p-help { color: #a8d8ff; font-weight: 700; white-space: pre-line; margin: -.3em 0 .6em; } #p-help[hidden] { display: none; }
 #panel button { width: 100%; display: flex; justify-content: space-between; padding: .45em .6em; border-radius: .25em; font-weight: 700; }
 #upgrade { background: var(--amber); color: var(--ink); margin-bottom: .35em; }
 #upgrade:disabled { background: linear-gradient(90deg, #7c5a20 var(--done, 0%), var(--olive-deep) 0); color: #d8cda0; }
@@ -138,7 +139,7 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 #guide-body h3 { font-size: 1.12em; margin: 1em 0 .4em; } #guide-body dd { margin: 0; } #guide-body .ways, #guide-body .rules, #guide-body .stats { display: grid; grid-template-columns: max-content 1fr; gap: .3em 1.2em; font-size: 1.08em; } #guide-body dt { font-weight: 700; } #guide-body .rules { gap: .8em 1.6em; max-width: 90ch; } #guide-body .rules dt { color: var(--amber); }
 .versus, .best { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5em, 1fr)); gap: .2em 1.6em; } .versus li, .best li { display: flex; align-items: center; gap: .6em; } .versus img { width: 2.2em; height: 2.2em; rotate: -90deg; } .best img { width: 3em; height: 3em; } .versus li > span:nth-child(2) { flex: 1; }
 .rate { display: flex; gap: .2em; } .rate i { width: 1.15em; height: .6em; border: .1em solid #8a8462; } .rate[data-n="1"] i:nth-child(-n+1) { background: var(--red); border-color: var(--red); } .rate[data-n="2"] i:nth-child(-n+2) { background: var(--amber); border-color: var(--amber); } .rate[data-n="3"] i { background: #8fc24a; border-color: #8fc24a; }
-.wide-table { overflow-x: auto; } #guide-body table { border-collapse: collapse; font-variant-numeric: tabular-nums; } #guide-body th, #guide-body td { padding: .25em .9em; text-align: right; border-top: .08em solid #565b3c; white-space: nowrap; } #guide-body thead th { text-align: center; border: 0; } #guide-body tbody th { text-align: left; font-weight: 500; color: #cdc394; } #guide-body thead .way { color: var(--amber); } #guide-body thead img { display: block; width: 3.6em; height: 3.6em; margin: auto; } #guide-body tr > :nth-child(4), #guide-body tr > :nth-child(6) { border-left: .08em solid #565b3c; } #guide-body thead tr:first-child > * { border-left: 0 !important; }
+.wide-table { overflow-x: auto; } #guide-body table { border-collapse: collapse; font-variant-numeric: tabular-nums; } #guide-body th, #guide-body td { padding: .25em .9em; text-align: right; border-top: .08em solid #565b3c; white-space: nowrap; } #guide-body thead th { text-align: center; border: 0; } #guide-body tbody th { text-align: left; font-weight: 500; color: #cdc394; } #guide-body thead .way { color: var(--amber); } #guide-body thead img { display: block; width: 3.6em; height: 3.6em; margin: auto; } #guide-body tr > :is(:nth-child(4), :nth-child(8), :nth-child(12)) { border-left: .08em solid #565b3c; } #guide-body thead tr:first-child > * { border-left: 0 !important; }
 
 #install[hidden], #offer [hidden] { display: none; } #install { margin: .9em 0 0 !important; }
 #offer { max-width: 34em; } #offer img { border-radius: 20px; } #offer h1 { font-size: 1.9em; margin-top: .3em; } #offer-steps { text-align: left; width: fit-content; margin: 0 auto 1em; padding-left: 1.4em; font-size: 1.15em; line-height: 1.5; }

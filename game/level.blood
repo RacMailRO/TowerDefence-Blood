@@ -12,7 +12,7 @@ pub struct Group { pub kind: u32, pub count: u32, pub gap: f32, pub start: f32 }
 
 @derive(std.Json)
 pub struct TowerDef {
-    // Six variants each: level 1, level 2, then levels 3 and 4 of the first direction and of the second.
+    // 14 variants each: level 1, level 2, then levels 3 and 4 of the three directions, then levels 5 and 6 of the three.
     pub cost: Vec<u32>
     /// Seconds to build the turret or to reach the variant.
     pub work: Vec<f32>

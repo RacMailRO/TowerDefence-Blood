@@ -17,6 +17,7 @@ M = dict(
     ice=paint("ice", (.10, .42, .55), .4, .4), glow=paint("glow", (.25, .85, 1), emit=2.5),
     enemy=paint("enemy", (.20, .23, .10), .7, .1, .5, (.36, .34, .25)), enemy2=paint("enemy2", (.145, .165, .085), .7, .1, .5, (.34, .32, .24)),
     red=paint("red", (.45, .035, .02), .6, .1), tyre=paint("tyre", (.02, .02, .02), .9, 0, 0), glass=paint("glass", (.03, .06, .08), .1, .3, 0),
+    gas=paint("gas", (.16, .34, .05), .45, .2, .5), toxic=paint("toxic", (.35, 1, .08), emit=2),
     canvas=paint("canvas", (.30, .27, .15), .95, 0, 0, scale=6), skin=paint("skin", (.5, .3, .2), .8, 0, 0))
 
 # ---- turrets (unit = metre-ish, sprite window 10 wide) ----
@@ -336,12 +337,101 @@ def flak(lv, br):   # long thin barrels around a tracking dish
         cyl(-1.6, s * 1.75, 1.4, .55, .8, M["dark"], 24, .06); cyl(-1.6, s * 1.75, 2.2, .3, .08, M["brass"], 18, .02)
         if lv >= 2: box(-.3, s * 2.05, 1.5, 1.7, .4, .9 + .2 * lv, P, 0, .1); box(-.3, s * 2.05, 2.4 + .2 * lv, 1.2, .12, .05, TRIM[lv], 0, 0)
 
+# The third direction of each weapon, levels 3 and 4.
+def missile(x, y, z, L, r, m="white", tip="red"):
+    rod((x, y, z), (x + L, y, z), r, M[m], 16); cone((x + L, y, z), (x + L + r * 2.8, y, z), r, M[tip]); box(x + .2, y, z + r - .02, .5, r * 3.4, .06, M[tip], 0, 0)
+
+def mg3(lv):   # incendiary: two short fat barrels with glowing mouths, fed from a fuel drum
+    P = BODY[lv]; cyl(0, 0, 1.2, 1.85, .5, M["steel"], 24, .08); box(-.2, 0, 1.6, 2.4, 1.9, 1.0, P, 0, .15); cyl(-1.5, 0, 1.6, 1.05, 1.1, M["red"], 28, .12); torus(-1.5, 0, 2.7, .7, .1, TRIM[lv]); cyl(-1.5, 0, 2.7, .3, .2, M["brass"], 16, .03)
+    for y in ([-.5, .5] if lv == 2 else [-.85, 0, .85]):
+        rod((.8, y, 2.2), (3.9 + .25 * (lv - 2), y, 2.2), .2, M["gun"], 18); rod((1.0, y, 2.2), (2.4, y, 2.2), .33, P, 18); cylx(3.2 + .25 * (lv - 2), 4.0 + .25 * (lv - 2), y, 2.2, .24, .38, M["dark"]); rod((3.96 + .25 * (lv - 2), y, 2.2), (4.06 + .25 * (lv - 2), y, 2.2), .27, M["coal"], 18); rod((2.5, y, 2.2), (2.65, y, 2.2), .35, TRIM[lv], 18)
+    for s in (-1, 1): rod((-1.2, s * .9, 2.4), (.6, s * .75, 2.5), .12, M["brass"], 12); box(-.1, s * 1.3, 1.7, 1.5, .5, .8, P, 0, .1); box(-.1, s * 1.3, 2.5, 1.2, .12, .05, TRIM[lv], 0, 0)
+
+def cannon3(lv):   # canister: a wide mouth that sprays shot
+    P = BODY[lv]; cyl(0, 0, 1.2, 2.1, .5, M["steel"], 8, .1); box(-.6, 0, 1.6, 2.8, 2.7, 1.2, P, 0, .3); box(.9, 0, 1.6, .8, 2.3, 1.1, M["steel"], 0, .15)
+    for y in ([0] if lv == 2 else [-.95, .95]):
+        r = .75 if lv == 2 else .62; rod((1.0, y, 2.2), (2.6, y, 2.2), r, M["gun"], 28); cylx(2.4, 3.6, y, 2.2, r, r * 1.6, P); rod((3.55, y, 2.2), (3.65, y, 2.2), r * 1.42, M["tyre"], 28); rod((2.3, y, 2.2), (2.5, y, 2.2), r * 1.15, TRIM[lv], 28)
+        [ball(3.68, y + r * .85 * math.cos(k * math.tau / 5), 2.2 + r * .85 * math.sin(k * math.tau / 5), .16, M["brass"]) for k in range(5)]
+    for k in range(5): cyl(-1.6, (k - 2) * .5, 2.7, .2, .5, M["brass"], 14, .03, .16)
+    for s in (-1, 1): box(-.6, s * 1.6, 1.7, 2.2, .45, .9, P, 0, .08); box(-.6, s * 1.0, 2.8, 1.7, .13, .07, TRIM[lv], 0, 0)
+
+def cryo3(lv):   # ice field: a snowflake of spray arms
+    P = BODY[lv]; cyl(0, 0, 1.2, 2.1, .4, M["steel"], 6, .1); cyl(0, 0, 1.6, 1.4, .8, P, 6, .12); cyl(0, 0, 2.4, .8, .3, M["glow"], 6, .05); torus(0, 0, 2.5, 1.1, .13, TRIM[lv])
+    for i in range(6):
+        a = i * math.tau / 6; c, s = math.cos(a), math.sin(a); R = 3.5 + .3 * (lv - 2)
+        rod((c * 1.0, s * 1.0, 2.0), (c * R, s * R, 1.9), .19, M["crystal"], 6); ball(c * R, s * R, 1.95, .3, M["glow"])
+        for q, L in ((2.0, .95), (2.8, .7)) if lv == 3 else ((2.3, .85),):
+            for t in (-1, 1): b = a + t * 1.05; rod((c * q, s * q, 2.0), (c * q + math.cos(b) * L, s * q + math.sin(b) * L, 1.95), .14, M["crystal"], 6)
+
+def laser3(lv):   # pulse: a long barrel in rings, with a big lens
+    P = BODY[lv]; cyl(0, 0, 1.2, 1.9, .5, M["steel"], 32, .08); box(-.9, 0, 1.6, 2.4, 1.9, 1.1, P, 0, .25); rod((.2, 0, 2.2), (4.7, 0, 2.2), .24, M["gun"], 24)
+    for k in range(4 + lv): x = .7 + k * .62; rod((x, 0, 2.2), (x + .16, 0, 2.2), .66 - .04 * k, P if k % 2 else M["chrome"], 24)
+    rod((4.5, 0, 2.2), (4.75, 0, 2.2), .62, M["dark"], 28); rod((4.74, 0, 2.2), (4.84, 0, 2.2), .46, M["beam"], 24)
+    for s in (-1, 1): cyl(-1.0, s * 1.35, 1.6, .5, 1.1, M["chrome"], 24, .08); cyl(-1.0, s * 1.35, 2.7, .28, .1, M["beam"], 16, 0); torus(-1.0, s * 1.35, 2.72, .42, .06, TRIM[lv]); lv == 3 and (cyl(-2.1, s * .9, 1.6, .45, .9, M["chrome"], 24, .08), cyl(-2.1, s * .9, 2.5, .25, .1, M["beam"], 16, 0))
+    box(-.7, 0, 2.7, 1.3, .3, .1, M["beam"], 0, 0); stripes(lv, -.7, .7, 1.4)
+
+def tesla3(lv):   # discharge: one great sphere inside a halo
+    P = BODY[lv]; cyl(0, 0, 1.2, 2.2, .4, M["dark"], 32, .08); [torus(0, 0, 1.7 + k * .2, 1.6 - k * .1, .15, M["copper"], 40, 8) for k in range(4)]; ball(0, 0, 2.8, 1.25 + .15 * (lv - 2), M["chrome"], 1, 1, .6); cyl(0, 0, 3.5, .4, .14, M["spark"], 24, .02)
+    R = 3.0 + .15 * (lv - 2); torus(0, 0, 2.2, R, .2, P, 64); torus(0, 0, 2.42, R, .07, TRIM[lv], 64)
+    for i in range(6 if lv == 2 else 8): a = i * math.tau / (6 if lv == 2 else 8); c, s = math.cos(a), math.sin(a); rod((c * 1.2, s * 1.2, 1.8), (c * R, s * R, 2.1), .13, M["steel"], 12); cone((c * R, s * R, 2.25), (c * (R + .9), s * (R + .9), 2.3), .22, M["copper"]); cyl(c * R, s * R, 2.4, .2, .12, M["spark"], 14, 0)
+
+def rocket3(lv):   # long range: slim missiles side by side, a small dish behind
+    P = BODY[lv]; cyl(0, 0, 1.2, 2.0, .5, M["steel"], 24, .08); box(-1.4, 0, 1.6, 1.4, 1.6, .9, P, 0, .15); n = 3 if lv == 2 else 4
+    for k in range(n): y = (k - (n - 1) / 2) * .98; box(.3, y, 1.8, 4.6, .74, .35, P, 0, .06); missile(-1.6, y, 2.55, 4.6, .27); rod((.3, y, 2.55), (.5, y, 2.55), .31, TRIM[lv], 16)
+    cyl(-2.3, 0, 2.3, .3, .5, M["steel"], 16, .03); cyl(-2.3, 0, 2.8, .25, .2, M["white"], 28, .03, r2=.85); torus(-2.3, 0, 3.0, .85, .06, TRIM[lv])
+
+def arty3(lv):   # mine layer: a short mortar and racks of mines
+    P = BODY[lv]; cyl(0, 0, 1.2, 2.4, .45, M["steel"], 12, .1); box(-.5, 0, 1.6, 2.2, 1.7, 1.1, P, 0, .2); rod((-.2, 0, 2.3), (3.5, 0, 2.5), .62, M["gun"], 24); rod((-.6, 0, 2.25), (1.3, 0, 2.38), .85, P, 24, .05); rod((3.0, 0, 2.47), (3.55, 0, 2.5), .78, M["dark"], 24); rod((3.52, 0, 2.5), (3.62, 0, 2.5), .55, M["tyre"], 24); rod((1.7, 0, 2.4), (1.95, 0, 2.41), .75, TRIM[lv], 24)
+    for s in (-1, 1):
+        box(-.6, s * 1.85, 1.3, 3.6, 1.25, .4, M["steel"], 0, .08)
+        for k in range(3): x = -1.8 + k * 1.2; cyl(x, s * 1.85, 1.7, .52, .3, M["olive"], 20, .06); cyl(x, s * 1.85, 2.0, .2, .12, M["coal"], 14, .02); lv == 3 and torus(x, s * 1.85, 2.0, .42, .05, TRIM[lv])
+        box(.55, s * 1.05, 1.5, .3, .6, 1.5, P, 0, .08)
+
+def flame3(lv):   # toxic gas: green tanks and a wide nozzle
+    P = BODY[lv]; cyl(0, 0, 1.2, 2.0, .5, M["steel"], 24, .08); box(-.1, 0, 1.6, 2.0, 1.6, .9, P, 0, .15); g = M["toxic"]
+    for s in (-1, 1): rod((-2.4, s * .85, 2.2), (-.6, s * .85, 2.2), .72, M["gas"], 28, .16); rod((-2.0, s * .85, 2.2), (-1.8, s * .85, 2.2), .76, TRIM[lv], 28); rod((-1.2, s * .85, 2.2), (-1.0, s * .85, 2.2), .76, M["hazard"], 28); rod((-.5, s * .7, 2.6), (1.6, s * .3, 2.4), .13, g, 12)
+    rod((.8, 0, 2.2), (2.8, 0, 2.2), .34, M["gun"], 20); L = 3.8 + .3 * (lv - 2); cylx(2.6, L, 0, 2.2, .4, 1.05 + .15 * (lv - 2), M["dark"]); rod((L - .06, 0, 2.2), (L + .04, 0, 2.2), .86 + .12 * (lv - 2), g, 24); rod((2.4, 0, 2.2), (2.6, 0, 2.2), .55, TRIM[lv], 24)
+
+def flak3(lv):   # guided: missiles on two rails and a tracking dish
+    P = BODY[lv]; cyl(0, 0, 1.2, 1.95, .5, M["steel"], 24, .08); box(-.6, 0, 1.6, 1.8, 1.6, 1.0, P, 0, .15)
+    for s in (-1, 1):
+        for y in ([1.15] if lv == 2 else [.85, 1.75]): box(.6, s * y, 1.9, 4.4, .3, .3, M["steel"], 0, .05); missile(-1.2, s * y, 2.5, 4.4, .26, "chrome"); rod((1.6, s * y, 2.5), (1.8, s * y, 2.5), .3, TRIM[lv], 16); box(.4, s * y, 2.45, .8, 1.0 if lv == 2 else .7, .06, M["steel"], 0, 0)
+        box(-1.0, s * 1.2, 1.6, 1.2, 1.2, .6, P, 0, .1)
+    cyl(-.5, 0, 2.6, .25, .4, M["steel"], 16, .03); cyl(-.5, 0, 2.95, .3, .25, M["white"], 32, .03, r2=.95); ball(-.5, 0, 3.3, .17, M["red"]); torus(-.5, 0, 3.2, .95, .07, TRIM[lv])
+THIRD = dict(mg=mg3, cannon=cannon3, cryo=cryo3, laser=laser3, tesla=tesla3, rocket=rocket3, arty=arty3, flame=flame3, flak=flak3)
+
+def dish(x, y, z, R, lv):   # a bowl turned up to the sky, with its feed held in front of it
+    cyl(x, y, z - .4, .5, .5, M["steel"], 16, .04); cyl(x, y, z, R * .3, .7, M["white"], 40, .03, r2=R); torus(x, y, z + .7, R, .1, TRIM[lv] if lv else M["steel"], 48)
+    for k in range(8): a = k * math.tau / 8 + .39; rod((x + math.cos(a) * R * .3, y + math.sin(a) * R * .3, z + .74), (x + math.cos(a) * R * .96, y + math.sin(a) * R * .96, z + .74), .035, M["steel"], 6)
+    rod((x, y, z + .75), (x + R * 1.45, y, z + 1.0), .1, M["dark"], 10); ball(x + R * 1.45, y, z + 1.0, .24, M["red"]); cyl(x, y, z + .7, .3, .25, M["red"], 16, .03)
+
+def radar(lv, br):
+    P = body(lv, "olive"); cyl(0, 0, 1.2, 1.7 + .1 * lv, .5, M["steel"], 24, .08); cyl(0, 0, 1.7, 1.1, .7, P, 24, .1); box(-1.2, 0, 1.7, 1.2, 1.4, .9, P, 0, .12); box(-1.2, 0, 2.6, .8, 1.0, .1, M["glass"], 0, .02)
+    if br == 1: dish(.5, 0, 2.6, 2.3 + .2 * (lv - 2), lv); [dish(-2.3, y, 2.3, .8, lv) for y in ([0] if lv == 2 else [-1.7, 1.7])]
+    elif br == 2:   # fire control: a flat panel of emitters
+        box(1.2, 0, 1.9, .5, 4.4 + .8 * (lv - 2), 1.3, P, 0, .08); n = 7 + 2 * (lv - 2); [box(1.5, (k - (n - 1) / 2) * .58, 2.3, .12, .4, .75, M["beam"] if k % 2 else M["chrome"], 0, .02) for k in range(n)]; box(1.2, 0, 3.2, .16, 4.2 + .8 * (lv - 2), .06, TRIM[lv], 0, 0); [rod((0, s * .4, 2.2), (1.1, s * 1.7, 2.4), .13, M["steel"], 10) for s in (-1, 1)]; box(2.4, 0, 2.0, 2.0, .16, .16, M["steel"], 0, 0); ball(3.4, 0, 2.1, .25, M["beam"])
+    elif br == 3:   # jammer: spikes around a glowing core
+        cyl(0, 0, 2.4, .8, .6, M["glow"], 24, .1); torus(0, 0, 2.7, 1.3, .14, TRIM[lv]); n = 5 + (lv - 2) * 2
+        for i in range(n): a = i * math.tau / n; c, s = math.cos(a), math.sin(a); rod((c * 1.1, s * 1.1, 2.2), (c * 3.4, s * 3.4, 2.4), .15, M["steel"], 12); [torus_a(c * q, s * q, 2.2 + q * .06, .42 - .06 * k, a, M["copper"] if k % 2 else P) for k, q in enumerate((1.8, 2.3, 2.8, 3.3))]
+    else: dish(.5, 0, 2.6, 1.6 + .3 * lv, lv)
+def torus_a(x, y, z, R, a, m): c, s = math.cos(a) * .08, math.sin(a) * .08; rod((x - c, y - s, z), (x + c, y + s, z), R, m, 20)
+
+def rail(lv, br):
+    P = body(lv, "copperpaint"); el = M["bluefire"]; cyl(0, 0, 1.2, 2.0 + .06 * lv, .5, M["steel"], 8, .1); box(-1.0, 0, 1.6, 2.6, 2.0 + .12 * lv, 1.2, P, 0, .2); L = [4.1, 4.4, 4.7, 4.9][lv] if br != 2 else 4.0 + .2 * (lv - 2); gap = .42 if br != 3 else .62
+    for y0 in ([0] if br != 2 or lv < 3 else [-.95, .95]):
+        for s in (-1, 1): box((L + .2) / 2, y0 + s * gap, 1.95, L - .2, .36 + (.12 if br == 1 else 0), .6, M["gun"], 0, .05); box(L - .3, y0 + s * gap, 1.9, .5, .55, .75, M["dark"], 0, .05); box((L + .4) / 2, y0 + s * (gap + .02), 2.56, L - 1.0, .1, .05, TRIM[lv] if lv else M["hazard"], 0, 0)
+        box((L + .3) / 2, y0, 2.0, L - .5, .34, .28, el, 0, 0); [box(1.0 + k * (L - 1.8) / (2 + lv), y0, 1.85, .3, gap * 2 + .75, .85, P, 0, .05) for k in range(3 + lv)]
+    if br == 2: [(cyl(-1.7 + .95 * k, s * 1.75, 1.5, .45, 1.2, M["copper"], 20, .06), cyl(-1.7 + .95 * k, s * 1.75, 2.7, .25, .08, el, 14, 0)) for s in (-1, 1) for k in range(lv)]
+    elif br == 3: [(rod((.4, s * 1.2, 2.2), (3.0, s * 1.35, 2.3), .14, M["copper"], 12), ball(3.2, s * 1.35, 2.3, .42, M["chrome"]), cyl(3.2, s * 1.35, 2.68, .2, .08, M["spark"], 14, 0), torus(-1.0, s * .55, 2.85, .4, .1, M["copper"])) for s in (-1, 1)]
+    elif br == 1: [box(-.9, s * 1.45, 1.6, 2.6, .6, 1.0, M["steel"], 0, .1) for s in (-1, 1)]; [box(-.9 + k * .5, 0, 2.8, .22, 1.7, .18, M["dark"], 0, .02) for k in range(-2, 3)]
+    box(-1.0, 0, 2.8, 1.3, .3, .1, el, 0, 0); stripes(lv, -1.0, .75, 1.6)
+
 JOBS = {}
-KINDS = ["mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak"]
-VARIANTS = [(0, 0), (1, 0), (2, 1), (3, 1), (2, 2), (3, 2)]   # (level, branch) in the order game/sim.blood numbers them
+KINDS = ["mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail"]
+VARIANTS = [(0, 0), (1, 0), (2, 1), (3, 1), (2, 2), (3, 2), (2, 3), (3, 3)]   # (level, branch) in the order game/sim.blood numbers them
 for i in range(4): JOBS[f"base{i}"] = (10, 256, lambda i=i: base(i))
 for k in KINDS:
-    for v, (lv, br) in enumerate(VARIANTS): JOBS[f"{k}{v}"] = (10.4, 256, lambda k=k, lv=lv, br=br: globals()[k](lv, br))
+    for v, (lv, br) in enumerate(VARIANTS): JOBS[f"{k}{v}"] = (10.4, 256, lambda k=k, lv=lv, br=br: THIRD[k](lv) if br == 3 and k in THIRD else globals()[k](lv, br))
 JOBS["buggy"] = (6, 192, buggy); JOBS["tank"] = (10, 256, tank)
 for k, win, px, f in (("heli", 10.4, 288, heli), ("repair", 8.4, 240, repair), ("guard", 8.2, 240, guard), ("mastodon", 14.4, 448, mastodon), ("bastion", 14, 448, bastion), ("gunship", 16.5, 560, gunship), ("drone", 6.2, 160, drone), ("jammer", 8.4, 240, jammer), ("carrier", 8.2, 240, carrier), ("ghost", 8.8, 240, ghost)): JOBS[k] = (win, px, f)
 for f in range(6): JOBS[f"soldier{f}"] = (2.8, 80, lambda f=f: soldier(f))

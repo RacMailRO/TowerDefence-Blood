@@ -6,15 +6,19 @@ const NOTES = {
   6: { effect: "Arde tot ce prinde în con. Inamicii mai ard câteva secunde după ce trec.", use: "Lipită de drum, la o curbă strânsă. Lângă un criogen ține inamicii mai mult în foc.", against: [2, 3, 2, 0, 2, 2, 1, 1, 0, 0, 1, 2, 1] },
   3: { effect: "Raza crește în putere cât timp rămâne pe aceeași țintă, apoi pornește de jos la următoarea.", use: "Contra țintelor mari: tancuri, boși, vehicule de bruiaj. Merge și pe sol, și în aer.", against: [2, 3, 3, 2, 3, 3, 3, 3, 3, 1, 3, 3, 2] },
   1: { effect: "Un obuz greu, care rănește și ce e lângă țintă. Pe drum drept, direcția Perforant lovește toată coloana.", use: "Contra grupurilor. Obuzul ajunge cu întârziere, deci preferă inamicii încetiniți.", against: [3, 2, 2, 0, 2, 2, 2, 2, 0, 0, 2, 2, 1] },
-  5: { effect: "Fulgerul lovește o țintă și sare la cele de lângă ea. Scuturile primesc daune triple.", use: "Contra purtătorilor de scut și a coloanelor de mașini.", against: [1, 3, 2, 2, 2, 3, 1, 1, 1, 1, 2, 2, 1] },
+  5: { effect: "Fulgerul lovește o țintă și sare la cele de lângă ea. Scuturile primesc daune triple. Două Tesla apropiate se leagă și lovesc mai tare.", use: "Contra purtătorilor de scut și a coloanelor de mașini.", against: [1, 3, 2, 2, 2, 3, 1, 1, 1, 1, 2, 2, 1] },
   4: { effect: "Lansează o salvă, iar fiecare rachetă își urmărește ținta până o ajunge.", use: "Rază mare, bună acolo unde nu ai loc lângă drum. Acoperă și cerul.", against: [2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2] },
   7: { effect: "Obuzele cad de sus pe o zonă largă, după câteva clipe. Nu poate lovi foarte aproape.", use: "În spate, departe de drum. Una singură ajută mai multe locuri deodată.", against: [3, 3, 3, 0, 3, 3, 2, 2, 0, 0, 3, 3, 1] },
+  9: { effect: "Nu trage. Turelele din raza lui văd mai departe, iar tancurile fantomă care intră în raza lui se văd. Mai multe radare nu se adună: contează cel mai bun.", use: "În mijlocul unui grup de turele puternice. Cu cât sunt mai multe în jur, cu atât merită mai mult.", against: null },
+  10: { effect: "O lovitură care trece prin tot ce e pe linia ei, până la capătul razei. Își alege singur direcția în care nimerește cel mai mult.", use: "La capătul unei porțiuni drepte de drum, ca să prindă toată coloana.", against: [2, 2, 3, 2, 3, 3, 3, 3, 3, 2, 3, 3, 2] },
   2: { effect: "Pulsuri de frig care încetinesc tot ce e în rază, pe sol și în aer. Nu produce daune. Îi dă de gol pe tancurile fantomă.", use: "Lângă turelele puternice, ca inamicii să stea mai mult în raza lor. Boșii sunt încetiniți mai puțin.", against: null },
 };
 const RATES = ["nu lovește", "slabă", "bună", "foarte bună"], RULES = [
   ["Construcția", "Turelele puse înainte de valul 1 sunt gata pe loc. După aceea construcția durează, iar o turelă nu trage cât se îmbunătățește."],
-  ["Direcțiile", "Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi una din două direcții și rămâi cu ea la turela aceea. Vânzarea dă înapoi 70% din bani."],
+  ["Direcțiile", "Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi una din trei direcții și rămâi cu ea la turela aceea. Nivelurile 5 și 6 costă mult și sunt pentru finalul partidei și pentru Insane. Vânzarea dă înapoi 70% din bani."],
   ["Culorile", "Portocaliu înseamnă sol, albastru înseamnă aer, roșu înseamnă boss. Așa sunt colorate săgețile, harta mică și dungile de pe arme."],
+  ["Nivelurile", "Culoarea arată nivelul: metal simplu, verde, albastru, auriu, violet, roșu. Forma arată direcția."],
+  ["Legăturile", "Două turnuri Tesla se leagă dacă unul e în raza celuilalt: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă."],
   ["Blindajul", "Scade o parte fixă din fiecare lovitură. Loviturile mari trec mai ușor decât multe lovituri mici."],
   ["Valurile târzii", "De la un val la altul crește viața inamicilor și li se îngroașă blindajul. Ține mouse-ul pe un inamic din valul următor ca să vezi cât are atunci. Lungimea barei de viață arată cât de rezistent e fiecare tip."],
   ["Valul chemat devreme", "Pornește valul înainte de termen și primești bani în plus."],
@@ -28,17 +32,17 @@ export function createGuide(root, { turrets, enemies, hits, towers, foes, facts 
   const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), body = root.querySelector("#guide-body"), list = root.querySelector("#guide-list");
   const bars = n => { const s = make("span", { className: "rate" }); s.dataset.n = n; s.append(make("i"), make("i"), make("i")); return s; };
   function weapon(t) {
-    const def = towers[t.at], note = NOTES[t.at], cols = [0, 1, 2, 3, 4, 5], all = cols.map(v => facts(t.at, def, v, f)), names = [...new Set(all.flatMap(a => a.map(([n]) => n)))].filter(n => n !== "Lovește");
+    const def = towers[t.at], note = NOTES[t.at], cols = [0, 1, 2, 3, 8, 9, 4, 5, 10, 11, 6, 7, 12, 13], all = cols.map(v => facts(t.at, def, v, f)), names = [...new Set(all.flatMap(a => a.map(([n]) => n)))].filter(n => n !== "Lovește");
     const table = make("table"), head = table.createTHead(), groups = head.insertRow(), levels = head.insertRow(), tb = table.createTBody();
     const th = (row, txt, span = 1, ...kids) => { const c = make("th", { colSpan: span, scope: "col" }, ...kids, txt); row.append(c); return c; };
-    th(groups, ""); th(groups, "Comun", 2); t.ways.forEach(([n]) => th(groups, n, 2).classList.add("way"));
-    th(levels, ""); cols.forEach(v => th(levels, `Nivel ${v < 2 ? v + 1 : v % 2 ? 4 : 3}`, 1, pic(`art/arma-${t.pic}${v}.webp`)));
+    th(groups, ""); th(groups, "Comun", 2); t.ways.forEach(([n]) => th(groups, n, 4).classList.add("way"));
+    th(levels, ""); cols.forEach(v => th(levels, `Nivel ${v < 8 ? v < 2 ? v + 1 : 3 + v % 2 : 5 + v % 2}`, 1, pic(`art/arma-${t.pic}${v}.webp`)));
     const line = (name, values) => { const r = tb.insertRow(); r.append(make("th", { scope: "row", textContent: name })); values.forEach(x => { r.insertCell().textContent = x; }); };
     line("Preț", cols.map(v => f(def.cost[v]))); line("Durată", cols.map(v => `${f(def.work[v])} s`));
     names.forEach(n => line(n, all.map(a => a.find(([m]) => m === n)?.[1] ?? "")));
     const ways = make("dl", { className: "ways" }, ...t.ways.flatMap(([n, d]) => [make("dt", { textContent: n }), make("dd", { textContent: d })]));
     const versus = note.against ? make("ul", { className: "versus", title: "Notele sunt pentru turele îmbunătățite" }, ...note.against.map((n, k) => { const li = make("li", {}, pic(`art/enemy-${k}.webp`), make("span", { textContent: enemies[k].name }), bars(n)); li.title = `${enemies[k].name}: ${RATES[n]}`; li.lastChild.setAttribute("role", "img"); li.lastChild.ariaLabel = RATES[n]; return li; })) : null;
-    return [make("header", {}, pic(`art/arma-${t.pic}3.webp`), make("div", {}, make("h2", { textContent: t.name }), make("p", { className: "reach", textContent: `Lovește: ${hits[t.at]}` }))),
+    return [make("header", {}, pic(`art/arma-${t.pic}3.webp`), make("div", {}, make("h2", { textContent: t.name }), make("p", { className: "reach", textContent: t.at === 9 ? "Ajută turelele din jur" : `Lovește: ${hits[t.at]}` }))),
       make("p", { textContent: note.effect }), make("p", { textContent: note.use }),
       ...(versus ? [make("h3", { textContent: "Împotriva inamicilor, la aceiași bani" }), versus] : []),
       make("h3", { textContent: "Direcții de la nivelul 3" }), ways, make("h3", { textContent: "Niveluri" }), make("div", { className: "wide-table", tabIndex: 0, role: "region", ariaLabel: "Niveluri" }, table)];

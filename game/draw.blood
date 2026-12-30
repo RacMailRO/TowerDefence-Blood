@@ -24,10 +24,14 @@ const S_HELI: u32 = 72   // then the repair vehicle, the shield vehicle and the 
 const S_ROTOR: u32 = 78
 const S_NEW: u32 = 79    // the drone and the kinds after it
 const S_FLAK: u32 = 83
+const S_THIRD: u32 = 89  // third directions, two heads for each of the first nine weapons
+const S_LATE: u32 = 107   // the radar and the railgun, eight heads each
 
 const PLAIN: f32 = 0.0
 const LIT: f32 = 1.0
 const SHADOW: f32 = 2.0
+/// Added to LIT it turns the gold of a model violet or red.
+const REPAINT: f32 = 0.1
 
 @derive(Copy)
 struct Ink { r: f32, g: f32, b: f32, a: f32 }
@@ -55,19 +59,31 @@ fn Pen.put(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, w: f32, h: f
 }
 
 /// A model with the shadow it casts, `up` pixels above the ground.
-fn Pen.model(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, size: f32, rot: f32, up: f32, ink: Ink) {
+fn Pen.model(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, size: f32, rot: f32, up: f32, ink: Ink) { p.dyed(mut out, sprite, x, y, size, rot, up, ink, 0) }
+
+fn Pen.dyed(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, size: f32, rot: f32, up: f32, ink: Ink, dye: u32) {
     p.put(mut out, sprite, x + up, y + up * 0.8, size, size, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.5 * ink.a }, 0.0, SHADOW)
-    p.put(mut out, sprite, x, y, size, size, rot, ink, 0.0, LIT)
+    p.put(mut out, sprite, x, y, size, size, rot, ink, 0.0, LIT + REPAINT * dye.to_f32())
 }
 
-fn base_sprite(level: u32) -> u32 { if level == 0 { S_BASE } else { S_BASE_UP + level - 1 } }
+fn base_sprite(level: u32) -> u32 { if level == 0 { S_BASE } else { S_BASE_UP + std.num.min(level, 3) - 1 } }
 
-/// Green, blue, gold: the same colours the models wear.
+/// Levels 5 and 6 wear the level 4 model, repainted and a little larger.
+fn dye_of(level: u32) -> u32 { if level > 3 { level - 3 } else { 0 } }
+fn swell(level: u32) -> f32 { 1.0 + 0.045 * dye_of(level).to_f32() }
+
+/// Green, blue, gold, violet, red: the same colours the models wear.
 fn rank_ink(level: u32) -> Ink {
-    if level <= 1 { Ink { r: 0.4, g: 0.95, b: 0.3, a: 1.0 } } else if level == 2 { Ink { r: 0.3, g: 0.62, b: 1.0, a: 1.0 } } else { Ink { r: 1.0, g: 0.72, b: 0.16, a: 1.0 } }
+    if level <= 1 { Ink { r: 0.4, g: 0.95, b: 0.3, a: 1.0 } } else if level == 2 { Ink { r: 0.3, g: 0.62, b: 1.0, a: 1.0 } } else if level == 3 { Ink { r: 1.0, g: 0.72, b: 0.16, a: 1.0 } } else if level == 4 { Ink { r: 0.72, g: 0.36, b: 1.0, a: 1.0 } } else { Ink { r: 1.0, g: 0.2, b: 0.14, a: 1.0 } }
 }
 
-fn head_sprite(kind: u32, v: u64) -> u32 { (if kind == FLAK { S_FLAK } else { S_HEAD + kind * 6 }) + v.to_u32() }
+fn head_sprite(kind: u32, v: u64) -> u32 {
+    let m = v.to_u32()
+    if m >= 8 { m = 3 + (m - 8) / 2 * 2 }
+    if kind >= RADAR { return S_LATE + (kind - RADAR) * 8 + m }
+    if m >= 6 { return S_THIRD + kind * 2 + m - 6 }
+    (if kind == FLAK { S_FLAK } else { S_HEAD + kind * 6 }) + m
+}
 
 fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else { 88.0 } }
 
@@ -101,7 +117,15 @@ fn rotor(mut p: Pen, mut out: [f32], x: f32, y: f32, size: f32, rot: f32) {
 
 /// Turrets are drawn under the tree tops, except the ones that stand on the mountain over a tunnel.
 fn bases(mut p: Pen, mut out: [f32], w: World, high: bool) {
-    for i in 0..w.towers.len() { if w.towers[i].high == high { p.model(mut out, base_sprite(w.towers[i].level), w.towers[i].x, w.towers[i].y, 98.0, 0.0, 5.0, WHITE) } }
+    for i in 0..w.towers.len() {
+        let t = w.towers[i]
+        if t.high != high { continue }
+        if t.level > 3 {   // the two highest levels light up the ground
+            let ink = rank_ink(t.level)
+            p.put(mut out, S_GLOW, t.x, t.y, 190.0, 190.0, 0.0, Ink { r: ink.r, g: ink.g, b: ink.b, a: 0.34 + 0.06 * std.f32.sin(w.time * 2.0 + t.x) }, 0.7, PLAIN)
+        }
+        p.dyed(mut out, base_sprite(t.level), t.x, t.y, 98.0 * swell(t.level), 0.0, 5.0, WHITE, dye_of(t.level))
+    }
 }
 
 fn heads(mut p: Pen, mut out: [f32], w: World, high: bool) {
@@ -109,12 +133,12 @@ fn heads(mut p: Pen, mut out: [f32], w: World, high: bool) {
         let t = w.towers[i]
         if t.high != high { continue }
         let (s, c) = std.f32.sin_cos(t.angle)
-        let back = t.recoil * t.recoil * (if t.kind == CANNON || t.kind == ARTY { 7.0 } else { 2.0 })
+        let back = t.recoil * t.recoil * (if t.kind == CANNON || t.kind == ARTY || t.kind == RAIL { 7.0 } else { 2.0 })
         // under construction the head grows out of the base; during an upgrade it goes dark
         let done = if t.work > 0.0 { std.f32.clamp(1.0 - t.work / work_time(w, i), 0.0, 1.0) } else { 1.0 }
-        let size = if t.raising { 104.0 * (0.45 + 0.55 * done) } else { 104.0 }
+        let size = if t.raising { 104.0 * (0.45 + 0.55 * done) } else { 104.0 * swell(t.level) }
         let ink = if t.work > 0.0 { Ink { r: 0.42, g: 0.42, b: 0.45, a: if t.raising { 0.35 + 0.65 * done } else { 1.0 } } } else if t.jam > 0.0 { Ink { r: 0.38, g: 0.34, b: 0.62, a: 1.0 } } else { WHITE }
-        p.model(mut out, head_sprite(t.kind, variant(t.level, t.branch)), t.x - c * back, t.y - s * back, size, t.angle, 9.0, ink)
+        p.dyed(mut out, head_sprite(t.kind, variant(t.level, t.branch)), t.x - c * back, t.y - s * back, size, t.angle, 9.0, ink, dye_of(t.level))
     }
 }
 
@@ -125,6 +149,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
         let m = w.fx.marks[i]
         p.put(mut out, S_SCORCH, m.x, m.y, m.size, m.size, m.rot, Ink { r: 0.03, g: 0.025, b: 0.02, a: m.a }, 0.0, PLAIN)
     }
+    for i in 0..w.patches.len() { patch(mut p, mut out, w.patches[i], w.time) }
     route(mut p, mut out, w, false)
     bases(mut p, mut out, w, false)
     for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly == 0 { enemy(mut p, mut out, w, w.enemies[i]) } }
@@ -158,6 +183,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
         if s.wait <= 0.0 && s.kind == ARTY { round(mut p, mut out, s) }
     }
     for i in 0..w.rays.len() { ray(mut p, mut out, w.rays[i], w.time) }
+    bonds(mut p, mut out, w)
     entrance(mut p, mut out, w)
     for i in 0..w.enemies.len() {
         let e = w.enemies[i]
@@ -200,7 +226,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
         range_ring(mut p, mut out, w.ghost_x, w.ghost_y, w.level.towers[w.ghost.to_u64()].range[0], ok)
     } else if w.selected.to_u64() < w.towers.len() {
         let t = w.towers[w.selected.to_u64()]
-        range_ring(mut p, mut out, t.x, t.y, w.level.towers[t.kind.to_u64()].range[variant(t.level, t.branch)], true)
+        range_ring(mut p, mut out, t.x, t.y, arm_of(w, t).range, true)
     }
     (under, p.n.to_u32())
 }
@@ -278,6 +304,40 @@ fn entrance(mut p: Pen, mut out: [f32], w: World) {
     }
 }
 
+/// Ice and mines on the road. Fire shows as flames.
+fn patch(mut p: Pen, mut out: [f32], q: Patch, time: f32) {
+    if q.kind == ICE {
+        let a = std.f32.min(q.left, 1.0)
+        p.put(mut out, S_SCORCH, q.x, q.y, q.size * 2.5, q.size * 2.5, q.x, Ink { r: 0.62, g: 0.88, b: 1.0, a: 0.62 * a }, 0.0, PLAIN)
+        p.put(mut out, S_SCORCH, q.x, q.y, q.size * 1.7, q.size * 1.7, q.y, Ink { r: 0.9, g: 0.98, b: 1.0, a: 0.5 * a }, 0.2, PLAIN)
+    } else if q.kind == MINE {
+        p.put(mut out, S_GLOW, q.x, q.y, 40.0, 40.0, 0.0, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.9 }, 0.0, PLAIN)
+        for k in 0..2u32 { p.put(mut out, S_WHITE, q.x, q.y, 17.0, 17.0, 0.785 * k.to_f32(), Ink { r: 0.23, g: 0.25, b: 0.14, a: 1.0 }, 0.0, PLAIN) }
+        let on = 0.35 + 0.65 * std.f32.max(std.f32.sin(time * 5.0 + q.x), 0.0)
+        p.put(mut out, S_GLOW, q.x, q.y, 24.0, 24.0, 0.0, Ink { r: 1.0, g: 0.2, b: 0.08, a: on }, 0.9, PLAIN)
+    }
+}
+
+/// What joins two Tesla coils or two lasers that lend each other power. Each shows at most two.
+fn bonds(mut p: Pen, mut out: [f32], w: World) {
+    let shown = Vec.filled<u32>(w.towers.len(), 0)
+    for i in 0..w.towers.len() {
+        let a = w.towers[i]
+        if !can_link(a.kind) { continue }
+        for j in i + 1..w.towers.len() {
+            let b = w.towers[j]
+            if (shown[i] >= MOST_LINKS && shown[j] >= MOST_LINKS) || !linked(w, a, b) { continue }
+            shown[i] += 1
+            shown[j] += 1
+            if a.kind == TESLA { ray(mut p, mut out, Ray { kind: TESLA, x: a.x, y: a.y, tx: b.x, ty: b.y, heat: 0.0, left: 0.04 }, w.time * 0.4) }
+            else {
+                line(mut p, mut out, a.x, a.y, b.x, b.y, 8.0, Ink { r: 1.0, g: 0.12, b: 0.06, a: 0.16 + 0.05 * std.f32.sin(w.time * 6.0) })
+                line(mut p, mut out, a.x, a.y, b.x, b.y, 2.0, Ink { r: 1.0, g: 0.45, b: 0.35, a: 0.55 })
+            }
+        }
+    }
+}
+
 fn round(mut p: Pen, mut out: [f32], s: Shell) {
     if s.kind == ARTY {   // high in the air it looks bigger and its shadow falls further away
         let t = 1.0 - s.left / std.f32.max(s.far, 1.0)
@@ -286,7 +346,7 @@ fn round(mut p: Pen, mut out: [f32], s: Shell) {
         p.put(mut out, S_GLOW, s.x + 60.0 * up, s.y + 48.0 * up, size * 1.7, size * 1.7, 0.0, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.5 }, 0.0, PLAIN)
         p.put(mut out, S_WHITE, s.x, s.y, size * 1.5, size * 0.75, s.angle, Ink { r: 0.13, g: 0.12, b: 0.10, a: 1.0 }, 0.0, PLAIN)
         p.put(mut out, S_WHITE, s.x, s.y, size * 0.3, size * 0.75, s.angle, Ink { r: 0.95, g: 0.6, b: 0.15, a: 1.0 }, 0.0, PLAIN)
-    } else if s.kind == ROCKET {
+    } else if s.kind == ROCKET || s.kind == FLAK {
         let (n, c) = std.f32.sin_cos(s.angle)
         let k = s.big * 1.1
         p.put(mut out, S_FIRE, s.x - c * 13.0 * k, s.y - n * 13.0 * k, 17.0 * k, 11.0 * k, s.angle, Ink { r: 1.0, g: 0.75, b: 0.3, a: 1.0 }, 0.8, PLAIN)
@@ -308,6 +368,12 @@ fn ray(mut p: Pen, mut out: [f32], q: Ray, time: f32) {
         line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * 1.7, Ink { r: 1.0, g: 0.2, b: 0.1, a: 0.6 })
         line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * 0.6, Ink { r: 1.0, g: 0.85, b: 0.75, a: 1.0 })
         p.put(mut out, S_GLOW, q.tx, q.ty, 30.0 + 40.0 * q.heat, 30.0 + 40.0 * q.heat, 0.0, Ink { r: 1.0, g: 0.35, b: 0.2, a: 0.9 }, 1.0, PLAIN)
+    } else if q.kind == RAIL {
+        let fade = std.f32.min(q.left / 0.3, 1.0)
+        let wide = 5.0 + 6.0 * q.heat
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * (3.4 - 1.4 * fade), Ink { r: 0.1, g: 0.35, b: 1.0, a: 0.4 * fade })
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * fade, Ink { r: 0.4, g: 0.8, b: 1.0, a: 0.8 * fade })
+        line(mut p, mut out, q.x, q.y, q.tx, q.ty, wide * 0.4 * fade, Ink { r: 1.0, g: 1.0, b: 1.0, a: fade })
     } else if q.kind == CANNON {
         line(mut p, mut out, q.x, q.y, q.tx, q.ty, 7.0, Ink { r: 0.55, g: 0.75, b: 1.0, a: 0.4 })
         line(mut p, mut out, q.x, q.y, q.tx, q.ty, 2.5, Ink { r: 1.0, g: 1.0, b: 1.0, a: 0.9 })
@@ -360,6 +426,8 @@ fn particle(mut p: Pen, mut out: [f32], q: Particle, i: u64) {
         p.put(mut out, S_FIRE + odd, q.x, q.y, size, size, q.rot, hot, 0.75, PLAIN)
     } else if q.kind == P_BLUE {
         p.put(mut out, S_FIRE + odd, q.x, q.y, size, size, q.rot, Ink { r: 0.25 + 0.6 * fade * fade * fade, g: 0.5 + 0.4 * fade * fade, b: 1.0, a: std.f32.min(fade * 1.5, 1.0) }, 0.85, PLAIN)
+    } else if q.kind == P_GAS {
+        p.put(mut out, S_SMOKE + odd, q.x, q.y, size, size, q.rot, Ink { r: 0.42, g: 0.85, b: 0.12, a: 0.5 * fade * std.f32.min(t * 6.0, 1.0) }, 0.25, PLAIN)
     } else if q.kind == P_GLOW { p.put(mut out, S_GLOW, q.x, q.y, size, size, 0.0, ink, 1.0, PLAIN) }
     else if q.kind == P_SPARK {
         let rot = std.f32.atan2(q.vy, q.vx)
