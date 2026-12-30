@@ -328,7 +328,7 @@ function hud() {
     $("ways").hidden = !choose || busy; $("upgrade").hidden = choose && !busy;
     if (choose && !busy) ways.forEach((b, i) => {
       const to = 2 + i * 2, cost = [up, s[30], s[40]][i], [n, t, c] = b.children; b.disabled = !free && money < cost;
-      text(n, now.ways[i][0]); text(c, String(cost)); text(t, `${now.ways[i][1]} Durează ${f(def.work[to])} s.`);
+      text(n, now.ways[i][0]); text(c, `${cost}, ${f(def.work[to])} s`); text(t, now.ways[i][1]);
     });
     $("upgrade").disabled = !up || busy || (!free && money < up); $("upgrade").style.setProperty("--done", done);
     text($("upgrade"), busy ? `${raising ? "Se construiește" : "Se îmbunătățește"}, ${Math.ceil(work)} s` : up ? `Îmbunătățește ${up}` : "Nivel maxim");
@@ -338,7 +338,7 @@ function hud() {
     const left = px + gapPx + w > camera.w - 8 ? px - gapPx - w : px + gapPx;
     if (small.matches) {   // docked, on the side or edge away from the turret
       const tall = camera.h > camera.w; P.left = P.top = ""; $("panel").classList.toggle("right", !tall && px <= camera.w / 2); $("panel").classList.toggle("low", tall && py < camera.h / 2);
-    } else { P.left = `${Math.min(Math.max(left, 8), camera.w - w - 8)}px`; P.top = `${Math.min(Math.max(py - h / 2, u * 4), camera.h - h - u * 6)}px`; }
+    } else { P.left = `${Math.min(Math.max(left, 8), camera.w - w - 8)}px`; P.top = `${Math.min(Math.max(py - h / 2, u * 5), camera.h - h - u * 7.5)}px`; }
   }
   if (!over && state >= 2) {
     const won = state === 2, score = s[23], medal = s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(MAPS[current].id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested ? {} : record(id, { won, score, medal, lives, time, wave: held });
