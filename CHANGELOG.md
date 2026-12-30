@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.11.1 (2026-12-31)
+
+- Panoul turelei e mai mic și translucid, iar câmpul de luptă se vede prin el. Durata fiecărei direcții stă lângă preț
+
 ## 0.11.0 (2026-12-31)
 
 - Muzică de fundal compusă pe loc: ritmul, instrumentele și intensitatea cresc cu numărul inamicilor, apropierea lor de bază și boșii, apoi se liniștesc
