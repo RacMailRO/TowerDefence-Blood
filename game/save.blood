@@ -1,0 +1,72 @@
+/// A match written out as JSON, so the page can keep it and go on with it another day.
+/// The map and the balance are not in it: they are read again. Smoke and light are not either.
+namespace td
+
+/// A field that an older save doesn't have reads as 0, so new ones can be added at any time.
+@derive(std.Json)
+struct Save {
+    @std.Json(default) difficulty: u32
+    @std.Json(default) tested: bool
+    @std.Json(default) money: u32
+    @std.Json(default) lives: u32
+    @std.Json(default) state: u32
+    @std.Json(default) wave: u32
+    @std.Json(default) wave_time: f32
+    @std.Json(default) spawned: Vec<u32>
+    @std.Json(default) countdown: f32
+    @std.Json(default) kills: u32
+    @std.Json(default) clock: f32
+    @std.Json(default) points: u32
+    @std.Json(default) time: f32
+    @std.Json(default) next_id: u32
+    @std.Json(default) seed: u32
+    @std.Json(default) enemies: Vec<Enemy>
+    @std.Json(default) towers: Vec<Tower>
+    @std.Json(default) shells: Vec<Shell>
+    @std.Json(default) patches: Vec<Patch>
+    @std.Json(default) crafts: Vec<Craft>
+}
+
+pub fn save(w: World) -> str {
+    std.json.encode<Save>(Save {
+        difficulty: w.difficulty, tested: w.tested, money: w.money, lives: w.lives, state: w.state, wave: w.wave, wave_time: w.wave_time, spawned: w.spawned.clone(), countdown: w.countdown,
+        kills: w.kills, clock: w.clock, points: w.points, time: w.time, next_id: w.next_id, seed: w.rng.s,
+        enemies: w.enemies.clone(), towers: w.towers.clone(), shells: w.shells.clone(), patches: w.patches.clone(), crafts: w.crafts.clone(),
+    })
+}
+
+/// Puts a saved match into a world just opened on the same map. False, and nothing changed, if the text is no save or doesn't fit the map.
+pub fn restore(mut w: World, data: [u8]) -> bool {
+    let s = std.json.decode_bytes<Save>(data) catch { _ => return false }
+    if s.difficulty != w.difficulty || s.state > PLAYING || s.lives == 0 || (!w.endless && s.wave.to_u64() > w.level.waves.len()) { return false }
+    let plan = wave_plan(w, s.wave)
+    if s.spawned.len() != plan.len() { return false }
+    for i in 0..s.enemies.len() { if s.enemies[i].kind.to_u64() >= w.level.enemies.len() || s.enemies[i].route.to_u64() >= w.ways.len() { return false } }
+    for i in 0..s.towers.len() {
+        let t = s.towers[i]
+        if t.kind.to_u64() >= w.level.towers.len() || t.level > MAX_LEVEL || t.branch > BRANCHES || (t.level > 1 && t.branch == 0) { return false }
+    }
+    for i in 0..s.shells.len() { if s.shells[i].kind.to_u64() >= w.level.towers.len() { return false } }
+    w.tested = s.tested
+    w.money = s.money
+    w.lives = s.lives
+    w.state = s.state
+    w.wave = s.wave
+    w.wave_time = s.wave_time
+    w.plan = move plan
+    w.countdown = s.countdown
+    w.kills = s.kills
+    w.clock = s.clock
+    w.points = s.points
+    w.time = s.time
+    w.next_id = s.next_id
+    w.rng = Rng { s: s.seed }
+    w.spawned = s.spawned.clone()
+    w.enemies = s.enemies.clone()
+    w.towers = s.towers.clone()
+    w.shells = s.shells.clone()
+    w.patches = s.patches.clone()
+    w.crafts = s.crafts.clone()
+    w.selected = NONE
+    true
+}

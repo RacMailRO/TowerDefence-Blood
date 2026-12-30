@@ -716,3 +716,39 @@ test "every instrument is audible, finite and ends quietly" {
         assert peak > 0.8 && peak <= 1.0 && out[n - 1].abs() < 0.02
     }
 }
+
+test "a saved match goes on exactly as the one that never stopped" {
+    let waves: Vec<Vec<Group>> = [[Group { kind: 0, count: 20, gap: 0.3, start: 0.0 }, Group { kind: FLYER, count: 6, gap: 0.6, start: 1.0 }, Group { kind: GUARD, count: 3, gap: 1.0, start: 0.0 }], [Group { kind: BOSS, count: 1, gap: 1.0, start: 0.0 }]]
+    let w = arena(waves.clone())
+    w.money = 9000
+    for k in 0..6u32 { assert build(mut w, [MG, HANGAR, ROCKET, MINER, ARTY, LASER][k.to_u64()], 100.0 + 100.0 * k.to_f32(), 200.0) == 0 }
+    assert next_wave(mut w)
+    assert upgrade(mut w, 0, 0) == 0
+    run(mut w, 3)
+    assert !w.enemies.is_empty() && !w.crafts.is_empty()
+    let text = std.bytes.of_str(save(w))
+    let v = arena(waves.clone())
+    assert restore(mut v, text.view_of())
+    for _i in 0..12u32 {
+        run(mut w, 1)
+        run(mut v, 1)
+        assert w.money == v.money && w.kills == v.kills && w.lives == v.lives && w.points == v.points && w.enemies.len() == v.enemies.len() && w.state == v.state && w.wave == v.wave
+        for i in 0..w.enemies.len() { assert w.enemies[i].id == v.enemies[i].id && (w.enemies[i].hp - v.enemies[i].hp).abs() < 0.01 && (w.enemies[i].dist - v.enemies[i].dist).abs() < 0.01 }
+    }
+    assert w.kills > 0
+}
+
+test "a save that is broken or from another map changes nothing" {
+    let w = arena(one(0, 5))
+    assert build(mut w, MG, 300.0, 200.0) == 0
+    assert next_wave(mut w)
+    run(mut w, 1)
+    let text = std.bytes.of_str(save(w))
+    let v = arena(one(0, 5))
+    let bad: Vec<str> = ["", "null", "{}", "{\"difficulty\":1", "{\"difficulty\":1,\"lives\":5,\"towers\":[{\"kind\":99}]}", "{\"difficulty\":1,\"lives\":5,\"wave\":1,\"spawned\":[]}"]
+    for i in 0..bad.len() { let b = std.bytes.of_str(bad[i]); assert !restore(mut v, b.view_of()) }
+    let two = arena([[Group { kind: 0, count: 5, gap: 0.2, start: 0.0 }, Group { kind: 1, count: 1, gap: 1.0, start: 0.0 }]])
+    assert !restore(mut two, text.view_of())
+    assert v.towers.is_empty() && v.money == 1000 && v.state == READY
+    assert restore(mut v, text.view_of()) && v.towers.len() == 1
+}
