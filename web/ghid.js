@@ -20,6 +20,8 @@ const RATES = ["nu îl lovește", "foarte slabă", "slabă", "bună", "foarte bu
   ["Construcția", "Turelele puse înainte de valul 1 sunt gata pe loc. După aceea construcția durează, iar o turelă nu trage cât se îmbunătățește."],
   ["Direcțiile", "Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi una din trei direcții și rămâi cu ea la turela aceea. Nivelurile 5 și 6 costă mult și sunt pentru finalul partidei și pentru Insane. Vânzarea dă înapoi 70% din bani."],
   ["Culorile", "Portocaliu înseamnă sol, albastru înseamnă aer, roșu înseamnă boss. Așa sunt colorate săgețile, harta mică și dungile de pe arme."],
+  ["Ținta", "Alegi o turelă și îi spui pe cine să lovească întâi: primul de pe drum, cel mai puternic, cel mai apropiat, cel mai slab sau aeronavele. Pe Automat, fiecare armă alege singură ce i se potrivește. Tasta O trece la următoarea variantă. Armele care lovesc tot ce e în rază sau pe linie nu au ce alege."],
+  ["Raportul", "La sfârșitul partidei vezi ce daune a produs fiecare turelă și câți inamici a distrus, chiar dacă ai vândut-o. Criogenul, radarul și generatorul îi ajută pe vecini, așa că apar ca sprijin."],
   ["Traseele", "Înainte de primul val și în pauză, harta arată toate traseele din partidă și valul din care se folosește fiecare. Între valuri rămân doar cele ale valului următor."],
   ["Nivelurile", "Culoarea arată nivelul: metal simplu, verde, albastru, auriu, violet, roșu. Forma arată direcția."],
   ["Legăturile", "Două turnuri Tesla se leagă dacă unul e în raza celuilalt: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă."],

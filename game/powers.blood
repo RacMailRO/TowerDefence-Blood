@@ -75,13 +75,16 @@ pub fn use_power(mut w: World, which: u32, x: f32, y: f32) -> u32 {
 
 /// As strong as the wave: the same share of an enemy's health early and late.
 fn strike(mut w: World, x: f32, y: f32) {
+    let known = false
+    for i in 0..w.tally.len() { if w.tally[i].id == STRIKER { known = true } }
+    if !known { enlist(mut w, STRIKER, NONE) }
     let spots = bomb_run(w, x, y)
     let angle = run_angle(w, x, y)
     let (n, c) = std.f32.sin_cos(angle)
     let force = 95.0 * strength(w, std.num.max(w.wave, 1))
     for k in 0..spots.len() {
         let s = spots[k]
-        w.shells.push(Shell { kind: ARTY, x: s.x - c * 90.0, y: s.y - n * 90.0, tx: s.x, ty: s.y, target: NONE, damage: force, splash: BOMB_REACH, angle, pierce: 0.6, stun: 0.0, speed: 300.0, wait: FLIGHT - 0.3 + k.to_f32() * BOMB_GAP / PLANE_SPEED, big: 1.3, mine: false, owner: 0, far: 90.0, left: 90.0 })
+        w.shells.push(Shell { kind: ARTY, x: s.x - c * 90.0, y: s.y - n * 90.0, tx: s.x, ty: s.y, target: NONE, damage: force, splash: BOMB_REACH, angle, pierce: 0.6, stun: 0.0, speed: 300.0, wait: FLIGHT - 0.3 + k.to_f32() * BOMB_GAP / PLANE_SPEED, big: 1.3, mine: false, owner: 0, far: 90.0, left: 90.0, by: STRIKER })
     }
     let back = PLANE_SPEED * FLIGHT
     w.planes.push(Plane { x: spots[0].x - c * back, y: spots[0].y - n * back, angle, left: 2.0 * FLIGHT + BOMBS.to_f32() * BOMB_GAP / PLANE_SPEED })

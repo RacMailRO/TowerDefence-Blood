@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.16.0 (2026-12-31)
+
+- Turela aleasă poate fi pusă să lovească întâi primul inamic de pe drum, cel mai puternic, cel mai apropiat, cel mai slab sau aeronavele. Tasta O trece prin variante, iar pe Automat arma alege singură.
+- La sfârșitul partidei, raportul arată daunele și inamicii distruși de fiecare turelă, și de cele vândute, plus care a fost cea mai rentabilă.
+
 ## 0.15.0 (2026-12-31)
 
 - Trei abilități cu reîncărcare: lovitură aeriană (J), înghețare (K) și reparația bazei (L). Se încarcă singure cât timp vin valurile

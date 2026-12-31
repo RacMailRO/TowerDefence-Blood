@@ -110,6 +110,9 @@ pub struct Enemy {
     pub route: u32
     pub seen: f32
     pub veiled: bool
+    /// Who set it alight and who hit it last: a turret's id, `STRIKER` or 0.
+    @std.Json(default) pub lit_by: u32
+    @std.Json(default) pub hit_by: u32
 }
 
 @derive(std.Json, Copy)
@@ -138,6 +141,8 @@ pub struct Tower {
     pub jam: f32
     /// It stands on the mountain over a tunnel.
     pub high: bool
+    /// Whom to shoot at first: 0 leaves it to the weapon, else a mode of `pick` plus 1.
+    @std.Json(default) pub order: u32
 }
 
 /// 0 and 1 are the first two levels, then levels 3 and 4 of each direction, then levels 5 and 6 of each.
@@ -159,6 +164,8 @@ pub struct Shell {
     pub mine: bool, pub owner: u32
     /// Whole flight and what is left of it, for the arc of artillery shells.
     pub far: f32, pub left: f32
+    /// Whose damage it does.
+    @std.Json(default) pub by: u32
 }
 
 /// Light that exists for a moment between two points: a laser beam or a lightning arc.
@@ -172,7 +179,17 @@ pub const MINE: u32 = 2
 
 /// `force` is damage a second for fire, the slowing factor for ice and the damage of the blast for a mine. `size` is its radius, for a mine that of the blast.
 @derive(std.Json, Copy)
-pub struct Patch { pub kind: u32, pub x: f32, pub y: f32, pub left: f32, pub force: f32, pub size: f32, pub pierce: f32, pub stun: f32, pub owner: u32 }
+pub struct Patch {
+    pub kind: u32, pub x: f32, pub y: f32, pub left: f32, pub force: f32, pub size: f32, pub pierce: f32, pub stun: f32, pub owner: u32
+    @std.Json(default) pub by: u32
+}
+
+/// The id that stands for the player's own strikes in the tally.
+pub const STRIKER: u32 = 4000000000
+
+/// What one turret has done so far; it stays after the turret is sold.
+@derive(std.Json, Copy)
+pub struct Tally { pub id: u32, pub kind: u32, pub level: u32, pub branch: u32, pub spent: u32, pub dealt: f32, pub kills: u32, pub sold: bool }
 
 /// A drone that belongs to the hangar with the id `home`; `slot` tells the drones of one hangar apart.
 @derive(std.Json, Copy)
@@ -220,6 +237,9 @@ pub struct World {
     pub patches: Vec<Patch>
     pub crafts: Vec<Craft>
     pub planes: Vec<Plane>
+    pub tally: Vec<Tally>
+    /// Whose damage `hurt` counts right now.
+    pub by: u32
     /// Seconds until each of the player's powers is ready.
     pub charge: Vec<f32>
     /// Lives given back by mending; they don't count for the medal or the score.
@@ -280,7 +300,7 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let lives = level.lives
     let seed = level.seed
     let w = World {
-        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], charge: first_charge(), mended: 0, aiming: false, fx: new_fx(), sounds: [],
+        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: new_fx(), sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
@@ -397,7 +417,9 @@ pub fn build(mut w: World, kind: u32, x: f32, y: f32) -> u32 {
     let raising = w.state != READY
     let work = if raising { w.level.towers[kind.to_u64()].work[0] } else { 0.0 }
     w.next_id += 1
-    w.towers.push(Tower { id: w.next_id, kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y) })
+    w.towers.push(Tower { id: w.next_id, kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y), order: 0 })
+    let id = w.next_id
+    enlist(mut w, id, kind)
     w.fx.dust(x, y)
     hear(mut w, SND_BUILD, x, y)
     0
@@ -467,6 +489,7 @@ pub fn sell(mut w: World, i: u64) -> u32 {
     if w.state >= WON || i >= w.towers.len() { return 1 }
     let t = w.towers[i]
     w.money += sell_value(t)
+    settle(mut w, t, true)
     let left: Vec<Tower> = []
     for k in 0..w.towers.len() { if k != i { left.push(w.towers[k]) } }
     w.towers = move left
@@ -602,7 +625,7 @@ fn spawn(mut w: World, kind: u32, route: u32, dist: f32, poor: bool) {
     let shield = w.level.enemies[k].shield * hp / w.level.enemies[k].hp
     let timer = if w.level.enemies[k].brood_count > 0 { w.level.enemies[k].brood_every } else { w.level.enemies[k].jam_every * 0.5 }
     if w.level.enemies[k].boss == 1 { hear(mut w, SND_BOSS, 0.0, 0.0) }
-    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, armor: armor_in(w, k, w.wave), melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false })
+    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, armor: armor_in(w, k, w.wave), melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false, lit_by: 0, hit_by: 0 })
 }
 
 fn step_waves(mut w: World) {
@@ -658,7 +681,7 @@ fn move_enemies(mut w: World) {
         if e.slow_left > 0.0 { e.slow_left -= DT } else { e.slow = 1.0 }
         e.hit = std.f32.max(e.hit - DT * 6.0, 0.0)
         if e.brittle_left > 0.0 { e.brittle_left -= DT } else { e.brittle = 1.0 }
-        if e.burn_left > 0.0 { e.burn_left -= DT; if e.shield > 0.0 { absorb(mut w, mut e, e.burn * DT) } else { e.hp -= e.burn * DT }; w.fx.ember(e.x, e.y) }
+        if e.burn_left > 0.0 { e.burn_left -= DT; w.by = e.lit_by; if e.shield > 0.0 { absorb(mut w, mut e, e.burn * DT) } else { credit(mut w, mut e, e.burn * DT); e.hp -= e.burn * DT }; w.fx.ember(e.x, e.y) }
         e.steady = std.f32.max(e.steady - DT, 0.0)
         let pace: f32 = if e.stun > 0.0 { 0.0 } else { e.slow }
         e.stun = std.f32.max(e.stun - DT, 0.0)
@@ -760,8 +783,32 @@ fn repair(mut w: World, i: u64) {
     }
 }
 
+// ---- who did what, for the report at the end ----
+
+pub fn enlist(mut w: World, id: u32, kind: u32) { w.tally.push(Tally { id, kind, level: 0, branch: 0, spent: 0, dealt: 0.0, kills: 0, sold: false }) }
+
+/// Copies what a turret has become into its line.
+fn settle(mut w: World, t: Tower, sold: bool) {
+    for i in 0..w.tally.len() { if w.tally[i].id == t.id { w.tally[i].level = t.level; w.tally[i].branch = t.branch; w.tally[i].spent = t.spent; w.tally[i].sold = sold } }
+}
+
+pub fn tally_up(mut w: World) { for i in 0..w.towers.len() { let t = w.towers[i]; settle(mut w, t, false) } }
+
+fn count(mut w: World, amount: f32) {
+    if w.by == 0 { return }
+    for i in 0..w.tally.len() { if w.tally[i].id == w.by { w.tally[i].dealt += amount; return } }
+}
+
+/// Counts health about to be lost, but not more than there is.
+pub fn credit(mut w: World, mut e: Enemy, loss: f32) {
+    e.hit_by = w.by
+    count(mut w, std.f32.clamp(loss, 0.0, std.f32.max(e.hp, 0.0)))
+}
+
 /// A shield takes the whole hit, even one bigger than what is left of it.
 fn absorb(mut w: World, mut e: Enemy, amount: f32) {
+    count(mut w, std.f32.min(amount, e.shield))
+    e.hit_by = w.by
     e.shield -= amount
     e.flare = 1.0
     e.mend = 3.0
@@ -786,7 +833,9 @@ pub fn hurt(mut w: World, i: u64, damage: f32, pierce: f32) {
         return
     }
     let armor = std.f32.max(e.armor - e.melt, 0.0) * (1.0 - pierce)
-    e.hp -= std.f32.max(damage - armor, damage * 0.15) * e.brittle
+    let loss = std.f32.max(damage - armor, damage * 0.15) * e.brittle
+    credit(mut w, mut e, loss)
+    e.hp -= loss
     e.hit = 1.0
     w.enemies[i] = e
 }
@@ -808,6 +857,7 @@ fn bury_dead(mut w: World) {
         let worth: u32 = if e.poor { 0 } else { w.level.enemies[e.kind.to_u64()].bounty }
         w.money += worth
         w.kills += 1
+        for k in 0..w.tally.len() { if w.tally[k].id == e.hit_by { w.tally[k].kills += 1; break } }
         w.points += worth * 10
         w.fx.death(e.kind, e.x, e.y)
         if e.kind > 0 { hear(mut w, if e.kind == 1 { SND_HIT } else { SND_BOOM }, e.x, e.y) }

@@ -597,7 +597,7 @@ test "a railgun goes through the whole column" {
 
 test "mines wait on the road and go off under the first enemy" {
     let w = arena(one(0, 1))
-    w.patches.push(Patch { kind: MINE, x: 300.0, y: 300.0, left: 30.0, force: 500.0, size: 60.0, pierce: 0.0, stun: 0.0, owner: 0 })
+    w.patches.push(Patch { kind: MINE, x: 300.0, y: 300.0, left: 30.0, force: 500.0, size: 60.0, pierce: 0.0, stun: 0.0, owner: 0, by: 0 })
     assert next_wave(mut w)
     run(mut w, 2)
     assert w.patches.len() == 1 && w.kills == 0
@@ -791,4 +791,52 @@ test "a save that is broken or from another map changes nothing" {
     assert !restore(mut two, text.view_of())
     assert v.towers.is_empty() && v.money == 1000 && v.state == READY
     assert restore(mut v, text.view_of()) && v.towers.len() == 1
+}
+
+test "a turret shoots at whom it is told to" {
+    let w = arena([[Group { kind: 0, count: 6, gap: 0.6, start: 0.0 }, Group { kind: 1, count: 1, gap: 1.0, start: 0.5 }, Group { kind: FLYER, count: 1, gap: 1.0, start: 2.0 }]])
+    w.level.towers[LASER.to_u64()].damage = six(0.001)
+    assert build(mut w, LASER, 300.0, 200.0) == 0
+    assert next_wave(mut w)
+    run(mut w, 5)
+    assert w.enemies.len() == 8
+    for order in 1..ORDERS + 1 {
+        w.towers[0].order = order
+        w.towers[0].mark = NONE
+        run(mut w, 1)
+        let t = w.towers[0]
+        let e = w.enemies[0]
+        for i in 0..w.enemies.len() { if w.enemies[i].id == t.mark { e = w.enemies[i] } }
+        assert e.id == t.mark
+        for i in 0..w.enemies.len() {
+            let o = w.enemies[i]
+            if std.f32.hypot(o.x - t.x, o.y - t.y) > 190.0 { continue }
+            if order == 2 || order == 4 { assert (if order == 2 { o.hp <= e.hp + 1.0 } else { o.hp >= e.hp - 1.0 }) }
+            if order == 5 { assert flies_kind(w, e.kind) || !flies_kind(w, o.kind) }
+        }
+    }
+    assert !takes_order(Tower { kind: CANNON, ..w.towers[0] }, 4) && !takes_order(Tower { kind: RADAR, ..w.towers[0] }, 0)
+}
+
+fn flies_kind(w: World, kind: u32) -> bool { w.level.enemies[kind.to_u64()].fly == 1 }
+
+test "the tally adds up to the health that was lost" {
+    let w = arena([[Group { kind: 0, count: 12, gap: 0.4, start: 0.0 }, Group { kind: GUARD, count: 2, gap: 1.0, start: 0.0 }], [Group { kind: 0, count: 1, gap: 1.0, start: 60.0 }]])
+    w.money = 9000
+    let kinds: Vec<u32> = [MG, FLAME, ARTY, HANGAR, MINER, TESLA]
+    for k in 0..kinds.len() { assert build(mut w, kinds[k], 100.0 + 100.0 * k.to_f32(), 200.0) == 0 }
+    run(mut w, 6)
+    assert next_wave(mut w)
+    run(mut w, 25)
+    assert w.kills == 14 && w.lives == 5
+    let dealt: f32 = 0.0
+    let kills: u32 = 0
+    for i in 0..w.tally.len() { dealt += w.tally[i].dealt; kills += w.tally[i].kills }
+    let hp = 12.0 * health_in(w, 0, 1) + 2.0 * health_in(w, 4, 1)
+    let shields = 2.0 * w.level.enemies[4].shield
+    assert kills == 14 && dealt > hp + shields - 2.0 && dealt < (hp + shields) * 1.6   // shields come back, so it can be more
+    let before = w.tally[0].dealt
+    assert sell(mut w, 0) == 0
+    tally_up(mut w)
+    assert w.tally[0].sold && w.tally[0].dealt == before && w.tally[0].spent == 100
 }
