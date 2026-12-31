@@ -91,6 +91,7 @@ class Land:
         for x, y, rx, ry in w.get("ponds", []): dr.ellipse([*at((x - rx, y - ry)), *at((x + rx, y + ry))], fill=255)
         for r in w.get("rivers", []):
             for x, y in spline(r["path"], 60): h = r["half"]; dr.ellipse([*at((x - h, y - h)), *at((x + h, y + h))], fill=255)
+        for x, y, rx, ry in w.get("islands", []): dr.ellipse([*at((x - rx, y - ry)), *at((x + rx, y + ry))], fill=0)
         a = np.asarray(im) > 0; sd = gaussian_filter((distance_transform_edt(a) - distance_transform_edt(~a)) * q, 5).astype(np.float32)
         sd = Image.fromarray(sd).crop((M // q, M // q, (s.W + M) // q, (s.H + M) // q)).resize((s.TX, s.TY), Image.BICUBIC)
         return np.asarray(sd) + (s.fbm(16, 3) - .5) * 26

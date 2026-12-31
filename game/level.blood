@@ -40,7 +40,7 @@ pub struct EnemyDef {
     pub lives: u32
     pub radius: f32
     pub spread: f32
-    /// 1 = flies: cannons, flames and artillery can't reach it.
+    /// 1 = flies: cannons, flames and artillery can't reach it. 2 = swims: it takes the ways on water, and weapons treat it like one on the ground.
     pub fly: u32
     /// 1 = a boss: hard to slow or stop, and its health shows at the top of the screen.
     pub boss: u32
@@ -62,9 +62,14 @@ pub struct EnemyDef {
     pub jam_every: f32
     /// Turrets can't aim at it unless one stands closer than this, or something has just hit or chilled it. 0 = always seen.
     pub stealth: f32
+    /// 1 = the jamming is a gun: it silences only the closest turret, and no radar helps against it.
+    pub gun: u32
+    /// Out of every `dive_every` pixels of its way it travels `dive` under water, where `stealth` hides it. 0 = with stealth, hidden all the way.
+    pub dive: f32
+    pub dive_every: f32
 }
 
-/// A way across the map, on the ground or, with `air` 1, for aircraft. Roads can share stretches. Enemies use it from wave `wave` on.
+/// A way across the map, on the ground or, with `air` 1, for aircraft, or, with `air` 2, for ships. Roads can share stretches. Enemies use it from wave `wave` on.
 @derive(std.Json)
 pub struct Route { pub wave: u32, pub air: u32, pub px: Vec<f32>, pub py: Vec<f32> }
 

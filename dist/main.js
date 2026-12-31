@@ -36,9 +36,13 @@ const ENEMIES = [
   { name: "Vehicul de bruiaj", tip: "Oprește turelele din jur câteva secunde. Lovește-l de departe." },
   { name: "Transportor blindat", tip: "Când e distrus, ies soldați din el." },
   { name: "Tanc fantomă", tip: "Nu se vede până nu ajunge lângă o turelă. Criogenul și exploziile îl dau de gol." },
+  { name: "Șalupe", tip: "Rapide, vin în grup pe apă. Ce lovește la sol le lovește și pe ele." },
+  { name: "Submarin", tip: "Coboară și iese din nou la suprafață. Sub apă îl vede doar radarul, dar minele și exploziile îl lovesc." },
+  { name: "Distrugător", tip: "Blindat. Tunul lui scoate din luptă, pentru câteva secunde, cea mai apropiată turelă." },
+  { name: "Portavionul", tip: "Boss pe apă. Lansează drone. Pune și antiaeriene lângă mal." },
 ];
-const isBoss = k => k >= 6 && k <= 8, INSANE = 3;
-const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian", "nimic", "terestru și aerian", "nimic", "terestru", "terestru și aerian"], AIRBORNE = [3, 8, 9];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly
+const isBoss = k => k >= 6 && k <= 8 || k === 16, INSANE = 3;
+const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian", "nimic", "terestru și aerian", "nimic", "terestru", "terestru și aerian"], AIRBORNE = [3, 8, 9], AFLOAT = [13, 14, 15, 16];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly and which swim
 const KEYS = "123456789qergy", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
 const weapon = at => TURRETS.find(t => t.at === at);
 const HUD = 48, SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
@@ -64,7 +68,7 @@ async function open() {
 /** Wave `n`, from 1: how many of each kind. In the endless mode the module makes up the ones past the map's own. */
 function wavePlan(n) { const sum = new Map(), c = game.td_plan(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 2); for (let i = 0; i < c; i++) sum.set(f[i * 2], (sum.get(f[i * 2]) ?? 0) + f[i * 2 + 1]); return sum; }
 function entriesOf(n) { const c = game.td_entries(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 3); return Array.from({ length: c }, (_, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]]); }
-/** What wave `n` sends along each of the level's routes: 0 nothing, 1 ground, 2 air, 3 a boss. */
+/** What wave `n` sends along each of the level's routes: 0 nothing, 1 ground, 2 air, 3 a boss, 4 water. */
 function waysOf(n) { const c = game.td_ways(handle, n, smallPtr, SMALL); return [...floats(smallPtr, c)]; }
 const floats = (p, n) => new Float32Array(game.memory.buffer, p, n);   // memory can grow, so never keep a view
 
@@ -447,7 +451,7 @@ function hud() {
 }
 
 // ---- the small map, for the maps that don't fit on screen ----
-const mini = $("mini"), pen = mini.getContext("2d"), INKS = ["#ffc44d", "#ff3b22", "#ff8fe0", "#ff3b22", "#ff3b2288"], WAYS = ["", "#ffa829", "#52c7ff", "#ff3329"]; let thumb, miniAt = 0;
+const mini = $("mini"), pen = mini.getContext("2d"), INKS = ["#ffc44d", "#ff3b22", "#ff8fe0", "#ff3b22", "#ff3b2288"], WAYS = ["", "#ffa829", "#52c7ff", "#ff3329", "#33ffa0"]; let thumb, miniAt = 0;
 function smallMap() {
   box.hidden = LEVEL.w <= 2000; if (box.hidden) return; dockMini();
   mini.width = 480; mini.height = Math.round(480 * LEVEL.h / LEVEL.w); thumb = new Image(); thumb.src = pictures(MAPS[current].id).thumb;
@@ -474,7 +478,7 @@ function drawMini(now) {
   const k = mini.width / LEVEL.w; pen.globalAlpha = 1; if (thumb.complete && thumb.naturalWidth) pen.drawImage(thumb, 0, 0, mini.width, mini.height); pen.fillStyle = "#0005"; pen.fillRect(0, 0, mini.width, mini.height);
   using.map((what, i) => [what, i]).sort((a, b) => a[0] - b[0]).forEach(([what, i]) => {   // the roads and lanes of the coming wave, a boss on top
     if (!what) return; const { px, py, air } = LEVEL.routes[i]; pen.beginPath(); px.forEach((x, j) => pen.lineTo(x * k, py[j] * k)); pen.lineJoin = "round";
-    pen.setLineDash(air ? [10, 7] : []); pen.strokeStyle = "#000a"; pen.lineWidth = 7; pen.stroke(); pen.strokeStyle = WAYS[what]; pen.lineWidth = 4; pen.stroke();
+    pen.setLineDash(air === 1 ? [10, 7] : []); pen.strokeStyle = "#000a"; pen.lineWidth = 7; pen.stroke(); pen.strokeStyle = WAYS[what]; pen.lineWidth = 4; pen.stroke();
   }); pen.setLineDash([]);
   const n = game.td_radar(handle, radarPtr, RADAR), dots = floats(radarPtr, n * 3);
   for (let i = 0; i < n; i++) { const what = dots[i * 3 + 2], r = [5, 4, 5, 10, 4][what]; pen.fillStyle = "#000"; pen.fillRect(dots[i * 3] * k - r / 2 - 1, dots[i * 3 + 1] * k - r / 2 - 1, r + 2, r + 2); pen.fillStyle = INKS[what]; pen.fillRect(dots[i * 3] * k - r / 2, dots[i * 3 + 1] * k - r / 2, r, r); }
@@ -491,7 +495,7 @@ function foresee(i) {
   const sum = wavePlan(i + 1);
   $("coming").replaceChildren(...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
     const el = document.createElement("span"), img = new Image(), b = document.createElement("b"); img.src = `art/enemy-${k}.webp`; img.alt = ENEMIES[k].name; b.textContent = isBoss(k) ? (n > 1 ? `${n} boși` : "Boss") : n;
-    game.td_foe(handle, k, i + 1, smallPtr, 3); const [hp, shield, armor] = floats(smallPtr, 3); el.title = `${ENEMIES[k].name}. Viață ${count(Math.round(hp))}${shield ? `, scut ${count(Math.round(shield))}` : ""}, blindaj ${armor.toFixed(1).replace(".", ",")}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.append(img, b); return el;
+    game.td_foe(handle, k, i + 1, smallPtr, 3); const [hp, shield, armor] = floats(smallPtr, 3); el.title = `${ENEMIES[k].name}. Viață ${count(Math.round(hp))}${shield ? `, scut ${count(Math.round(shield))}` : ""}, blindaj ${armor.toFixed(1).replace(".", ",")}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.classList.toggle("sea", AFLOAT.includes(k)); el.append(img, b); return el;
   }));
 }
 
@@ -514,7 +518,7 @@ const arrows = [$("from")]; let ins = [], insFor = "", using = [], told = "";
 /** Before the first wave and while the match is paused, every way of the whole match shows, with the wave it is first used in. */
 function survey() {
   const c = game.td_survey(handle, smallPtr, SMALL), f = [...floats(smallPtr, c * 4)], all = LEVEL.routes.map(() => 0);
-  for (let n = 1; n <= LEVEL.waves.length + (playedAt === INSANE ? 6 : 0); n++) waysOf(n).forEach((u, r) => { if (u) all[r] = LEVEL.routes[r].air ? 2 : 1; });
+  for (let n = 1; n <= LEVEL.waves.length + (playedAt === INSANE ? 6 : 0); n++) waysOf(n).forEach((u, r) => { if (u) all[r] = [1, 2, 4][LEVEL.routes[r].air]; });
   return [Array.from({ length: c }, (_, i) => f.slice(i * 4, i * 4 + 4)), all];
 }
 function pointAt(n) {
@@ -524,17 +528,19 @@ function pointAt(n) {
     insFor = key; if (scouting) [ins, using] = survey(); else ins = n ? entriesOf(n) : [];
     while (arrows.length < ins.length) { const el = arrows[0].cloneNode(true); el.removeAttribute("id"); el.classList.add("from"); $("stage").append(el); arrows.push(el); }
     if (!scouting) using = n ? waysOf(n) : [];
-    const lane = m => waysOf(m).some((u, r) => u && LEVEL.routes[r].air), fresh = air => LEVEL.routes.some((r, i) => r.wave === n && r.air === air && using[i]);
+    const lane = (m, on) => waysOf(m).some((u, r) => u && LEVEL.routes[r].air === on), first = on => lane(n, on) && !Array.from({ length: n - 1 }, (_, i) => i + 1).some(m => lane(m, on)), fresh = air => LEVEL.routes.some((r, i) => r.wave === n && r.air === air && using[i]);
     if (scouting || !n || told === key) { /* nothing new to say */ }
-    else if (lane(n) && !Array.from({ length: n - 1 }, (_, i) => i + 1).some(lane)) say("Valul următor vine pe sus, pe traseul albastru. Pregătește antiaeriene, laser, Tesla sau rachete.", 9000);
+    else if (first(2)) say("Vin nave, pe traseul verde de pe apă. Apără malurile: ce lovește la sol lovește și pe apă.", 9000);
+    else if (first(1)) say("Valul următor vine pe sus, pe traseul albastru. Pregătește antiaeriene, laser, Tesla sau rachete.", 9000);
     else if (n > 1 && fresh(0)) say("S-a deschis un drum nou. Inamicii terestri se împart.", 6500);
+    else if (n > 1 && fresh(2)) say("Navele vin acum și pe o rută nouă.", 6500);
     else if (n > 1 && fresh(1)) say("Aeronavele vin acum și dintr-o direcție nouă.", 6500);
     if (!scouting && n) told = key;
   }
   arrows.forEach((el, i) => {
     const [x, y] = ins[i] ? camera.toScreen(...ins[i]) : [0, 0], out = ins[i] && playing && !over && (x < -20 || y < -20 || x > camera.w + 20 || y > camera.h + 20);
     const here = scouting && ins[i] && !out; el.classList.toggle("here", !!here); el.hidden = !out && !here; if (el.hidden) return;
-    const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, scouting ? `${what === 2 ? "Pe sus" : "Pe sol"}, din valul ${ins[i][3]}` : what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : "De aici vin pe sol");
+    const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, scouting ? `${what === 2 ? "Pe sus" : what === 4 ? "Pe apă" : "Pe sol"}, din valul ${ins[i][3]}` : what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : what === 4 ? "De aici vin nave" : "De aici vin pe sol");
     const u = parseFloat(getComputedStyle(el).fontSize), w = el.offsetWidth / 2, h = el.offsetHeight / 2, px = Math.min(Math.max(x, w + u), camera.w - w - u); let py = Math.min(Math.max(y, h + u * 4.5), camera.h - h - u * 6);
     const low = $("coming").getBoundingClientRect().top - view.getBoundingClientRect().top - h - 6; if (low > 0 && px + w > camera.w - $("coming").offsetWidth - u && py > low) py = low;   // clear of the buttons and of the small map
     for (const it of [box, $("stats")]) if (!it.hidden) { const r = it.getBoundingClientRect(), s = view.getBoundingClientRect(), up = r.top - s.top - h - 6, down = r.bottom - s.top + h + 6; if (px - w < r.right - s.left && px + w > r.left - s.left && py > up && py < down) py = r.top - s.top > camera.h / 2 ? up : down; }

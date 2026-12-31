@@ -1,23 +1,25 @@
 // Plays whole matches without a browser and prints how each simple strategy ends.
-// usage: [ABILITATI=1] node tools/bot.mjs [harta1 ... harta6] [0 usor | 1 normal | 2 greu | 3 insane] [3,5,7]
+// usage: [ABILITATI=1] node tools/bot.mjs [harta1 ... harta10] [0 usor | 1 normal | 2 greu | 3 insane] [3,5,7]
 import fs from "node:fs";
 import { levelJson } from "./level.mjs"; import { WORKSHOP } from "../web/campanie.js";
 const powers = +(process.env.ABILITATI ?? 0);   // ABILITATI=1: uses the powers as soon as they help
 const bought = +(process.env.ATELIER ?? 0);   // ATELIER=3: with every campaign upgrade at step 3
 const mod = await WebAssembly.compile(fs.readFileSync("dist/td.wasm"));
-const maps = process.argv[2] ? [process.argv[2]] : [1, 2, 3, 4, 5, 6].map(i => "harta" + i), hard = +(process.argv[3] ?? 1);
+const maps = process.argv[2] ? [process.argv[2]] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => "harta" + i), hard = +(process.argv[3] ?? 1);
 const road = (L, only) => { const o = []; for (const R of only) { for (let i = 0; i + 1 < R.px.length; i++) for (let k = 0; k < 24; k++) { const c = P => { const a = P[Math.max(i - 1, 0)], b = P[i], d = P[i + 1], e = P[Math.min(i + 2, P.length - 1)], t = k / 24; return .5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t ** 3); }; o.push([c(R.px), c(R.py)]); } } const hid = []; for (const t of L.tunnels) { const at = (x, y) => o.reduce((m, p, i) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(o[m][0] - x, o[m][1] - y) ? i : m, 0), a = at(t.x, t.y), b = at(t.tx, t.ty); hid.push([a, b]); } return o.filter((_, i) => !hid.some(([a, b]) => i >= a && i < b)); };
 async function play(name, plan, map) {
   const L = levelJson(map); if (bought) WORKSHOP.forEach(u => u.apply(L, bought));
-  const R = road(L, L.routes.filter(r => !r.air)), A = road({ ...L, tunnels: [] }, L.routes.filter(r => r.air)), e = (await WebAssembly.instantiate(mod, {})).exports; e.__wasm_call_ctors?.();
+  const R = road(L, L.routes.filter(r => r.air !== 1)), A = road({ ...L, tunnels: [] }, L.routes.filter(r => r.air === 1)), e = (await WebAssembly.instantiate(mod, {})).exports; e.__wasm_call_ctors?.();
   const bytes = new TextEncoder().encode(JSON.stringify(L)), p = e.blood_alloc(bytes.length, 16) >>> 0;
   new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
   const h = e.td_open(p, bytes.length, hard); if (!h) throw new Error("level rejected");
   const hp = e.blood_alloc(192, 16) >>> 0, dp = e.blood_alloc(8000 * 48, 16) >>> 0, cp = e.blood_alloc(24, 16) >>> 0, rp = e.blood_alloc(2100 * 4, 16) >>> 0; const used = [0, 0, 0];
   const hud = () => { e.td_hud(h, hp, 48); return new Float32Array(e.memory.buffer, hp, 48); };
   // spots that watch the most road first, away from the exit's last stretch
-  const spots = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = R.filter(q => Math.hypot(q[0] - x, q[1] - y) < 185).length / R.length; if (n > 0) spots.push([x, y, n]); }
-  spots.sort((a, b) => b[2] - a[2]);
+  const wet = L.routes.some(r => r.air === 2) && road(L, L.routes.filter(r => r.air === 2)), dry = road(L, L.routes.filter(r => r.air === 0)); let turn = 0;   // where there are ships, every other turret goes by the water
+  if (wet) { const first = plan.filter(([a]) => a === "b").slice(0, 8); plan = [...first, ...plan.filter(q => !first.includes(q))]; }   // two fronts need more turrets before better ones
+  const watch = R => { const spots = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = R.filter(q => Math.hypot(q[0] - x, q[1] - y) < 185).length / R.length; if (n > 0) spots.push([x, y, n]); } return spots.sort((a, b) => b[2] - a[2]); };
+  const spots = watch(wet ? dry : R), shore = wet ? watch(wet) : spots;
   // the anti-aircraft guns stand where they see the most of both lanes
   const high = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = A.filter(q => Math.hypot(q[0] - x, q[1] - y) < 280).length; if (n > 0) high.push([x, y, n]); } high.sort((a, b) => b[2] - a[2]);
   const built = []; let i = 0, ticks = 0, slow = 0, sprites = 0, prev = 0; const lives = [];
@@ -25,7 +27,7 @@ async function play(name, plan, map) {
     let s = hud(); if (s[4] >= 2) break;
     if (ticks % 30 === 0 && i < plan.length) {
       const [act, k, way] = plan[i];
-      if (act === "b") { const from = k === 8 ? high : spots; let r = 1; while (r === 1 && from.length) { r = e.td_build(h, k, from[0][0], from[0][1]); if (r === 0) built.push(from.shift()); else if (r === 1) from.shift(); } if (r === 0 || !from.length) i++; }
+      if (act === "b") { const from = k === 8 ? high : turn++ % 2 ? shore : spots; let r = 1; while (r === 1 && from.length) { r = e.td_build(h, k, from[0][0], from[0][1]); if (r === 0) built.push(from.shift()); else if (r === 1) from.shift(); } if (r === 0 || !from.length) i++; }
       else if (!built[k]) i++;
       else { e.td_select(h, built[k][0], built[k][1]); const r = e.td_upgrade(h, way); if (r < 2) i++; }
     }

@@ -26,6 +26,7 @@ const S_NEW: u32 = 79    // the drone and the kinds after it
 const S_FLAK: u32 = 83
 const S_THIRD: u32 = 89  // third directions, two heads for each of the first nine weapons
 const S_LATE: u32 = 107   // the radar and the weapons after it, eight heads each
+const S_NAVY: u32 = 150   // the boat, the submarine, the destroyer and the aircraft carrier
 const S_CRAFT: u32 = 147  // the drones of a hangar: plain, bomber, interceptor
 
 const PLAIN: f32 = 0.0
@@ -86,7 +87,7 @@ fn head_sprite(kind: u32, v: u64) -> u32 {
     (if kind == FLAK { S_FLAK } else { S_HEAD + kind * 6 }) + m
 }
 
-fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else { 88.0 } }
+fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else if kind == 12 { 88.0 } else if kind == 13 { 76.0 } else if kind == 14 { 112.0 } else if kind == 15 { 156.0 } else { 250.0 } }
 
 /// The length of a life bar says how much life it stands for.
 fn bar_size(w: World, kind: u32) -> f32 { std.f32.clamp(6.0 + 1.85 * std.f32.sqrt(w.level.enemies[kind.to_u64()].hp), 16.0, 124.0) }
@@ -95,7 +96,8 @@ fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
     let cold = if e.stun > 0.0 && e.slow < 1.0 { Ink { r: 0.75, g: 1.25, b: 1.7, a: 1.0 } } else if e.slow < 1.0 { Ink { r: 0.62, g: 0.86, b: 1.25, a: 1.0 } } else { WHITE }
     let lift: f32 = if e.kind == 0 { 1.45 } else { 1.0 }   // men are tiny: lift them off the asphalt
     let ink = Ink { r: cold.r * lift + e.hit * 0.5, g: cold.g * lift + e.hit * 0.35, b: cold.b * lift + e.hit * 0.2, a: if e.veiled { 0.22 } else { 1.0 } }
-    let sprite = if e.kind == 0 { S_SOLDIER + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else if e.kind == 1 { S_BUGGY } else if e.kind == 2 { S_TANK } else if e.kind < 9 { S_HELI + e.kind - 3 } else { S_NEW + e.kind - 9 }
+    if e.kind > 12 { wake(mut p, mut out, w, e) }
+    let sprite = if e.kind == 0 { S_SOLDIER + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else if e.kind == 1 { S_BUGGY } else if e.kind == 2 { S_TANK } else if e.kind < 9 { S_HELI + e.kind - 3 } else if e.kind < 13 { S_NEW + e.kind - 9 } else { S_NAVY + e.kind - 13 }
     let size = enemy_size(e.kind)
     let air = w.level.enemies[e.kind.to_u64()].fly == 1
     // a shadow far from the body is what says "in the air"
@@ -109,6 +111,22 @@ fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
         rotor(mut p, mut out, e.x + c * 8.0 - s * 57.0, e.y + s * 8.0 + c * 57.0, 96.0, spin)
         rotor(mut p, mut out, e.x + c * 8.0 + s * 57.0, e.y + s * 8.0 - c * 57.0, 96.0, 1.0 - spin)
     }
+}
+
+/// Foam at the bow and a widening trail behind a ship. One under water leaves only a trace.
+fn wake(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
+    let (s, c) = std.f32.sin_cos(e.angle)
+    let size = enemy_size(e.kind)
+    let strong: f32 = (if e.veiled { 0.12 } else { 0.62 }) * (if e.stun > 0.0 { 0.3 } else { 1.0 })
+    for k in 0..5u32 {
+        let back = size * (0.30 + 0.24 * k.to_f32()) + std.f32.sin(w.time * 5.0 + k.to_f32() * 2.0) * 2.0
+        let wide = size * (0.22 + 0.10 * k.to_f32())
+        for side in 0..2u32 {
+            let off = (side.to_f32() * 2.0 - 1.0) * size * (0.07 + 0.045 * k.to_f32())
+            p.put(mut out, S_GLOW, e.x - c * back - s * off, e.y - s * back + c * off, size * 0.34, wide * 0.55, e.angle, Ink { r: 0.8, g: 0.93, b: 0.95, a: strong * (1.0 - 0.18 * k.to_f32()) }, 0.0, PLAIN)
+        }
+    }
+    p.put(mut out, S_GLOW, e.x + c * size * 0.34, e.y + s * size * 0.34, size * 0.34, size * 0.30, e.angle, Ink { r: 0.85, g: 0.96, b: 0.98, a: strong }, 0.0, PLAIN)
 }
 
 fn rotor(mut p: Pen, mut out: [f32], x: f32, y: f32, size: f32, rot: f32) {
@@ -166,7 +184,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     for i in 0..w.patches.len() { patch(mut p, mut out, w.patches[i], w.time) }
     route(mut p, mut out, w, false)
     bases(mut p, mut out, w, false)
-    for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly == 0 { enemy(mut p, mut out, w, w.enemies[i]) } }
+    for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly != 1 { enemy(mut p, mut out, w, w.enemies[i]) } }
     heads(mut p, mut out, w, false)
     for i in 0..w.shells.len() {
         let s = w.shells[i]
@@ -255,9 +273,9 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
 /// The first wave that still has to come: its ways are the ones worth showing.
 fn upcoming(w: World) -> u32 { if w.state == PLAYING && w.countdown <= 0.0 && w.rest <= 0.0 { w.wave } else { w.wave + 1 } }
 
-/// Orange for what drives or walks, blue for what flies, red for a boss.
+/// Orange for what drives or walks, blue for what flies, green for ships, red for a boss.
 fn way_ink(what: u32, a: f32) -> Ink {
-    if what == WITH_BOSS { Ink { r: 1.0, g: 0.2, b: 0.16, a } } else if what == AIR { Ink { r: 0.32, g: 0.78, b: 1.0, a } } else { Ink { r: 1.0, g: 0.66, b: 0.16, a } }
+    if what == WITH_BOSS { Ink { r: 1.0, g: 0.2, b: 0.16, a } } else if what == AIR { Ink { r: 0.32, g: 0.78, b: 1.0, a } } else if what == NAVAL { Ink { r: 0.2, g: 1.0, b: 0.62, a } } else { Ink { r: 1.0, g: 0.66, b: 0.16, a } }
 }
 
 /// How clearly the ways are marked: fully while a wave is announced and for a moment after it has started, then they fade to a trace or to nothing.
@@ -301,7 +319,7 @@ fn route(mut p: Pen, mut out: [f32], w: World, air: bool) {
 /// What the coming wave sends along the stretch of road at `q`, counting every way that shares it: a boss wins.
 fn gravest(w: World, using: Vec<u32>, r: u64, q: Pose) -> u32 {
     let what = using[r]
-    for k in r + 1..w.ways.len() { if using[k] > what && !w.ways[k].air && road_distance(w.ways[k].path, q.x, q.y) < 30.0 { what = using[k] } }
+    for k in r + 1..w.ways.len() { if using[k] == WITH_BOSS && !w.ways[k].air && road_distance(w.ways[k].path, q.x, q.y) < 30.0 { what = using[k] } }
     what
 }
 

@@ -40,6 +40,15 @@ const E_DRONE: u32 = 9
 const E_JAMMER: u32 = 10
 const E_APC: u32 = 11
 const E_GHOST: u32 = 12
+const E_BOAT: u32 = 13
+const E_SUB: u32 = 14
+const E_DESTROYER: u32 = 15
+const E_FLATTOP: u32 = 16
+
+// What an enemy moves on, and what a way is made of: `fly` in EnemyDef and `air` in Route.
+const ON_LAND: u32 = 0
+const IN_AIR: u32 = 1
+const ON_WATER: u32 = 2
 
 pub const NONE: u32 = 4294967295
 
@@ -213,6 +222,7 @@ pub struct Way {
     pub lead: f32
     pub wave: u32
     pub air: bool
+    pub water: bool
 }
 
 /// What a wave sends along a way.
@@ -220,6 +230,7 @@ pub const IDLE: u32 = 0
 pub const GROUND: u32 = 1
 pub const AIR: u32 = 2
 pub const WITH_BOSS: u32 = 3
+pub const NAVAL: u32 = 4
 
 pub struct World {
     pub level: Level
@@ -279,7 +290,7 @@ pub struct World {
     pub ghost_y: f32
     /// Shows every way of the whole match, not only those of the coming wave.
     pub scout: bool
-    /// For each way: what the match ever sends along it, GROUND, AIR or IDLE, and the first wave that does.
+    /// For each way: what the match ever sends along it, GROUND, AIR, NAVAL or IDLE, and the first wave that does.
     pub all_use: Vec<u32>
     pub first_use: Vec<u32>
 }
@@ -296,11 +307,11 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
         let tunnels: Vec<Span> = []
         for i in 0..level.tunnels.len() {   // only the tunnels this way goes through
             let t = level.tunnels[i]
-            if level.routes[r].air == 1 || road_distance(path, t.x, t.y) > 30.0 || road_distance(path, t.tx, t.ty) > 30.0 { continue }
+            if level.routes[r].air != ON_LAND || road_distance(path, t.x, t.y) > 30.0 || road_distance(path, t.tx, t.ty) > 30.0 { continue }
             tunnels.push(Span { from: along(path, t.x, t.y), to: along(path, t.tx, t.ty) })
         }
         longest = std.f32.max(longest, path.length)
-        ways.push(Way { path: move path, entry, tunnels: move tunnels, lead: 0.0, wave: level.routes[r].wave, air: level.routes[r].air == 1 })
+        ways.push(Way { path: move path, entry, tunnels: move tunnels, lead: 0.0, wave: level.routes[r].wave, air: level.routes[r].air == IN_AIR, water: level.routes[r].air == ON_WATER })
     }
     for r in 0..ways.len() { ways[r].lead = longest - ways[r].path.length }
     let lives = level.lives
@@ -324,7 +335,7 @@ fn survey(mut w: World) {
         let using = way_use(w, k)
         for r in 0..n {
             if using[r] == IDLE || w.all_use[r] != IDLE { continue }
-            w.all_use[r] = if w.ways[r].air { AIR } else { GROUND }
+            w.all_use[r] = if w.ways[r].air { AIR } else if w.ways[r].water { NAVAL } else { GROUND }
             w.first_use[r] = k
         }
     }
@@ -581,6 +592,12 @@ pub fn wave_plan(w: World, n: u32) -> Vec<Group> {
         crowd(mut out, E_TANK, 4, 3.0, 5.0, more)
         crowd(mut out, E_SOLDIER, 30, 0.35, 8.0, more)
     }
+    if has_way(w, n, ON_WATER) {   // where there is water, ships come along
+        if mix == 0 { out.push(Group { kind: E_FLATTOP, count: 1, gap: 1.0, start: 12.0 }) }
+        else if mix % 3 == 1 { crowd(mut out, E_BOAT, 14, 0.8, 6.0, more) }
+        else if mix % 3 == 2 { crowd(mut out, E_SUB, 5, 2.6, 6.0, more) }
+        else { crowd(mut out, E_DESTROYER, 3, 5.0, 6.0, more) }
+    }
     move out
 }
 
@@ -588,11 +605,13 @@ fn crowd(mut out: Vec<Group>, kind: u32, count: u32, gap: f32, start: f32, more:
     out.push(Group { kind, count: std.num.min((count.to_f32() * more).to_u32(), 90), gap: gap / more, start })
 }
 
-/// True for the ways that wave `n` can use for this kind of enemy. A map without air lanes sends its aircraft along the roads.
-fn open_to(w: World, r: u64, n: u32, air: bool) -> bool { w.ways[r].wave <= n && w.ways[r].air == (air && has_air(w, n)) }
+fn medium(way: Way) -> u32 { if way.air { IN_AIR } else if way.water { ON_WATER } else { ON_LAND } }
 
-fn has_air(w: World, n: u32) -> bool {
-    for r in 0..w.ways.len() { if w.ways[r].air && w.ways[r].wave <= n { return true } }
+/// True for the ways that wave `n` can use for enemies that move on `on`. A map without air lanes or water sends them along the roads.
+fn open_to(w: World, r: u64, n: u32, on: u32) -> bool { w.ways[r].wave <= n && medium(w.ways[r]) == (if has_way(w, n, on) { on } else { ON_LAND }) }
+
+fn has_way(w: World, n: u32, on: u32) -> bool {
+    for r in 0..w.ways.len() { if medium(w.ways[r]) == on && w.ways[r].wave <= n { return true } }
     false
 }
 
@@ -602,22 +621,22 @@ pub fn way_use(w: World, n: u32) -> Vec<u32> {
     let plan = wave_plan(w, n)
     for g in 0..plan.len() {
         let k = plan[g].kind.to_u64()
-        let what = if w.level.enemies[k].boss == 1 { WITH_BOSS } else if w.level.enemies[k].fly == 1 { AIR } else { GROUND }
+        let what = if w.level.enemies[k].boss == 1 { WITH_BOSS } else if w.level.enemies[k].fly == IN_AIR { AIR } else { GROUND }
         for m in 0..std.num.min(plan[g].count, w.ways.len().to_u32()) {
-            let r = way_for(w, n, g.to_u32(), m, w.level.enemies[k].fly == 1).to_u64()
-            use_[r] = std.num.max(use_[r], what)
+            let r = way_for(w, n, g.to_u32(), m, w.level.enemies[k].fly).to_u64()
+            if use_[r] == IDLE || what == WITH_BOSS { use_[r] = if what == GROUND && w.ways[r].water { NAVAL } else { what } }
         }
     }
     move use_
 }
 
 /// Which way unit `m` of group `g` of wave `n` takes: in turn over the ways that are open to it.
-fn way_for(w: World, n: u32, g: u32, m: u32, air: bool) -> u32 {
+fn way_for(w: World, n: u32, g: u32, m: u32, on: u32) -> u32 {
     let open: u32 = 0
-    for r in 0..w.ways.len() { if open_to(w, r, n, air) { open += 1 } }
+    for r in 0..w.ways.len() { if open_to(w, r, n, on) { open += 1 } }
     let nth = (g + m + n) % std.num.max(open, 1)
     for r in 0..w.ways.len() {
-        if !open_to(w, r, n, air) { continue }
+        if !open_to(w, r, n, on) { continue }
         if nth == 0 { return r.to_u32() }
         nth -= 1
     }
@@ -642,7 +661,7 @@ fn step_waves(mut w: World) {
     for g in 0..w.spawned.len() {
         let q = w.plan[g]
         if w.spawned[g] < q.count && w.wave_time >= q.start + q.gap * w.spawned[g].to_f32() {
-            let route = way_for(w, w.wave, g.to_u32(), w.spawned[g], w.level.enemies[q.kind.to_u64()].fly == 1)
+            let route = way_for(w, w.wave, g.to_u32(), w.spawned[g], w.level.enemies[q.kind.to_u64()].fly)
             w.spawned[g] += 1
             spawn(mut w, q.kind, route, 0.0, false)
         }
@@ -699,11 +718,11 @@ fn move_enemies(mut w: World) {
         e.x = p.x - p.dy * e.lane
         e.y = p.y + p.dx * e.lane
         e.angle = std.f32.atan2(p.dy, p.dx)
-        e.under = w.level.enemies[k].fly == 0 && covered(w, r, e.dist)
+        e.under = w.level.enemies[k].fly == ON_LAND && covered(w, r, e.dist)
         if w.level.enemies[k].stealth > 0.0 {
             e.seen = std.f32.max(e.seen - DT, 0.0)
             if e.hit > 0.0 || e.slow < 1.0 || e.burn_left > 0.0 || spotted(w, e, w.level.enemies[k].stealth) { e.seen = 1.5 }
-            e.veiled = e.seen <= 0.0
+            e.veiled = e.seen <= 0.0 && below(w.level.enemies[k], e.dist)
         }
         w.enemies[i] = e
         if e.dist >= w.ways[r].path.length {
@@ -715,6 +734,9 @@ fn move_enemies(mut w: World) {
         } else { i += 1 }
     }
 }
+
+/// True where one that dives is under water. What hides some other way is always hidden.
+fn below(d: EnemyDef, dist: f32) -> bool { d.dive <= 0.0 || dist % d.dive_every > d.dive_every - d.dive }
 
 /// True where the road runs inside a mountain. The portals' roofs already hide a little more.
 pub fn covered(w: World, r: u64, d: f32) -> bool {
@@ -760,6 +782,7 @@ fn step_powers(mut w: World) {
 fn jam(mut w: World, i: u64) {
     let e = w.enemies[i]
     let k = e.kind.to_u64()
+    if w.level.enemies[k].gun == 1 { shell_turret(mut w, e); return }
     let any = false
     for j in 0..w.towers.len() {
         let t = w.towers[j]
@@ -774,6 +797,26 @@ fn jam(mut w: World, i: u64) {
     if !any { return }
     w.fx.ring(e.x, e.y, w.level.enemies[k].reach, 0.75, 0.45, 1.0)
     hear(mut w, SND_JAM, e.x, e.y)
+}
+
+/// A ship's gun knocks out the closest turret for a while.
+fn shell_turret(mut w: World, e: Enemy) {
+    let k = e.kind.to_u64()
+    let near = w.level.enemies[k].reach
+    let hit: u64 = w.towers.len()
+    for j in 0..w.towers.len() {
+        let d = std.f32.hypot(w.towers[j].x - e.x, w.towers[j].y - e.y)
+        if d <= near && !w.towers[j].raising { near = d; hit = j }
+    }
+    if hit == w.towers.len() { return }
+    let t = w.towers[hit]
+    t.jam = w.level.enemies[k].jam
+    t.heat = 0.0
+    w.towers[hit] = t
+    let (s, c) = std.f32.sin_cos(std.f32.atan2(t.y - e.y, t.x - e.x))
+    w.fx.muzzle(e.x + c * 40.0, e.y + s * 40.0, std.f32.atan2(t.y - e.y, t.x - e.x))
+    w.fx.blast(t.x, t.y, 0.55)
+    hear(mut w, SND_BOOM, t.x, t.y)
 }
 
 fn repair(mut w: World, i: u64) {
@@ -868,7 +911,7 @@ fn bury_dead(mut w: World) {
         w.kills += 1
         for k in 0..w.tally.len() { if w.tally[k].id == e.hit_by { w.tally[k].kills += 1; break } }
         w.points += worth * 10
-        w.fx.death(e.kind, e.x, e.y)
+        w.fx.death(e.kind, e.x, e.y, w.level.enemies[e.kind.to_u64()].fly == ON_WATER && w.ways[e.route.to_u64()].water)
         if e.kind > 0 { hear(mut w, if e.kind == 1 { SND_HIT } else { SND_BOOM }, e.x, e.y) }
         drop_enemy(mut w, i)
         let k = e.kind.to_u64()

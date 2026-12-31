@@ -157,7 +157,7 @@ pub fn td_foe(h: u64, kind: u32, n: u32, mut out: [f32]) -> bool {
     true
 }
 
-/// Where wave `n` comes onto the map, as (x, y, what) triples: 1 ground, 2 air, 3 a boss. Returns how many.
+/// Where wave `n` comes onto the map, as (x, y, what) triples: 1 ground, 2 air, 3 a boss, 4 ships. Returns how many.
 @export("td_entries")
 pub fn td_entries(h: u64, n: u32, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
@@ -175,7 +175,7 @@ pub fn td_entries(h: u64, n: u32, mut out: [f32]) -> u32 {
     k.to_u32()
 }
 
-/// What wave `n` sends along each way, in the order of the level's `routes`: 0 nothing, 1 ground, 2 air, 3 a boss. Returns how many ways.
+/// What wave `n` sends along each way, in the order of the level's `routes`: 0 nothing, 1 ground, 2 air, 3 a boss, 4 ships. Returns how many ways.
 @export("td_ways")
 pub fn td_ways(h: u64, n: u32, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
@@ -194,7 +194,7 @@ pub fn td_scout(h: u64, on: u32) {
     w.scout = on == 1
 }
 
-/// Every place the match's enemies ever come in at, as (x, y, 1 ground or 2 air, first wave), and returns how many.
+/// Every place the match's enemies ever come in at, as (x, y, 1 ground, 2 air or 4 water, first wave), and returns how many.
 @export("td_survey")
 pub fn td_survey(h: u64, mut out: [f32]) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
