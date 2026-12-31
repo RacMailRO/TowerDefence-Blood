@@ -773,7 +773,7 @@ test "a mended base lives longer but earns no better medal" {
     assert use_power(mut w, MEND, 0.0, 0.0) == 2   // nothing to mend
     w.lives = 4
     assert use_power(mut w, MEND, 0.0, 0.0) == 0
-    assert w.lives == 5 && w.mended == 1 && w.charge[2] > 90.0
+    assert w.lives == 5 && w.mended == 1 && w.charge[2] > 130.0
     w.state = WON
     assert medal(w) == 2
 }

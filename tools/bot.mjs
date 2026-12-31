@@ -1,7 +1,8 @@
 // Plays whole matches without a browser and prints how each simple strategy ends.
-// usage: node tools/bot.mjs [harta1 ... harta5] [0 usor | 1 normal | 2 greu | 3 insane] [3,5,7]
+// usage: [ABILITATI=1] node tools/bot.mjs [harta1 ... harta6] [0 usor | 1 normal | 2 greu | 3 insane] [3,5,7]
 import fs from "node:fs";
 import { levelJson } from "./level.mjs"; import { WORKSHOP } from "../web/campanie.js";
+const powers = +(process.env.ABILITATI ?? 0);   // ABILITATI=1: uses the powers as soon as they help
 const bought = +(process.env.ATELIER ?? 0);   // ATELIER=3: with every campaign upgrade at step 3
 const mod = await WebAssembly.compile(fs.readFileSync("dist/td.wasm"));
 const maps = process.argv[2] ? [process.argv[2]] : [1, 2, 3, 4, 5, 6].map(i => "harta" + i), hard = +(process.argv[3] ?? 1);
@@ -12,7 +13,7 @@ async function play(name, plan, map) {
   const bytes = new TextEncoder().encode(JSON.stringify(L)), p = e.blood_alloc(bytes.length, 16) >>> 0;
   new Uint8Array(e.memory.buffer, p, bytes.length).set(bytes);
   const h = e.td_open(p, bytes.length, hard); if (!h) throw new Error("level rejected");
-  const hp = e.blood_alloc(192, 16) >>> 0, dp = e.blood_alloc(8000 * 48, 16) >>> 0;
+  const hp = e.blood_alloc(192, 16) >>> 0, dp = e.blood_alloc(8000 * 48, 16) >>> 0, cp = e.blood_alloc(24, 16) >>> 0, rp = e.blood_alloc(2100 * 4, 16) >>> 0; const used = [0, 0, 0];
   const hud = () => { e.td_hud(h, hp, 48); return new Float32Array(e.memory.buffer, hp, 48); };
   // spots that watch the most road first, away from the exit's last stretch
   const spots = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = R.filter(q => Math.hypot(q[0] - x, q[1] - y) < 185).length / R.length; if (n > 0) spots.push([x, y, n]); }
@@ -29,12 +30,19 @@ async function play(name, plan, map) {
       else { e.td_select(h, built[k][0], built[k][1]); const r = e.td_upgrade(h, way); if (r < 2) i++; }
     }
     if (ticks === 120) e.td_next_wave(h);
+    if (powers && ticks % 30 === 0 && s[4] === 1) {
+      e.td_charge(h, cp, 6); const left = [...new Float32Array(e.memory.buffer, cp, 6)], n = e.td_radar(h, rp, 2100), spots = [...new Float32Array(e.memory.buffer, rp, n * 3)], at = []; let foes = 0;   // what: 0 turret, 1 on the ground, 2 in the air, 3 boss, 4 in a tunnel
+      for (let k = 0; k < n; k++) { const what = spots[k * 3 + 2]; if (what) foes++; if (what === 1 || what === 3) at.push([spots[k * 3], spots[k * 3 + 1]]); }
+      if (at.length >= 6 && left[0] <= 0) { const crowd = p => at.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 130).length, best = at.reduce((a, b) => crowd(b) > crowd(a) ? b : a); if (e.td_power(h, 0, ...best) === 0) used[0]++; }
+      if (foes >= 10 && left[1] <= 0 && e.td_power(h, 1, 0, 0) === 0) used[1]++;
+      if (s[1] < L.lives && left[2] <= 0 && e.td_power(h, 2, 0, 0) === 0) used[2]++;
+    }
     const a = performance.now(); e.td_step(h, 1); slow = Math.max(slow, performance.now() - a); ticks++;
     if (ticks % 60 === 0) sprites = Math.max(sprites, e.td_draw(h, dp, 96000) >>> 16);
     s = hud(); if (s[2] !== prev) { lives.push(s[1]); prev = s[2]; }
   }
   const s = hud();
-  console.log(map, "UNGI"[hard], name.padEnd(23), ["?", "?", "WON ", "LOST"][s[4]], `wave ${s[2]}/${s[3]} lives ${s[1]} medal ${s[24]} score ${s[23]} clock ${s[25].toFixed(0)} money ${s[0]} ${(ticks / 60).toFixed(0)}s built ${built.length} plan ${i}/${plan.length} | ${lives.join(",")} | step ${slow.toFixed(1)}ms sprites ${sprites}`);
+  console.log(map, "UNGI"[hard], name.padEnd(23), ["?", "?", "WON ", "LOST"][s[4]], `wave ${s[2]}/${s[3]} lives ${s[1]} medal ${s[24]} score ${s[23]} clock ${s[25].toFixed(0)} money ${s[0]} ${(ticks / 60).toFixed(0)}s built ${built.length} plan ${i}/${plan.length}${powers ? ` powers ${used}` : ""} | ${lives.join(",")} | step ${slow.toFixed(1)}ms sprites ${sprites}`);
 }
 const b = k => ["b", k], u = (n, way = 1) => ["u", n, way], all = (n, k) => [...Array(n)].map(() => b(k));
 /** Places `kinds` (weapon, direction) in groups of four and takes each group to the top before the next. */
