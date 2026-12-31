@@ -255,7 +255,9 @@ pub fn td_free(h: u64, on: u32) {
 pub fn td_build(h: u64, kind: u32, x: f32, y: f32) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
     defer { std.hot.box_put<World>(h, move w) }
-    if kind == WALL { build_wall(mut w, x, y) } else { build(mut w, kind, x, y) }
+    let r = if kind == WALL { build_wall(mut w, x, y) } else { build(mut w, kind, x, y) }
+    refresh_field(mut w)
+    r
 }
 
 /// Shows a turret under the pointer; any `kind` that doesn't exist hides it.
@@ -295,8 +297,8 @@ pub fn td_wall(h: u64, mut out: [f32]) -> bool {
     defer { std.hot.box_put<World>(h, move w) }
     out[0] = -1.0
     out[11] = w.walls.len().to_f32()
-    out[12] = WALLS_MAX.to_f32()
-    out[13] = w.fallen.to_f32()
+    out[12] = (if w.level.open { FIELD_WALLS } else { WALLS_MAX }).to_f32()
+    out[13] = (w.fallen + w.lost).to_f32()
     out[14] = wall_cost(0).to_f32()
     let i = w.wall.to_u64()
     if i >= w.walls.len() { return true }
@@ -322,7 +324,9 @@ pub fn td_wall_work(h: u64, what: u32) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
     defer { std.hot.box_put<World>(h, move w) }
     let i = w.wall.to_u64()
-    work_wall(mut w, i, what)
+    let r = work_wall(mut w, i, what)
+    refresh_field(mut w)
+    r
 }
 
 /// `branch` 1 to 3 picks the direction when a turret goes from level 2 to 3.
@@ -339,7 +343,9 @@ pub fn td_sell(h: u64) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
     defer { std.hot.box_put<World>(h, move w) }
     let i = w.selected.to_u64()
-    sell(mut w, i)
+    let r = sell(mut w, i)
+    refresh_field(mut w)
+    r
 }
 
 @export("td_next_wave")
@@ -406,6 +412,48 @@ pub fn td_turret(h: u64, mut out: [f32]) -> bool {
     for k in 0..w.tally.len() { if w.tally[k].id == t.id { out[2] = w.tally[k].dealt; out[3] = w.tally[k].kills.to_f32() } }
     for m in 0..ORDERS { out[4 + m.to_u64()] = if takes_order(t, m) { 1.0 } else { 0.0 } }
     true
+}
+
+/// Strength of the selected turret on an open map: (left, full, coming from repairs, price of a repair, full strength of the next level). False elsewhere.
+@export("td_strength")
+pub fn td_strength(h: u64, mut out: [f32]) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    if !w.level.open || i >= w.towers.len() || out.len() < 5 { return false }
+    let t = w.towers[i]
+    out[0] = std.f32.max(t.hp, 0.0)
+    out[1] = tower_hp(t.level)
+    out[2] = t.due
+    out[3] = mend_cost(t).to_f32()
+    out[4] = if t.level < MAX_LEVEL { tower_hp(t.level + 1) } else { 0.0 }
+    true
+}
+
+/// The way that marchers take on an open map right now from the start of route `r`, as (x, y) pairs; returns how many.
+@export("td_way")
+pub fn td_way(h: u64, r: u32, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    if !w.level.open || r.to_u64() >= w.ways.len() { return 0 }
+    let end = w.ways[r.to_u64()].path.length
+    let k: u64 = 0
+    while k * 2 + 1 < out.len() && k.to_f32() * 45.0 < end + 45.0 {
+        let q = pose(w.ways[r.to_u64()].path, std.f32.min(k.to_f32() * 45.0, end))
+        out[k * 2] = q.x
+        out[k * 2 + 1] = q.y
+        k += 1
+    }
+    k.to_u32()
+}
+
+/// 0 = the selected turret is being repaired, 1 = nothing to repair, 2 = not enough money.
+@export("td_mend")
+pub fn td_mend(h: u64) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    mend_tower(mut w, i)
 }
 
 /// Tells the selected turret whom to shoot at first; 0 leaves it to the weapon.

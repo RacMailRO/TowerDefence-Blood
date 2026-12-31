@@ -98,6 +98,7 @@ fn gate_on(v: Way, x: f32, y: f32) -> f32 {
 
 /// Works out again where every barricade stands on every way.
 pub fn set_gates(mut w: World) {
+    w.field.stale = true
     let gates: Vec<f32> = []
     for i in 0..w.walls.len() { for r in 0..w.ways.len() { gates.push(gate_on(w.ways[r], w.walls[i].x, w.walls[i].y)) } }
     w.gates = move gates
@@ -105,6 +106,7 @@ pub fn set_gates(mut w: World) {
 
 /// The place on a road closest to a point. 0 = free, 1 = no road or no room there, 5 = there are enough barricades.
 pub fn wall_site(w: World, x: f32, y: f32) -> WallSite {
+    if w.level.open { return field_wall_site(w, x, y) }
     let site = WallSite { code: 1, x, y, angle: 0.0 }
     let near = w.level.road_half + 40.0
     for r in 0..w.ways.len() {
@@ -173,6 +175,7 @@ pub fn work_wall(mut w: World, i: u64, what: u32) -> u32 {
     }
     if w.state == READY { t.hp += t.due; t.due = 0.0 }
     w.walls[i] = t
+    w.field.stale = true
     hear(mut w, SND_WORK, t.x, t.y)
     0
 }
@@ -228,6 +231,7 @@ pub fn turn_off(w: World, mut e: Enemy, before: f32) {
 
 /// True if there is a way round the barricade: a fork before it.
 pub fn has_detour(w: World, i: u64) -> bool {
+    if w.level.open { return true }
     let n = w.ways.len()
     for k in 0..w.forks.len() {
         let f = w.forks[k]
