@@ -1,4 +1,4 @@
-import { WEATHER } from "./vreme.js";
+import { num } from "./numere.js"; import { WEATHER } from "./vreme.js";
 // The guide: what every weapon does, what it is good against and how it grows, and what every enemy is about.
 // How good each weapon is against each enemy comes from levels/note.json, measured with equal money by tools/note.mjs.
 const NOTES = {
@@ -48,7 +48,7 @@ const COSTS = ["Preț", "Durată", "Foc la", "Salvă la", "Puls la", "O mină la
 const size = v => { const n = (v ?? "").replace(/\.(?=\d{3})/g, "").replaceAll(",", ".").match(/\d+(\.\d+)?/g); return !v ? 0 : n ? +n.at(-1) : Infinity; };
 /** `facts(kind, def, variant, format)` gives the numbers of a weapon, as in the turret panel. `notes[weapon][enemy]` holds, for each direction, how tough enemies it holds, in powers of two. */
 export function createGuide(root, { turrets, enemies, hits, towers, foes, notes, facts }) {
-  const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), body = root.querySelector("#guide-body"), list = root.querySelector("#guide-list"), tip = root.querySelector("#guide-tip");
+  const f = (n, d = 0) => num(n, d), body = root.querySelector("#guide-body"), list = root.querySelector("#guide-list"), tip = root.querySelector("#guide-tip");
   const top = enemies.map((_, k) => Math.max(...Object.values(notes).flatMap(n => n[k])));
   /** 0 can't hit it, 1 to 5 by how far it is behind the best weapon against this enemy. */
   const rate = (at, k) => { const n = notes[at]?.[k]; if (!n) return -1; const gap = top[k] - Math.max(...n); return Math.max(...n) < -8 ? 0 : gap <= .8 ? 5 : gap <= 1.6 ? 4 : gap <= 2.4 ? 3 : gap <= 3.4 ? 2 : 1; };

@@ -1,4 +1,4 @@
-import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide } from "./ghid.js";
+import { num } from "./numere.js"; import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide } from "./ghid.js";
 import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
 import { createSound, S } from "./sound.js"; import { marks } from "./repere.js";
@@ -87,7 +87,7 @@ const deny = m => { say(m); sound.play(S.denied); };
 
 // ---- results, kept in this browser ----
 const MEDALS = [["", ""], ["bronze", "Bronz"], ["silver", "Argint"], ["gold", "Aur"]], KEY = "td-rezultate", slot = (id, h) => `${id}:${h}`;
-const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`, count = n => n.toLocaleString("ro-RO");
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`, count = n => num(n);
 const disc = m => { const i = document.createElement("i"); i.className = `medal ${MEDALS[m][0]}`; i.setAttribute("role", "img"); i.setAttribute("aria-label", `Medalie de ${MEDALS[m][1].toLowerCase()}`); return i; };
 let results = {}; try { results = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* no saved results */ }
 /** Merges a finished match into the map's best and says what was beaten. */
@@ -382,7 +382,7 @@ order.onchange = () => { game.td_order(handle, +order.value); order.blur(); };
 
 /** At the end: every turret by the damage it did, the best six in sight and the others folded. */
 function report() {
-  const n = game.td_report(handle, radarPtr, RADAR), f = floats(radarPtr, n * 6), f1 = x => x.toLocaleString("ro-RO", { maximumFractionDigits: 1 });
+  const n = game.td_report(handle, radarPtr, RADAR), f = floats(radarPtr, n * 6), f1 = x => num(x, 1);
   const all = Array.from({ length: n }, (_, i) => { const [kind, level, way, spent, dealt, kills] = f.slice(i * 6, i * 6 + 6); return { kind, level, way, spent, dealt, kills }; }).sort((a, b) => b.dealt - a.dealt || b.spent - a.spent);
   const did = all.filter(t => t.dealt >= 1), idle = all.filter(t => t.dealt < 1), sum = did.reduce((a, t) => a + t.dealt, 0), paid = did.filter(t => t.spent > 0 && t.kind >= 0), best = paid.length > 1 ? paid.reduce((a, t) => t.dealt / t.spent > a.dealt / a.spent ? t : a) : null;
   $("work").hidden = !did.length; if (!did.length) return;
@@ -415,7 +415,7 @@ function hud() {
   if (!$("panel").hidden) {
     const def = LEVEL.towers[kind], now = weapon(kind), v = s[22], way = s[31], choose = level === 1, next = level === TOP || choose ? -1 : nextOf(level, way);
     text($("p-name"), now.name); text($("p-way"), `${way ? `${now.ways[way - 1][0]}, ` : ""}nivel ${level + 1}`);
-    const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
+    const f = (n, d = 0) => num(n, d), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
     const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
     const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`), ...(sky && game.td_air(handle, smallPtr, 3) ? bearing(sky, [...floats(smallPtr, 3)]) : [])].filter(Boolean).join("\n");
@@ -428,7 +428,7 @@ function hud() {
     });
     $("upgrade").disabled = !up || busy || (!free && money < up); $("upgrade").style.setProperty("--done", done);
     text($("upgrade"), busy ? `${raising ? "Se construiește" : "Se îmbunătățește"}, ${Math.ceil(work)} s` : up ? `Îmbunătățește ${up}` : "Nivel maxim");
-    $("upgrade").title = busy ? "Turela nu trage până termină." : up ? `Durează ${total} s, timp în care turela nu trage. Tasta U` : "";
+    $("upgrade").title = busy ? "Turela nu trage până termină." : up ? `Durează ${num(total)} s, timp în care turela nu trage. Tasta U` : "";
     text($("sell"), `Vinde ${back}`);
     const [px, py] = camera.toScreen(x, y), P = $("panel").style, w = $("panel").offsetWidth, h = $("panel").offsetHeight, gapPx = 58 * camera.zoom, u = parseFloat(getComputedStyle($("panel")).fontSize);
     const left = px + gapPx + w > camera.w - 8 ? px - gapPx - w : px + gapPx;
@@ -500,7 +500,7 @@ function foresee(i) {
   const cloud = document.createElement("span"); if (sky) { cloud.className = "weather"; cloud.innerHTML = sky.icon; cloud.append(sky.name); cloud.title = `${sky.short} ${sky.ready}`; }
   $("coming").replaceChildren(...(sky ? [cloud] : []), ...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
     const el = document.createElement("span"), img = new Image(), b = document.createElement("b"); img.src = `art/enemy-${k}.webp`; img.alt = ENEMIES[k].name; b.textContent = isBoss(k) ? (n > 1 ? `${n} boși` : "Boss") : n;
-    game.td_foe(handle, k, i + 1, smallPtr, 3); const [hp, shield, armor] = floats(smallPtr, 3); el.title = `${ENEMIES[k].name}. Viață ${count(Math.round(hp))}${shield ? `, scut ${count(Math.round(shield))}` : ""}, blindaj ${armor.toFixed(1).replace(".", ",")}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.classList.toggle("sea", AFLOAT.includes(k)); el.append(img, b); return el;
+    game.td_foe(handle, k, i + 1, smallPtr, 3); const [hp, shield, armor] = floats(smallPtr, 3); el.title = `${ENEMIES[k].name}. Viață ${count(Math.round(hp))}${shield ? `, scut ${count(Math.round(shield))}` : ""}, blindaj ${num(armor, 1)}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.classList.toggle("sea", AFLOAT.includes(k)); el.append(img, b); return el;
   }));
 }
 
