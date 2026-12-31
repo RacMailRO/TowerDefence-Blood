@@ -20,7 +20,7 @@ function land(ctx) {
 
 /** `synth(kind, take, rate)` and `voice(kind, rate)` give samples: an effect, a note of an instrument. Effects and music have a volume each. */
 export function createSound(synth, voice) {
-  let ctx, master, echo, wind, gale, music, tune = 0, volume = .7, score = .6; const bank = [], last = [], live = MIX.map(() => 0);
+  let ctx, master, echo, wind, gale, music, volume = .7, score = .6; const bank = [], last = [], live = MIX.map(() => 0);
   try { const v = parseFloat(localStorage.getItem("td-volum")); if (v >= 0 && v <= 1) volume = v; } catch { /* storage can be blocked */ }
   try { const v = parseFloat(localStorage.getItem("td-muzica")); if (v >= 0 && v <= 1) score = v; } catch { /* storage can be blocked */ }
   const buffer = (k, t) => { const d = synth(k, t, RATE), b = ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); return b; };
@@ -37,7 +37,7 @@ export function createSound(synth, voice) {
     /** False keeps the orchestra playing through the heavy fighting. */
     dance: true,
     get beat() { return music ? [music.level, music.tempo] : [0, 0]; },
-    tune(i) { tune = i; music?.tune(i); },
+    begin() { music?.begin(); }, skip() { music?.skip(); },
     get running() { return ctx?.state === "running"; },
     start() {
       if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
@@ -49,7 +49,7 @@ export function createSound(synth, voice) {
       echo = ctx.createConvolver(); echo.buffer = land(ctx); echo.connect(master);
       // One sound at a time, first takes first, so a phone doesn't freeze while they are computed.
       const jobs = []; for (let t = 0; t < TAKES; t++) for (let k = 0; k < MIX.length; k++) if (k !== S.wind && (!t || k < S.build || (k > S.wind && k !== S.boss))) jobs.push([k, t]);
-      const next = () => { const j = jobs.shift(); if (!j) return blow(); if (j[1] === 1 && !music) { music = createMusic(ctx, squash, k => voice(k, RATE), RATE); music.tune(tune); } (bank[j[0]] ??= []).push(buffer(...j)); setTimeout(next); };
+      const next = () => { const j = jobs.shift(); if (!j) return blow(); if (j[1] === 1 && !music) { music = createMusic(ctx, squash, k => voice(k, RATE), RATE); } (bank[j[0]] ??= []).push(buffer(...j)); setTimeout(next); };
       const blow = () => { wind = ctx.createBufferSource(); wind.buffer = buffer(S.wind, 0); wind.loop = true; const g = ctx.createGain(); g.gain.value = MIX[S.wind][0]; wind.connect(g).connect(master); wind.start(); };
       next();
     },

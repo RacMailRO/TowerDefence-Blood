@@ -146,7 +146,8 @@ const stars = (n, of = 3) => { const s = document.createElement("span"); s.class
 async function choose(i, difficulty = hard, own = mode === "campanie", from = null) {
   sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own;
   try {
-    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; sound.tune(i); }
+    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; }
+    sound.begin();
     LEVEL = tour ? campaign.equip(BASE) : BASE;
     await open();
   } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
@@ -295,6 +296,7 @@ let halted = false;
 function options() { halted = playing && !over && !paused && !$("menu").open; if (halted) setPaused(true); $("options").showModal(); }
 $("options-open").onclick = $("to-options").onclick = options; $("options-close").onclick = () => $("options").close(); $("options").onclose = () => { if (halted) setPaused(false); halted = false; };
 $("volume").value = sound.volume; $("music").value = sound.music; let before = [sound.volume || .7, sound.music || .6];
+$("skip").onclick = () => { sound.start(); sound.skip(); text($("skip"), sound.music ? "Pornește" : "Muzica e oprită"); setTimeout(() => text($("skip"), "Altă piesă"), 1500); };
 $("music").oninput = e => { sound.start(); sound.music = +e.target.value; showLevels(); };
 $("volume").oninput = e => { sound.start(); sound.volume = +e.target.value; showLevels(); }; $("volume").onchange = () => sound.play(S.cannon);
 const showLevels = () => { for (const [id, v] of [["music", sound.music], ["volume", sound.volume]]) { $(id).value = v; text($(`${id}-now`), v ? `${Math.round(v * 100)}%` : "oprit"); } }; showLevels();

@@ -130,7 +130,7 @@ Deasupra butonului de val apar inamicii care urmează.
 - `game/powers.blood`: abilitățile jucătorului (lovitură aeriană, înghețare, reparația bazei) și încărcarea lor.
 - `game/weather.blood`: ce face vremea cu armele și cu inamicii. Numele, anunțurile și sunetele ei sunt în `web/vreme.js`, desenul în `web/render.js`.
 - `game/save.blood`: partida începută, scrisă ca JSON; pagina o ține în browser și o reia din meniu.
-- `web/`: pagina, interfața, sunetul, muzica (`music.js`) și desenarea WebGL2. Sunetele și instrumentele se calculează în `game/sound.blood` și `game/music.blood`, fără înregistrări
+- `web/`: pagina, interfața, sunetul, muzica (`piese.js` o compune, `music.js` o cântă) și desenarea WebGL2. Sunetele și instrumentele se calculează în `game/sound.blood` și `game/music.blood`, fără înregistrări
 - `levels/`: câte un fișier pentru fiecare hartă și `balans.json` cu prețurile și puterea armelor. `hartaN.teren.json` spune unde nu se poate construi
 - `art/`: modelele și peisajele 3D, scrise ca scripturi Blender
 - `tools/`: construirea jocului și partidele de probă

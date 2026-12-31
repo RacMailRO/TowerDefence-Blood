@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.22.0 (2026-12-31)
+
+- Fiecare partidă primește o piesă nouă, compusă atunci: acorduri, melodie, ritm, ton și tempo diferite
+- În luptele lungi piesa se schimbă la aproximativ un minut și jumătate, odată cu intrarea ritmului
+- Butonul „Altă piesă” din Opțiuni
+
 ## 0.21.0 (2026-12-31)
 
 - Numărul de valuri crește cu dificultatea: pe Normal cu un sfert față de Ușor, pe Greu cu jumătate
