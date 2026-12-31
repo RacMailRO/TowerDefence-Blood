@@ -208,7 +208,8 @@ $("version").onclick = async () => {
 };
 $("news-close").onclick = () => $("news").close();
 function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; const k = $("back").hidden ? kept() : null; $("resume").hidden = !k; if (k) { const m = MAPS.findIndex(x => x.id === k.map); text($("resume-what"), `${MAPS[m].name}, ${HARD[k.hard]}, valul ${k.wave}${k.hard === INSANE ? "" : ` din ${MAPS[m].waves}`}`); $("resume").onclick = () => choose(m, k.hard, k.tour, k); } if (!$("menu").open) $("menu").showModal(); (k ? $("resume") : $("hard").querySelector(":checked")).focus({ focusVisible: false }); }
-$("maps").onclick = menu; $("back").onclick = () => { $("menu").close(); setPaused(false); };
+$("maps").onclick = () => { halted = false; $("options").close(); menu(); };   // the match stays paused under the menu
+ $("back").onclick = () => { $("menu").close(); setPaused(false); };
 $("menu").oncancel = e => { if ($("back").hidden) e.preventDefault(); else setPaused(false); };
 $("other").onclick = () => { $("end").close(); menu(); };
 
@@ -306,7 +307,7 @@ let trail = true; try { trail = localStorage.getItem("td-traseu") !== "start"; s
 const setting = (name, now, use) => document.querySelectorAll(`#${name} input`).forEach(r => { r.checked = r.value === now; r.onchange = () => { use(r.value); try { localStorage.setItem(name === "trail" ? "td-traseu" : "td-stil", r.value); } catch { /* this visit only */ } }; });
 setting("trail", trail ? "tot" : "start", v => { trail = v === "tot"; if (handle) game.td_trail(handle, trail ? 1 : 0); }); setting("style", sound.dance ? "edm" : "orchestra", v => { sound.dance = v === "edm"; });
 let halted = false;
-function options() { halted = playing && !over && !paused && !$("menu").open; if (halted) setPaused(true); $("options").showModal(); }
+function options() { halted = playing && !over && !paused && !$("menu").open; if (halted) setPaused(true); $("maps").hidden = !playing || $("menu").open; $("options").showModal(); }
 $("options-open").onclick = $("to-options").onclick = options; $("options-close").onclick = () => $("options").close(); $("options").onclose = () => { if (halted) setPaused(false); halted = false; };
 $("volume").value = sound.volume; $("music").value = sound.music; let before = [sound.volume || .7, sound.music || .6];
 $("skip").onclick = () => { sound.start(); sound.skip(); text($("skip"), sound.music ? "Pornește" : "Muzica e oprită"); setTimeout(() => text($("skip"), "Altă piesă"), 1500); };

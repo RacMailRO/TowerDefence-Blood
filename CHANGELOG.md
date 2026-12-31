@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.26.1 (2026-12-31)
+
+- Butonul „Hărți” nu mai stă în bara din timpul jocului. Schimbarea hărții se face din Opțiuni
+
 ## 0.26.0 (2026-12-31)
 
 - Apăsarea pe numărul versiunii, în meniu, arată ce s-a schimbat în fiecare versiune
