@@ -41,7 +41,7 @@ pub fn save(w: World) -> str {
 /// Puts a saved match into a world just opened on the same map. False, and nothing changed, if the text is no save or doesn't fit the map.
 pub fn restore(mut w: World, data: [u8]) -> bool {
     let s = std.json.decode_bytes<Save>(data) catch { _ => return false }
-    if s.difficulty != w.difficulty || s.state > PLAYING || s.lives == 0 || (!w.endless && s.wave.to_u64() > w.level.waves.len()) { return false }
+    if s.difficulty != w.difficulty || s.state > PLAYING || s.lives == 0 || (!w.endless && s.wave > last_wave(w)) { return false }
     let plan = wave_plan(w, s.wave)
     if s.spawned.len() != plan.len() { return false }
     for i in 0..s.enemies.len() { if s.enemies[i].kind.to_u64() >= w.level.enemies.len() || s.enemies[i].route.to_u64() >= w.ways.len() { return false } }

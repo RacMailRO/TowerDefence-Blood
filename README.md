@@ -26,7 +26,7 @@ Serverul răspunde doar pe calculatorul tău. E nevoie de un browser cu WebGL2; 
 
 - O victorie pe o hartă, la orice dificultate, o deschide pe următoarea. Pe Insane contează de la medalia de bronz în sus. Hărțile jucate deja rămân deschise.
 - O hartă deschisă se joacă oricând și separat, la „Joc liber”, cu recordurile ei și fără îmbunătățiri.
-- Bronzul aduce o stea, argintul două, aurul trei, la fiecare hartă și dificultate. În total sunt 72.
+- Bronzul aduce o stea, argintul două, aurul trei, la fiecare hartă și dificultate. În total sunt 120.
 - În „Atelier” cheltui stelele pe șapte îmbunătățiri permanente, valabile în campanie. Le poți lua înapoi oricând.
 - Pentru teste, adresa `http://localhost:4173/?toate` deschide toate hărțile.
 
@@ -53,12 +53,12 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Nivelurile 1 și 2 sunt comune. La nivelul 3 alegi o direcție din trei, iar alegerea rămâne pentru turela aceea. Nivelurile 5 și 6 costă mult: sunt pentru finalul partidei și pentru Insane.
 - Culoarea arată nivelul: metal simplu, verde, albastru, auriu, violet, roșu. Forma arată direcția.
 - Două turnuri Tesla aflate în rază se leagă: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă.
-- Dificultatea schimbă viața și viteza inamicilor, banii și pauza dintre valuri. Fiecare dificultate are recordul și medalia ei.
+- Dificultatea schimbă viața și viteza inamicilor, banii și pauza dintre valuri. Pe Normal vin cu un sfert mai multe valuri decât pe Ușor, pe Greu cu jumătate, iar valul final al hărții rămâne ultimul. Fiecare dificultate are recordul și medalia ei.
 - Insane nu se termină: după valurile hărții vin altele, tot mai grele, până cade baza. Se păstrează câte valuri ai rezistat. Bronz pentru toate valurile hărții, argint de la o dată și jumătate, aur de la de două ori.
 - Hărțile 2-6 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 84% și 111% din drumul principal. Inamicii se împart între ele.
 - Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
 - Pe harta „Strâmtoarea” vin și nave, pe două rute pe apă. Ce lovește la sol lovește și navele, iar minele se așază și pe apă. În nivel, rutele lor stau în `naval`, lângă `air`.
-- Unele valuri vin cu vreme rea, anunțată înainte lângă lista inamicilor. Nivelul le ține în `storms`, cu numărul valului și felul vremii. Pe Insane, după valurile hărții, vremea ei revine la fiecare al patrulea val.
+- Unele valuri vin cu vreme rea, anunțată înainte lângă lista inamicilor. Nivelul le ține în `storms`, cu numărul valului și felul vremii. Vremea hărții revine și în valurile adăugate de dificultate.
 - Înainte de primul val și în pauză se văd toate traseele din partidă, fiecare cu valul din care se folosește. Cele care nu s-au deschis încă sunt puțin mai șterse.
 - Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, verde pe apă, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
 - O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.

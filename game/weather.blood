@@ -1,4 +1,4 @@
-/// Weather that comes with some waves and changes the fight. The level says which waves; the endless mode goes on with the same kinds.
+/// Weather that comes with some waves and changes the fight. The level says which waves; the made-up ones go on with the same kinds.
 namespace td
 
 pub const CLEAR: u32 = 0
@@ -12,12 +12,14 @@ pub const ASH: u32 = 5
 pub fn weather_in(w: World, n: u32) -> u32 {
     if n == 0 { return CLEAR }
     let own = w.level.waves.len().to_u32()
-    if n <= own { return if n.to_u64() <= w.level.weather.len() { w.level.weather[n.to_u64() - 1] } else { CLEAR } }
-    if !w.endless || (n - own) % 4 != 2 { return CLEAR }
+    if !w.endless && n > last_wave(w) { return CLEAR }
+    let from = source_of(w, n)
+    if from <= own { return if from.to_u64() <= w.level.weather.len() { w.level.weather[from.to_u64() - 1] } else { CLEAR } }
+    if (from - own) % 4 != 2 { return CLEAR }
     let kinds: u32 = 0
     for i in 0..w.level.weather.len() { if w.level.weather[i] != CLEAR { kinds += 1 } }
     if kinds == 0 { return CLEAR }
-    let nth = (n - own) / 4 % kinds
+    let nth = (from - own) / 4 % kinds
     for i in 0..w.level.weather.len() {
         if w.level.weather[i] == CLEAR { continue }
         if nth == 0 { return w.level.weather[i] }

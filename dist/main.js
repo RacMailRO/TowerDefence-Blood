@@ -132,7 +132,7 @@ $("redo-go").onclick = () => { const n = +$("redo-wave").value, data = marks.at.
 // ---- maps ----
 $("list").append(...MAPS.map((l, i) => {
   const b = document.createElement("button"), img = new Image(), n = document.createElement("b"), d = document.createElement("span");
-  img.src = pictures(l.id).thumb; img.alt = ""; n.textContent = l.name; d.textContent = `${l.about}. ${l.waves} valuri`;
+  img.src = pictures(l.id).thumb; img.alt = ""; n.textContent = l.name; d.className = "about";
   const r = document.createElement("span"); b.append(img, n, d, r); b.onclick = () => choose(i); return b;
 }));
 try { const h = +(localStorage.getItem("td-dificultate") ?? 1); if (h in HARD) hard = h; } catch { /* default */ }
@@ -162,6 +162,7 @@ const again = (i = current) => { $("again").onclick = () => { $("end").close(); 
 function showResults() {
   MAPS.forEach((l, i) => {
     const card = $("list").children[i], el = card.lastChild, o = results[(mode === "campanie" ? "c:" : "") + slot(l.id, hard)], open = campaign.open(i);
+    text(card.querySelector(".about"), `${l.about}. ${hard === INSANE ? `${l.waves} valuri, apoi fără sfârșit` : `${lab.td_waves(l.waves, hard)} valuri`}`);
     card.disabled = !open;
     if (!open) el.textContent = `Câștigă „${MAPS[i - 1].name}” ca să se deschidă`;
     else if (mode === "campanie") el.replaceChildren(stars(campaign.medal(l.id, hard)), ` ${HARD[hard]}, ${campaign.mapStars(l.id)} din 12 pe hartă`);
@@ -529,7 +530,7 @@ const arrows = [$("from")]; let ins = [], insFor = "", using = [], told = "";
 /** Before the first wave and while the match is paused, every way of the whole match shows, with the wave it is first used in. */
 function survey() {
   const c = game.td_survey(handle, smallPtr, SMALL), f = [...floats(smallPtr, c * 4)], all = LEVEL.routes.map(() => 0);
-  for (let n = 1; n <= LEVEL.waves.length + (playedAt === INSANE ? 6 : 0); n++) waysOf(n).forEach((u, r) => { if (u) all[r] = [1, 2, 4][LEVEL.routes[r].air]; });
+  for (let n = 1; n <= game.td_waves(LEVEL.waves.length, playedAt) + (playedAt === INSANE ? 6 : 0); n++) waysOf(n).forEach((u, r) => { if (u) all[r] = [1, 2, 4][LEVEL.routes[r].air]; });
   return [Array.from({ length: c }, (_, i) => f.slice(i * 4, i * 4 + 4)), all];
 }
 function pointAt(n) {
