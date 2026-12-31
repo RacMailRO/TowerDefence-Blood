@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.39.0 (2026-12-31)
+
+- Hărțile 10–20 au trasee noi, mult mai lungi, pe hărți cu un sfert mai mari; pe aceeași hartă drumurile au lungimi apropiate
+- Și rutele navelor și ale avioanelor de pe ele sunt mai lungi, iar al doilea traseu aerian nu mai e pe jumătate din primul
+- Banii și viața inamicilor sunt reglate din nou pe aceste hărți; o partidă începută pe drumurile vechi nu mai poate fi continuată, medaliile rămân
+- Fără pete negre pe acoperișul înzăpezit al portului din Fiordul înghețat
+
 ## 0.38.0 (2026-12-31)
 
 - Jocul merge mai fluid: copacii, solul și vremea se desenează de circa două ori mai repede, cu aceleași efecte

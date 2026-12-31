@@ -24,6 +24,10 @@ async function play(name, plan, map) {
   const lands = L.open ? L.routes.filter(r => !r.air).map(r => ({ wave: r.wave, at: road(L, [r]) })) : [], sites = [], guard = lands.map(() => 0);
   if (L.open) for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { if (dry.some(o => Math.hypot(o[0] - x, o[1] - y) < 78)) continue; const see = lands.map(r => r.at.filter(q => Math.hypot(q[0] - x, q[1] - y) < 185).length); if (see.some(n => n)) sites.push([x, y, see]); }
   const next = n => { const worth = q => q[2].reduce((t, c, r) => t + c * (lands[r].wave <= n + 2 ? 1 : .35) / (20 + guard[r]), 0); sites.sort((a, b) => worth(b) - worth(a)); return sites; };
+  // several ways: the same care on the usual maps, by land and by water (PAZA=0 goes back to the spots that watch the most of everything)
+  const front = air => { const ws = L.routes.filter(r => r.air === air).map(r => ({ wave: r.wave, at: road(L, [r]) })), g = ws.map(() => 0), all = []; if (L.open || +(process.env.PAZA ?? 1) === 0 || !ws.length) return null;
+    for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const see = ws.map(r => r.at.filter(q => Math.hypot(q[0] - x, q[1] - y) < 185).length); if (see.some(n => n)) all.push([x, y, see]); }
+    return { all, g, sort(n) { const worth = q => q[2].reduce((t, c, r) => t + c * (ws[r].wave <= n + 2 ? 1 : .1) / (20 + g[r]), 0); all.sort((a, b) => worth(b) - worth(a)); return all; } }; }, fronts = [front(0), front(2)];
   const spots = watch(wet ? dry : R), shore = wet ? watch(wet) : spots;
   // the anti-aircraft guns stand where they see the most of both lanes
   const high = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = A.filter(q => Math.hypot(q[0] - x, q[1] - y) < 280).length; if (n > 0) high.push([x, y, n]); } high.sort((a, b) => b[2] - a[2]);
@@ -32,7 +36,7 @@ async function play(name, plan, map) {
     let s = hud(); if (s[4] >= 2) break;
     if (ticks % 30 === 0 && i < plan.length) {
       const [act, k, way] = plan[i];
-      if (act === "b") { const from = k === 8 ? high : L.open ? next(s[2]) : turn++ % 2 ? shore : spots; let r = 1; while (r === 1 && from.length) { r = e.td_build(h, k, from[0][0], from[0][1]); if (r === 0) { const q = from.shift(); built.push(q); if (from === sites) q[2].forEach((c, r) => { guard[r] += c; }); } else if (r === 1) from.shift(); } if (r === 0 || !from.length) i++; }
+      if (act === "b") { const f = fronts[wet ? turn++ % 2 ? 1 : 0 : 0], from = k === 8 ? high : L.open ? next(s[2]) : f ? f.sort(s[2]) : (wet ? turn : turn++) % 2 ? spots : shore; let r = 1; while (r === 1 && from.length) { r = e.td_build(h, k, from[0][0], from[0][1]); if (r === 0) { const q = from.shift(); built.push(q); if (from === sites) q[2].forEach((c, r) => { guard[r] += c; }); else if (f && from === f.all) q[2].forEach((c, r) => { f.g[r] += c; }); } else if (r === 1) from.shift(); } if (r === 0 || !from.length) i++; }
       else if (!built[k]) i++;
       else { e.td_select(h, built[k][0], built[k][1]); const r = e.td_upgrade(h, way); if (r < 2) i++; }
     }
