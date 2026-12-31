@@ -93,7 +93,7 @@ button:disabled { cursor: default; }
 #mini-box button { padding: .1em .7em .15em; font-weight: 700; font-size: .92em; background: var(--olive); border: .12em solid var(--ink); border-top: 0; } #mini-box button + button { border-left: 0; } #mini-box:has(#mini[hidden]) button { border: .12em solid var(--ink); } #mini-box button:hover { background: #4d5433; }
 #coming { display: flex; flex-wrap: wrap; justify-content: end; gap: .1em .5em; max-width: 21em; padding: .3em .6em; background: #8a8c66eb; border-radius: .5em 0 0 .5em; font-weight: 700; color: var(--ink); }
 #coming[hidden], #boss[hidden], .bar[hidden] { display: none; }
-#coming span { display: flex; align-items: center; gap: .25em; } #coming img { width: 2.5em; height: 2.5em; rotate: -90deg; } #coming .air { color: #0b3f63; } #coming .air img { filter: drop-shadow(0 0 .12em #2fb4ff) drop-shadow(0 0 .12em #2fb4ff); } #coming .boss { color: #8f1c08; } #coming .boss img { width: 3.3em; height: 3.3em; }
+#coming span { display: flex; align-items: center; gap: .25em; } #coming img { width: 2.5em; height: 2.5em; rotate: -90deg; } #coming .air { color: #0b3f63; } #coming .air img { filter: drop-shadow(0 0 .12em #2fb4ff) drop-shadow(0 0 .12em #2fb4ff); } #coming .sea { color: #0a4a31; } #coming .sea img { filter: drop-shadow(0 0 .12em #16d98a) drop-shadow(0 0 .12em #16d98a); } #coming .boss { color: #8f1c08; } #coming .boss img { width: 3.3em; height: 3.3em; }
 #boss { position: absolute; left: 50%; top: 3em; translate: -50%; width: 25em; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .15em .7em; padding: .2em .7em; background: #15170ec4; border-radius: 0 0 .4em .4em; pointer-events: none; }
 #boss b { font: 400 1.05em/1 "Saira Stencil One", "Bahnschrift", sans-serif; grid-row: 1 / 3; } #boss .bar { grid-column: 2; } #boss:has(.shield[hidden]) b { grid-row: 1; }
 .bar { height: .75em; background: #000; border-radius: .15em; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--red); transform-origin: left; } .bar.shield { height: .4em; } .bar.shield i { background: #5cc4ff; }
@@ -101,7 +101,7 @@ button:disabled { cursor: default; }
 #toast.on { opacity: 1; }
 #tools button[aria-pressed=true] { background: var(--sand); color: var(--ink); }
 #from, .from { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: .2em; pointer-events: none; font-weight: 700; }
-.here svg { display: none; } #from[hidden], .from[hidden] { display: none; } #from svg, .from svg { width: 2.9em; height: 2.9em; fill: #ffa829; stroke: #15170e; stroke-width: 1.4; } [data-what="2"] svg { fill: #52c7ff !important; } [data-what="3"] svg { fill: #ff3329 !important; } #from span, .from span { background: #15170ee0; padding: .1em .6em; border-radius: .3em; white-space: nowrap; }
+.here svg { display: none; } #from[hidden], .from[hidden] { display: none; } #from svg, .from svg { width: 2.9em; height: 2.9em; fill: #ffa829; stroke: #15170e; stroke-width: 1.4; } [data-what="2"] svg { fill: #52c7ff !important; } [data-what="4"] svg { fill: #33ffa0 !important; } [data-what="3"] svg { fill: #ff3329 !important; } #from span, .from span { background: #15170ee0; padding: .1em .6em; border-radius: .3em; white-space: nowrap; }
 
 dialog { margin: auto; border: .15em solid var(--ink); border-radius: .5em; padding: 2em 3em; text-align: center; color: var(--sand); background: linear-gradient(#454b2f, #2e321d); box-shadow: inset 0 .1em 0 var(--edge), 0 1em 4em #000c; }
 dialog::backdrop { background: #0d0e09a0; }

@@ -20,7 +20,7 @@ fn arm(cost: u32, range: f32, damage: f32, interval: f32) -> TowerDef {
 }
 
 fn foe(hp: f32, speed: f32, armor: f32, bounty: u32, lives: u32) -> EnemyDef {
-    EnemyDef { hp, speed, armor, bounty, lives, radius: 9.0, spread: 0.0, fly: 0, boss: 0, shield: 0.0, recharge: 5.0, heal: 0.0, reach: 0.0, brood: 0, brood_count: 0, brood_every: 0.0, cargo: 0, cargo_count: 0, jam: 0.0, jam_every: 0.0, stealth: 0.0 }
+    EnemyDef { hp, speed, armor, bounty, lives, radius: 9.0, spread: 0.0, fly: 0, boss: 0, shield: 0.0, recharge: 5.0, heal: 0.0, reach: 0.0, brood: 0, brood_count: 0, brood_every: 0.0, cargo: 0, cargo_count: 0, jam: 0.0, jam_every: 0.0, stealth: 0.0, gun: 0, dive: 0.0, dive_every: 0.0 }
 }
 
 const FLYER: u32 = 2
@@ -441,7 +441,7 @@ test "a boss lets out others that pay nothing and shrugs off being stopped" {
 test "aircraft keep to their lanes, the rest to the roads" {
     let w = arena([[Group { kind: FLYER, count: 3, gap: 0.2, start: 0.0 }, Group { kind: 0, count: 3, gap: 0.2, start: 0.0 }]])
     let lane = build_path([500.0, 400.0, 1000.0], [0.0, 150.0, 300.0])
-    w.ways.push(Way { path: move lane, entry: 0.0, tunnels: [], lead: 300.0, wave: 1, air: true })
+    w.ways.push(Way { path: move lane, entry: 0.0, tunnels: [], lead: 300.0, wave: 1, air: true, water: false })
     assert site_free(w, 420.0, 100.0)   // building under a lane is fine
     let using = way_use(w, 1)
     assert using[0] == GROUND && using[1] == AIR
@@ -474,7 +474,7 @@ test "the mountain over a tunnel can be built on" {
 test "a second road opens at its wave and takes its share" {
     let w = arena([[Group { kind: 0, count: 4, gap: 0.2, start: 0.0 }], [Group { kind: 0, count: 4, gap: 0.2, start: 0.0 }]])
     let side = build_path([500.0, 500.0, 1000.0], [0.0, 200.0, 300.0])
-    w.ways.push(Way { path: move side, entry: 0.0, tunnels: [], lead: 300.0, wave: 2, air: false })
+    w.ways.push(Way { path: move side, entry: 0.0, tunnels: [], lead: 300.0, wave: 2, air: false, water: false })
     assert !site_free(w, 500.0, 100.0)   // no building on either road
     let _ = next_wave(mut w)
     run(mut w, 2)
@@ -839,4 +839,50 @@ test "the tally adds up to the health that was lost" {
     assert sell(mut w, 0) == 0
     tally_up(mut w)
     assert w.tally[0].sold && w.tally[0].dealt == before && w.tally[0].spent == 100
+}
+
+test "ships keep to the water, the rest to the roads" {
+    let w = arena([[Group { kind: 1, count: 3, gap: 0.2, start: 0.0 }, Group { kind: 0, count: 3, gap: 0.2, start: 0.0 }]])
+    w.level.enemies[1].fly = 2
+    let using = way_use(w, 1)
+    assert using[0] == GROUND   // no water here: they come along the road
+    let lane = build_path([0.0, 500.0, 1000.0], [550.0, 550.0, 550.0])
+    w.ways.push(Way { path: move lane, entry: 0.0, tunnels: [], lead: 0.0, wave: 1, air: false, water: true })
+    let now = way_use(w, 1)
+    assert now[0] == GROUND && now[1] == NAVAL
+    let _ = next_wave(mut w)
+    run(mut w, 1)
+    assert w.enemies.len() == 6
+    for i in 0..w.enemies.len() { assert (w.enemies[i].route == 1) == (w.enemies[i].kind == 1) }
+}
+
+test "a submarine is out of sight only while it is under water" {
+    let w = arena(one(1, 1))
+    w.level.enemies[1].stealth = 1.0
+    w.level.enemies[1].dive = 100.0
+    w.level.enemies[1].dive_every = 200.0
+    let _ = next_wave(mut w)
+    let up = false
+    let down = false
+    for _k in 0..600u32 {
+        step(mut w)
+        if w.enemies.is_empty() { break }
+        let deep = w.enemies[0].dist % 200.0 > 100.0
+        assert w.enemies[0].veiled == deep
+        if deep { down = true } else { up = true }
+    }
+    assert up && down
+}
+
+test "a ship's gun silences the closest turret only" {
+    let w = arena(one(1, 1))
+    w.level.enemies[1].jam = 2.0
+    w.level.enemies[1].jam_every = 1.0
+    w.level.enemies[1].reach = 2000.0
+    w.level.enemies[1].gun = 1
+    assert build(mut w, FLAK, 200.0, 400.0) == 0
+    assert build(mut w, FLAK, 700.0, 400.0) == 0
+    let _ = next_wave(mut w)
+    for _k in 0..90u32 { step(mut w) }
+    assert w.towers[0].jam > 0.0 && w.towers[1].jam <= 0.0
 }

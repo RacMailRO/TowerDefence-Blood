@@ -3,8 +3,8 @@ import fs from "node:fs";
 const read = f => JSON.parse(fs.readFileSync(new URL(`../levels/${f}`, import.meta.url)));
 /** The main road, then each branch in `routes`: it leaves the main road at point `from` (or comes in on its own when that is null), runs through `via` and returns at point `to`. */
 export const ways = l => [{ path: l.path, wave: 1 }, ...(l.routes ?? []).map(r => ({ path: [...(r.from === null ? [] : l.path.slice(0, r.from + 1)), ...r.via, ...l.path.slice(r.to)], wave: r.wave }))];
-/** Every way, roads first, then the lanes of the aircraft in `air`. */
-export const lanes = l => [...ways(l).map(r => ({ ...r, air: 0 })), ...(l.air ?? []).map(r => ({ ...r, air: 1 }))];
+/** Every way, roads first, then the lanes of the aircraft in `air` and those of the ships in `naval`. */
+export const lanes = l => [...ways(l).map(r => ({ ...r, air: 0 })), ...(l.air ?? []).map(r => ({ ...r, air: 1 })), ...(l.naval ?? []).map(r => ({ ...r, air: 2 }))];
 const AREA = [1, 4, 7, 8, 12], round10 = n => Math.round(n / 10) * 10;
 /** Levels 5 and 6 of each direction, worked out from its level 4: `n` is 1 or 2. They cost a lot and need no numbers of their own in balans.json. */
 function master(t, kind, v, n) {

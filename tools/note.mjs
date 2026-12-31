@@ -3,12 +3,12 @@
 // usage: node tools/note.mjs            all, in four processes
 import fs from "node:fs"; import { spawn } from "node:child_process"; import { fileURLToPath } from "node:url"; import { levelJson } from "./level.mjs";
 const WEAPONS = [0, 1, 3, 4, 5, 6, 7, 8, 10, 12, 13], BUDGET = 3000, L = levelJson("harta1");   // cryo, radar and generator do no damage of their own
-const CROWD = [[120, .2], [50, .5], [14, 2], [12, 2], [10, 2.5], [12, 2], [2, 12], [2, 12], [2, 12], [60, .35], [8, 3], [10, 3], [10, 2.5]];
+const CROWD = [[120, .2], [50, .5], [14, 2], [12, 2], [10, 2.5], [12, 2], [2, 12], [2, 12], [2, 12], [60, .35], [8, 3], [10, 3], [10, 2.5], [30, .8], [10, 2.5], [5, 5], [2, 12]];
 const SPOTS = [[800, 300], [560, 560], [1000, 330], [1180, 590], [760, 830], [420, 420], [1300, 620], [1000, 660], [620, 300], [1560, 480], [900, 420], [1480, 760], [350, 800], [1200, 310], [1650, 700], [180, 330], [500, 830], [1400, 340], [140, 620], [1700, 330], [880, 760], [700, 580], [450, 540], [1100, 700]];
 const total = (t, way) => t.cost[0] + t.cost[1] + t.cost[2 * way] + t.cost[2 * way + 1];   // up to level 4 of a direction
 async function holds(mod, kind, way, foe, tough) {
   const [count, gap] = CROWD[foe], l = structuredClone(L); l.towers[kind].work = l.towers[kind].work.map(() => .01); l.lives = 1e6; l.hp_growth = l.armor_growth = 0; Object.assign(l, { top: 0, bottom: l.h, circles: [], rects: [], blocked: [], cols: 0 });
-  Object.assign(l.enemies[foe], { hp: l.enemies[foe].hp * tough, shield: l.enemies[foe].shield * tough }); l.enemies[foe].stealth = 0;   // as if a radar saw it
+  Object.assign(l.enemies[foe], { hp: l.enemies[foe].hp * tough, shield: l.enemies[foe].shield * tough }); l.enemies[foe].stealth = 0; if (foe === 16) l.enemies[foe].brood_count = 0;   // as if a radar saw it, and the aircraft carrier alone, without its drones
   l.waves = [[{ kind: foe, count, gap, start: 0 }]];
   const e = (await WebAssembly.instantiate(mod, {})).exports; e.__wasm_call_ctors?.(); const b = new TextEncoder().encode(JSON.stringify(l)), p = e.blood_alloc(b.length, 16) >>> 0; new Uint8Array(e.memory.buffer, p, b.length).set(b);
   const h = e.td_open(p, b.length, 1), hp = e.blood_alloc(192, 16) >>> 0; e.td_free(h, 1); let left = Math.max(1, Math.round(BUDGET / total(l.towers[kind], way)));

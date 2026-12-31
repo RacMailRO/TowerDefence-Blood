@@ -220,7 +220,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 180,
@@ -243,7 +246,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 1000,
@@ -266,7 +272,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 300,
@@ -289,7 +298,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 520,
@@ -312,7 +324,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 420,
@@ -335,7 +350,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 5600,
@@ -358,7 +376,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 4600,
@@ -381,7 +402,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 4600,
@@ -404,7 +428,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 45,
@@ -427,7 +454,10 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 560,
@@ -450,7 +480,10 @@
    "cargo_count": 0,
    "jam": 2.6,
    "jam_every": 6.5,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 680,
@@ -473,7 +506,10 @@
    "cargo_count": 6,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 0
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   },
   {
    "hp": 680,
@@ -496,7 +532,114 @@
    "cargo_count": 0,
    "jam": 0,
    "jam_every": 0,
-   "stealth": 130
+   "stealth": 130,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
+  },
+  {
+   "hp": 240,
+   "speed": 84,
+   "armor": 2,
+   "bounty": 22,
+   "lives": 1,
+   "radius": 22,
+   "spread": 26,
+   "fly": 2,
+   "boss": 0,
+   "shield": 0,
+   "recharge": 0,
+   "heal": 0,
+   "reach": 0,
+   "brood": 0,
+   "brood_count": 0,
+   "brood_every": 0,
+   "cargo": 0,
+   "cargo_count": 0,
+   "jam": 0,
+   "jam_every": 0,
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
+  },
+  {
+   "hp": 720,
+   "speed": 50,
+   "armor": 4,
+   "bounty": 68,
+   "lives": 3,
+   "radius": 30,
+   "spread": 30,
+   "fly": 2,
+   "boss": 0,
+   "shield": 0,
+   "recharge": 0,
+   "heal": 0,
+   "reach": 0,
+   "brood": 0,
+   "brood_count": 0,
+   "brood_every": 0,
+   "cargo": 0,
+   "cargo_count": 0,
+   "jam": 0,
+   "jam_every": 0,
+   "stealth": 60,
+   "gun": 0,
+   "dive": 240,
+   "dive_every": 560
+  },
+  {
+   "hp": 2300,
+   "speed": 33,
+   "armor": 7,
+   "bounty": 135,
+   "lives": 5,
+   "radius": 30,
+   "spread": 16,
+   "fly": 2,
+   "boss": 0,
+   "shield": 0,
+   "recharge": 0,
+   "heal": 0,
+   "reach": 320,
+   "brood": 0,
+   "brood_count": 0,
+   "brood_every": 0,
+   "cargo": 0,
+   "cargo_count": 0,
+   "jam": 3.5,
+   "jam_every": 7,
+   "stealth": 0,
+   "gun": 1,
+   "dive": 0,
+   "dive_every": 0
+  },
+  {
+   "hp": 4800,
+   "speed": 25,
+   "armor": 7,
+   "bounty": 480,
+   "lives": 10,
+   "radius": 30,
+   "spread": 0,
+   "fly": 2,
+   "boss": 1,
+   "shield": 0,
+   "recharge": 0,
+   "heal": 0,
+   "reach": 0,
+   "brood": 9,
+   "brood_count": 2,
+   "brood_every": 5,
+   "cargo": 0,
+   "cargo_count": 0,
+   "jam": 0,
+   "jam_every": 0,
+   "stealth": 0,
+   "gun": 0,
+   "dive": 0,
+   "dive_every": 0
   }
  ]
 }

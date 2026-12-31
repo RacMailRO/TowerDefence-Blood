@@ -57,8 +57,9 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Insane nu se termină: după valurile hărții vin altele, tot mai grele, până cade baza. Se păstrează câte valuri ai rezistat. Bronz pentru toate valurile hărții, argint de la o dată și jumătate, aur de la de două ori.
 - Hărțile 2-6 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 84% și 111% din drumul principal. Inamicii se împart între ele.
 - Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
+- Pe harta „Strâmtoarea” vin și nave, pe două rute pe apă. Ce lovește la sol lovește și navele, iar minele se așază și pe apă. În nivel, rutele lor stau în `naval`, lângă `air`.
 - Înainte de primul val și în pauză se văd toate traseele din partidă, fiecare cu valul din care se folosește. Cele care nu s-au deschis încă sunt puțin mai șterse.
-- Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
+- Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, verde pe apă, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
 - O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.
 - În tunel, vehiculele și soldații nu se văd și nu pot fi loviți. Pe dealul de deasupra poți construi. Aeronavele zboară peste munte. Harta mică arată mai șters ce e în tunel.
 - Medalii: aur cu toate viețile, argint cu cel puțin 12 din 20, bronz pentru orice altă victorie.
@@ -95,11 +96,15 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 | Vehicul de bruiaj | Oprește turelele din jur câteva secunde |
 | Transportor blindat | Când e distrus, ies șase soldați |
 | Tanc fantomă | Nu poate fi lovit până nu ajunge lângă o turelă sau în raza unui radar. Criogenul și exploziile îl dau de gol |
+| Șalupă | Rapidă, vine în grup pe apă |
+| Submarin | Coboară și iese la suprafață. Sub apă îl vede doar radarul, dar minele și exploziile îl lovesc |
+| Distrugător | Blindat. Tunul lui scoate din luptă, pentru câteva secunde, cea mai apropiată turelă |
 | Vehicul de reparații | Îi repară pe cei din jur, dar nu pe el. Două vehicule nu repară mai repede decât unul |
 | Purtător de scut | Scutul oprește lovituri întregi și revine după o vreme. Tesla îi face daune triple |
 | Mastodontul (hărțile 1, 3, 6, 7 și 9) | Boss. Lasă soldați în urma lui |
-| Bastionul (hărțile 2, 4, 6, 7, 8 și 9) | Boss cu scut mare, care revine |
-| Vulturul (hărțile 5–9) | Boss aerian. Cheamă elicoptere |
+| Bastionul (hărțile 2, 4, 6, 7, 8, 9 și 10) | Boss cu scut mare, care revine |
+| Vulturul (hărțile 5–10) | Boss aerian. Cheamă elicoptere |
+| Portavionul (harta 10) | Boss pe apă. Lansează drone |
 
 De la un val la altul crește viața inamicilor și li se îngroașă blindajul, deci spre final contează loviturile grele și armele care trec de blindaj. Ține mouse-ul pe un inamic din valul următor ca să vezi câtă viață și cât blindaj are atunci.
 

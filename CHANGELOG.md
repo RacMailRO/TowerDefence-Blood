@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.19.0 (2026-12-31)
+
+- Inamici pe apă: șalupe, submarine, distrugătoare și portavionul, un boss care lansează drone
+- Hartă nouă, Strâmtoarea: 20 de valuri, două rute pe apă, două drumuri și două trasee aeriene
+- Traseele navelor sunt verzi, pe hartă și pe harta mică
+- Ghidul are fișele navelor și o regulă despre lupta pe apă
+
 ## 0.18.0 (2026-12-31)
 
 - Trei hărți noi, din ce în ce mai grele: Câmpia râurilor (16 valuri), Cetatea din dune (18 valuri) și Muntele de foc (20 de valuri)

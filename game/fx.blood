@@ -102,7 +102,8 @@ pub fn Fx.blast(mut f: Fx, x: f32, y: f32, k: f32) {
     f.mark(x, y, 74.0 * k, 0.3)
 }
 
-pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32) {
+pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32, afloat: bool) {
+    if afloat { f.sink(x, y, if kind == 13 { 0.7 } else if kind == 16 { 2.2 } else { 1.2 }); return }
     if kind == 0 {
         for _i in 0..5u32 { f.puff(P_DUST, x, y, 30.0, 0.7, 9.0, 26.0, 0.42, 0.55) }
         f.mark(x, y, 20.0, 0.45)
@@ -120,6 +121,15 @@ pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32) {
         let ny = f.span(-16.0, 16.0)
         f.blast(x + nx, y + ny, 0.8)
     }
+}
+
+/// A ship goes down: a blast, spray all around and rings on the water, but no burnt ground.
+pub fn Fx.sink(mut f: Fx, x: f32, y: f32, k: f32) {
+    for _i in 0..12u32 { f.puff(P_FIRE, x, y, 95.0 * k, 0.5, 28.0 * k, 70.0 * k, 1.0, 1.0) }
+    for _i in 0..7u32 { let shade = f.span(0.10, 0.26); f.puff(P_SMOKE, x, y, 50.0 * k, 1.6, 30.0 * k, 95.0 * k, shade, 0.6) }
+    for _i in 0..14u32 { f.puff(P_DUST, x, y, 170.0 * k, 0.9, 16.0 * k, 52.0 * k, 0.92, 0.55) }
+    for _i in 0..8u32 { f.puff(P_SPARK, x, y, 380.0 * k, 0.45, 11.0, 4.0, 1.0, 1.0) }
+    f.ring(x, y, 90.0 * k, 0.8, 0.95, 1.0)
 }
 
 /// A flak shell going off in the air: a dark puff with a spark in it, wider for wider splash.

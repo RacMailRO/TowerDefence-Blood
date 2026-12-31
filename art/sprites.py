@@ -468,6 +468,53 @@ def hangar(lv, br):   # a landing deck with a shed at the back
     elif br == 2: [(rod((1.1 + k * .75, s * 2.35, 1.9), (1.1 + k * .75, s * 3.15, 1.9), .3, M["olive"], 16), cone((1.1 + k * .75, s * 3.15, 1.9), (1.1 + k * .75, s * 3.65, 1.9), .3, M["hazard"])) for s in (-1, 1) for k in range(2 + lv - 2)]
     elif br == 3: [(box(1.2, s * 2.9, 1.4, 5.0, .85, .25, M["gun"], 0, .04), box(1.2, s * 2.9, 1.66, 4.6, .12, .05, TRIM[lv], 0, 0), box(-1.0, s * 2.9, 1.6, .5, 1.0, .7, P, .0, .08)) for s in ((-1, 1) if lv == 3 else (1,))]
 
+def hull(L, B, z, h, m, bow=.34, stern=.8):
+    """A ship's body seen from above: pointed at +X, a little narrower aft, flared towards the deck."""
+    side = [(-L / 2, stern), (-L * .3, .98), (0, 1), (L * (.5 - bow), .92), (L * (.5 - bow * .45), .58), (L / 2 - .02 * L, .10)]
+    ring = [(x, b * B / 2) for x, b in side] + [(x, -b * B / 2) for x, b in reversed(side)]
+    bm = bmesh.new(); lo = [bm.verts.new((x * .96, y * .82, z)) for x, y in ring]; hi = [bm.verts.new((x, y, z + h)) for x, y in ring]; n = len(ring)
+    bm.faces.new(hi); bm.faces.new(lo[::-1]); [bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i])) for i in range(n)]; bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = kit._add(bm, m, (0, 0, 0)); return o
+
+def speedboat():   # two engines, a gun in front of the wheelhouse
+    hull(7.0, 2.5, 0, .9, M["enemy"]); hull(6.2, 1.9, .9, .1, M["enemy2"]); box(-1.7, 0, .8, 2.4, 1.5, .35, M["dark"], 0, .1)
+    box(.1, 0, .95, 1.5, 1.5, .75, M["enemy"], 0, .2); box(.95, 0, 1.0, .3, 1.35, .6, M["glass"], 0, .04, tilt=.4); box(.1, 0, 1.7, .5, .5, .02, M["red"], .78, 0)
+    cyl(1.9, 0, .95, .38, .3, M["steel"], 18, .04); rod((1.9, 0, 1.4), (3.3, 0, 1.45), .09, M["gun"])
+    for y in (-.5, .5): box(-3.4, y, .5, .8, .42, .8, M["dark"], 0, .12); box(-3.2, y, 1.3, .4, .3, .05, M["hazard"], 0, 0)
+    for s in (-1, 1): rod((-1.2, s * .95, 1.25), (1.8, s * .8, 1.25), .04, M["steel"])
+
+def submarine():   # a long round body, a tower with periscopes, planes and a screw
+    rod((-4.0, 0, .3), (3.2, 0, .3), .92, M["steel"], 36, .1); ball(3.2, 0, .3, .92, M["steel"], 1.5, 1, 1); cone((-4.0, 0, .3), (-6.0, 0, .3), .9, M["steel"])
+    box(-.3, 0, 1.1, 7.0, .8, .14, M["gun"], 0, .05); [box(-3.2 + k * .9, 0, 1.25, .5, .42, .03, M["steel"], 0, 0) for k in range(3)]; [box(2.0 + k * .7, 0, 1.2, .4, .42, .03, M["steel"], 0, 0) for k in range(2)]
+    box(.6, 0, 1.1, 1.9, .72, 1.1, M["enemy2"], 0, .28); box(.75, 0, 2.2, .7, .35, .12, M["dark"], 0, .04); cyl(.35, 0, 2.2, .1, .6, M["steel"], 10, 0); cyl(.05, .1, 2.2, .07, .8, M["steel"], 10, 0); box(1.3, 0, 2.21, .28, .28, .02, M["red"], .78, 0)
+    for s in (-1, 1): box(.7, s * .85, 1.75, .7, 1.1, .1, M["dark"], 0, .04); box(-5.1, s * .9, .3, .8, 1.3, .12, M["dark"], 0, .04)
+    box(-5.2, 0, .3, .9, .14, 1.4, M["enemy2"], 0, .04); torus_x(-6.0, 0, .3, .5, .09, M["brass"])
+
+def gunhouse(x, y, z, k, a=0, guns=2):   # a ship's turret, turned by a
+    c, s = math.cos(a), math.sin(a); cyl(x, y, z, .75 * k, .18, M["steel"], 24, .03); box(x, y, z + .15, 1.5 * k, 1.15 * k, .62 * k, M["enemy"], a, .16)
+    for g in range(guns): q = (g - (guns - 1) / 2) * .42 * k; rod((x + c * .5 * k - s * q, y + s * .5 * k + c * q, z + .5 * k), (x + c * 1.95 * k - s * q, y + s * 1.95 * k + c * q, z + .55 * k), .1 * k, M["gun"], 12)
+
+def destroyer():   # two gun houses, missile cells, a mast and a pad aft
+    hull(15.0, 3.3, 0, 1.2, M["enemy"], .3, .86); hull(14.2, 2.8, 1.2, .08, M["enemy2"], .3, .86)
+    gunhouse(4.3, 0, 1.25, 1.0); gunhouse(-4.1, 0, 1.6, .85, math.pi); box(-3.6, 0, 1.2, 2.2, 2.0, .4, M["enemy2"], 0, .1)
+    box(2.5, 0, 1.25, 1.1, 1.8, .25, M["dark"], 0, .04); [box(2.2 + i * .3, -.6 + j * .3, 1.5, .2, .2, .03, M["steel"], 0, 0) for i in range(3) for j in range(5)]
+    box(.7, 0, 1.25, 2.2, 2.2, 1.0, M["enemy"], 0, .18); box(1.75, 0, 1.9, .25, 1.9, .4, M["glass"], 0, .03, tilt=.3); box(.5, 0, 2.25, 1.3, 1.4, .6, M["enemy2"], 0, .14); box(.4, 0, 2.86, .6, .6, .02, M["red"], .78, 0)
+    cyl(-.6, 0, 2.2, .14, 1.4, M["steel"], 12, 0, r2=.06); box(-.6, 0, 3.2, .1, 1.5, .1, M["steel"], 0, 0); cyl(-1.7, 0, 1.25, .62, 1.2, M["dark"], 24, .06, r2=.5); cyl(-1.7, 0, 2.46, .4, .02, M["tyre"], 20, 0)
+    for s in (-1, 1): box(-.2, s * 1.35, 1.3, 1.3, .3, .3, M["canvas"], 0, .1); cyl(-2.7, s * .9, 1.65, .26, .3, M["white"], 20, .04)
+    box(-6.0, 0, 1.28, 2.2, 2.2, .05, M["dark"], 0, 0); torus(-6.0, 0, 1.34, .75, .05, M["white"], 32); box(-6.0, 0, 1.34, .7, .12, .02, M["white"], 0, 0); [box(-6.0, s * .3, 1.34, .12, .6, .02, M["white"], math.pi / 2, 0) for s in (-1, 1)]
+
+def flattop():   # an angled flight deck with drones on it, an island on the right side
+    hull(23.0, 5.0, 0, 1.6, M["enemy"], .22, .9); D = 1.9
+    box(-.6, 0, 1.6, 20.6, 6.0, .32, M["dark"], 0, .12); box(10.1, .1, 1.6, 2.6, 4.2, .29, M["dark"], 0, .12); box(-3.2, 1.9, 1.6, 13.0, 4.2, .345, M["dark"], .11, .12)
+    for k in range(9): box(-8.6 + k * 2.1, -.7, D + .03, 1.1, .12, .02, M["white"], 0, 0)
+    for k in range(7): c, s = math.cos(.11), math.sin(.11); t = -6 + k * 1.9; box(-3.2 + c * t, 1.9 + s * t, D + .03, 1.0, .12, .02, M["hazard"], .11, 0)
+    for s in (-1, 1): box(-3.2 - s * 1.55 * math.sin(.11), 1.9 + s * 1.55, D + .03, 12.4, .08, .02, M["white"], .11, 0); box(8.0, s * 1.0, D + .03, 4.6, .14, .02, M["steel"], 0, 0)
+    for x in (-7.4, 5.0): box(x, -2.05, D + .02, 2.0, 1.5, .03, M["steel"], 0, .02)
+    box(.8, -2.75, D, 3.2, 1.1, 1.3, M["enemy"], 0, .18); box(1.2, -2.75, D + 1.3, 1.7, .9, .7, M["enemy2"], 0, .12); box(2.1, -2.75, D + 1.4, .2, .85, .4, M["glass"], 0, .02); cyl(.0, -2.75, D + 1.3, .3, .8, M["dark"], 18, .04); cyl(1.0, -2.75, D + 2.0, .08, 1.2, M["steel"], 10, 0); box(1.0, -2.75, D + 2.9, .1, 1.3, .1, M["steel"], .5, 0); box(1.5, -2.75, D + 2.02, .5, .5, .02, M["red"], .78, 0)
+    for x, y, a in ((-8.2, 1.2, .5), (-6.6, 2.6, .5), (3.6, 2.4, -.4), (5.6, 1.9, -.4), (-5.2, -2.2, .2), (-3.6, -2.2, .2)):   # drones waiting to take off
+        c, s = math.cos(a), math.sin(a); rod((x - c * .7, y - s * .7, D + .3), (x + c * .8, y + s * .8, D + .3), .19, M["enemy2"], 12, .05); box(x - c * .1, y - s * .1, D + .28, .55, 1.7, .08, M["enemy"], a, .03); box(x - c * .65, y - s * .65, D + .28, .3, .8, .07, M["red"], a, .02)
+    for x, y in ((9.4, -1.9), (-10.2, -2.3), (-10.2, 2.4)): cyl(x, y, D, .4, .3, M["steel"], 18, .04); rod((x, y, D + .4), (x + .9, y, D + .5), .08, M["gun"])
+
 def craft(kind):   # our own drones, painted white and blue so nobody takes them for the enemy's
     if kind == 2:   # interceptor: a small delta wing
         rod((-1.9, 0, 1.0), (1.3, 0, 1.0), .42, M["white"], 20, .1); cone((1.3, 0, 1.0), (2.6, 0, 1.0), .42, M["bluefire"]); box(.6, 0, 1.35, .9, .4, .25, M["glass"], 0, .1)
@@ -486,7 +533,7 @@ for i in range(4): JOBS[f"base{i}"] = (10, 256, lambda i=i: base(i))
 for k in KINDS:
     for v, (lv, br) in enumerate(VARIANTS): JOBS[f"{k}{v}"] = (10.4, 256, lambda k=k, lv=lv, br=br: THIRD[k](lv) if br == 3 and k in THIRD else globals()[k](lv, br))
 JOBS["buggy"] = (6, 192, buggy); JOBS["tank"] = (10, 256, tank)
-for k, win, px, f in (("heli", 10.4, 288, heli), ("repair", 8.4, 240, repair), ("guard", 8.2, 240, guard), ("mastodon", 14.4, 448, mastodon), ("bastion", 14, 448, bastion), ("gunship", 16.5, 560, gunship), ("drone", 6.2, 160, drone), ("jammer", 8.4, 240, jammer), ("carrier", 8.2, 240, carrier), ("ghost", 8.8, 240, ghost)): JOBS[k] = (win, px, f)
+for k, win, px, f in (("heli", 10.4, 288, heli), ("repair", 8.4, 240, repair), ("guard", 8.2, 240, guard), ("mastodon", 14.4, 448, mastodon), ("bastion", 14, 448, bastion), ("gunship", 16.5, 560, gunship), ("drone", 6.2, 160, drone), ("jammer", 8.4, 240, jammer), ("carrier", 8.2, 240, carrier), ("ghost", 8.8, 240, ghost), ("speedboat", 8.0, 208, speedboat), ("submarine", 13.4, 288, submarine), ("destroyer", 16.4, 400, destroyer), ("flattop", 24.4, 640, flattop)): JOBS[k] = (win, px, f)
 for i in range(3): JOBS[f"craft{i}"] = (5.6, 128, lambda i=i: craft(i))
 for f in range(6): JOBS[f"soldier{f}"] = (2.8, 80, lambda f=f: soldier(f))
 setup(48)
