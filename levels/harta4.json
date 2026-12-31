@@ -3,6 +3,7 @@
  "about": "Munte, iarna",
  "order": 4,
  "weather": "snow",
+ "storms": {"5": "viscol", "10": "viscol"},
  "theme": "iarna",
  "w": 2880,
  "h": 1620,

@@ -3,6 +3,7 @@
  "about": "Vară, cu două râuri, cinci poduri și trei intrări",
  "order": 7,
  "weather": "",
+ "storms": {"5": "ploaie", "10": "ceata", "14": "ploaie"},
  "theme": "sat",
  "w": 3840,
  "h": 2160,

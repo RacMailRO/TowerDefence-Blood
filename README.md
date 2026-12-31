@@ -58,6 +58,7 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Hărțile 2-6 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 84% și 111% din drumul principal. Inamicii se împart între ele.
 - Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
 - Pe harta „Strâmtoarea” vin și nave, pe două rute pe apă. Ce lovește la sol lovește și navele, iar minele se așază și pe apă. În nivel, rutele lor stau în `naval`, lângă `air`.
+- Unele valuri vin cu vreme rea, anunțată înainte lângă lista inamicilor. Nivelul le ține în `storms`, cu numărul valului și felul vremii. Pe Insane, după valurile hărții, vremea ei revine la fiecare al patrulea val.
 - Înainte de primul val și în pauză se văd toate traseele din partidă, fiecare cu valul din care se folosește. Cele care nu s-au deschis încă sunt puțin mai șterse.
 - Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, verde pe apă, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
 - O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.
@@ -85,6 +86,16 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 | Hangar cu drone | sol și aer | Roi: multe drone mici | Bombardiere: bombe, doar pe sol | Interceptoare: rapide, lovesc dublu aeronavele |
 
 În lista de arme, dunga portocalie înseamnă sol, cea albastră aer.
+
+## Vreme
+
+| Vreme | Hărți | Ce schimbă |
+|---|---|---|
+| Ceață | 2, 5, 6, 7, 10 | Raza turelelor scade cu 20%, în afară de cele din raza unui radar |
+| Ploaie | 1, 2, 5, 6, 7, 10 | Tesla lovește cu 30% mai tare, flăcările cu 30% mai slab |
+| Furtună de nisip | 3, 8 | Laserul pierde 25% din daune, aeronavele zboară cu 20% mai încet |
+| Viscol | 4 | Turelele trag cu 10% mai rar, dar ce merge pe sol sau pe apă e cu 15% mai lent |
+| Ploaie de cenușă | 9 | Raza turelelor scade cu 10%, flăcările ard cu 30% mai tare |
 
 ## Inamici
 
@@ -117,6 +128,7 @@ Deasupra butonului de val apar inamicii care urmează.
 - `server.mjs`, `porneste.cmd`: serverul local
 - `game/`: logica, în Blood (`arms.blood` are armele), și testele ei
 - `game/powers.blood`: abilitățile jucătorului (lovitură aeriană, înghețare, reparația bazei) și încărcarea lor.
+- `game/weather.blood`: ce face vremea cu armele și cu inamicii. Numele, anunțurile și sunetele ei sunt în `web/vreme.js`, desenul în `web/render.js`.
 - `game/save.blood`: partida începută, scrisă ca JSON; pagina o ține în browser și o reia din meniu.
 - `web/`: pagina, interfața, sunetul, muzica (`music.js`) și desenarea WebGL2. Sunetele și instrumentele se calculează în `game/sound.blood` și `game/music.blood`, fără înregistrări
 - `levels/`: câte un fișier pentru fiecare hartă și `balans.json` cu prețurile și puterea armelor. `hartaN.teren.json` spune unde nu se poate construi

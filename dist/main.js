@@ -2,7 +2,7 @@ import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide }
 import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
 import { createSound, S } from "./sound.js"; import { marks } from "./repere.js";
-import { createStats } from "./statistici.js";
+import { createStats } from "./statistici.js"; import { WEATHER, bearing, createStorm } from "./vreme.js";
 import { installed, offerInstall } from "./install.js";
 
 const $ = id => document.getElementById(id);
@@ -82,7 +82,7 @@ lab = await fresh(); labPtr = lab.blood_alloc(SYNTH * 4, 16) >>> 0;
 
 // ---- state the page owns ----
 let paused = false, speed = 0, placing = -1, mouse = null, toastTimer = 0, over = true, playing = false;
-const say = (m, ms = 2600) => { text($("toast"), m); $("toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), ms); };
+let saidAt = 0; const say = (m, ms = 2600) => { saidAt = performance.now(); text($("toast"), m); $("toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), ms); };
 const deny = m => { say(m); sound.play(S.denied); };
 
 // ---- results, kept in this browser ----
@@ -398,7 +398,7 @@ function report() {
 
 function hud() {
   game.td_hud(handle, hudPtr, HUD); const s = [...floats(hudPtr, HUD)]; entry = [s[28], s[29]];
-  mark(s[2]);
+  mark(s[2]); climate(s);
   const endless = playedAt === INSANE, [money, lives, wave, waves, state, countdown, , kills, canCall, bonus] = s;
   text($("money"), free ? "∞" : String(money)); text($("wave"), endless ? String(wave) : `${wave}/${waves}`); text($("lives"), String(lives)); text($("score"), count(s[23])); $("lives").classList.toggle("low", lives <= 5);
   shop.forEach((b, i) => b.classList.toggle("poor", !free && money < LEVEL.towers[TURRETS[i].at].cost[0]));
@@ -415,7 +415,7 @@ function hud() {
     const f = (n, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d }), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
     const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
-    const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`)].filter(Boolean).join("\n");
+    const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`), ...(sky && game.td_air(handle, smallPtr, 3) ? bearing(sky, [...floats(smallPtr, 3)]) : [])].filter(Boolean).join("\n");
     text($("p-help"), help); $("p-help").hidden = !help; orders();
     const busy = work > 0, done = busy ? `${100 - work / total * 100}%` : "0%";
     $("ways").hidden = !choose || busy; $("upgrade").hidden = choose && !busy;
@@ -492,12 +492,23 @@ let foreseen = "";
 function foresee(i) {
   const key = i < 0 ? "" : `${current}:${playedAt}:${i}`; if (key === foreseen) return;
   foreseen = key; $("coming").hidden = i < 0; if (i < 0) return;
-  const sum = wavePlan(i + 1);
-  $("coming").replaceChildren(...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
+  const sum = wavePlan(i + 1), sky = WEATHER[game.td_weather(handle, i + 1)];
+  if (sky && performance.now() - saidAt > 60) say(`Pentru valul ${i + 1} se anunță ${sky.name.toLowerCase()}. ${sky.short}`, 8000);
+  const cloud = document.createElement("span"); if (sky) { cloud.className = "weather"; cloud.innerHTML = sky.icon; cloud.append(sky.name); cloud.title = `${sky.short} ${sky.ready}`; }
+  $("coming").replaceChildren(...(sky ? [cloud] : []), ...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
     const el = document.createElement("span"), img = new Image(), b = document.createElement("b"); img.src = `art/enemy-${k}.webp`; img.alt = ENEMIES[k].name; b.textContent = isBoss(k) ? (n > 1 ? `${n} boși` : "Boss") : n;
     game.td_foe(handle, k, i + 1, smallPtr, 3); const [hp, shield, armor] = floats(smallPtr, 3); el.title = `${ENEMIES[k].name}. Viață ${count(Math.round(hp))}${shield ? `, scut ${count(Math.round(shield))}` : ""}, blindaj ${armor.toFixed(1).replace(".", ",")}. ${ENEMIES[k].tip}`; el.classList.toggle("boss", isBoss(k)); el.classList.toggle("air", AIRBORNE.includes(k)); el.classList.toggle("sea", AFLOAT.includes(k)); el.append(img, b); return el;
   }));
 }
+
+/** The weather of the wave under way: in the bar at the top, over the map and in the sound. */
+let sky = 0, shownSky = -1; const storm = createStorm(() => { if (sky === 2 && !paused && !over) sound.thunder(); });
+function climate(s) {
+  sky = s[4] === 1 ? game.td_weather(handle, 0) : 0; sound.weather(paused || over ? 0 : sky);
+  if (sky === shownSky) return; shownSky = sky; $("sky").hidden = !sky; if (!sky) return;
+  $("sky").lastElementChild.innerHTML = WEATHER[sky].icon; const name = document.createElement("i"); name.textContent = WEATHER[sky].name; $("sky").lastElementChild.append(name); $("sky").title = WEATHER[sky].short;
+}
+$("sky").onclick = () => { if (sky) say(`${WEATHER[sky].name}. ${WEATHER[sky].short}`, 6000); };
 
 /** The first time in a match that a new kind of enemy arrives, says what is special about it. */
 let met = new Set(), metWave = 0;
@@ -574,7 +585,7 @@ function frame(now) {
     const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();
     hear();
     const c = game.td_draw(handle, listPtr, LIST) >>> 0;
-    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
+    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000, sky, storm.flash(now, sky, paused || over || calm.matches)); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
     drawn = c >>> 16; stats.frame(now, moved - began, performance.now() - moved);
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
     playing = false; console.error(err); finish("Jocul s-a oprit", kept() ? "A apărut o eroare internă. Din „Alege altă hartă” poți continua de la ultima salvare." : "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");

@@ -262,7 +262,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     }
     if w.ghost != NONE {
         let ok = site_free(w, w.ghost_x, w.ghost_y)
-        range_ring(mut p, mut out, w.ghost_x, w.ghost_y, w.level.towers[w.ghost.to_u64()].range[0], ok)
+        range_ring(mut p, mut out, w.ghost_x, w.ghost_y, w.level.towers[w.ghost.to_u64()].range[0] * air_for(weather_now(w), w.ghost, false).range, ok)
     } else if w.selected.to_u64() < w.towers.len() {
         let t = w.towers[w.selected.to_u64()]
         range_ring(mut p, mut out, t.x, t.y, arm_of(w, t).range, true)

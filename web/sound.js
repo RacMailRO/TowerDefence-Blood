@@ -1,4 +1,4 @@
-import { createMusic } from "./music.js";
+import { createMusic } from "./music.js"; import { createGale } from "./vreme.js";
 // Plays the samples that game/sound.blood computes. The browser allows sound only after the first click or key.
 export const S = { mg: 0, cannon: 1, hit: 2, boom: 3, cryo: 4, build: 5, work: 6, ready: 7, sell: 8, wave: 9, leak: 10, won: 11, lost: 12, denied: 13, wind: 14, heavy: 15, laser: 16, rocket: 17, tesla: 18, flame: 19, arty: 20, boss: 21, shield: 22, jam: 23, flak: 24, rail: 25, pulse: 26, toss: 27, buzz: 28 };
 //                gain, shortest gap between two (s), voices at once, how much of it echoes off the land
@@ -20,7 +20,7 @@ function land(ctx) {
 
 /** `synth(kind, take, rate)` and `voice(kind, rate)` give samples: an effect, a note of an instrument. Effects and music have a volume each. */
 export function createSound(synth, voice) {
-  let ctx, master, echo, wind, music, tune = 0, volume = .7, score = .6; const bank = [], last = [], live = MIX.map(() => 0);
+  let ctx, master, echo, wind, gale, music, tune = 0, volume = .7, score = .6; const bank = [], last = [], live = MIX.map(() => 0);
   try { const v = parseFloat(localStorage.getItem("td-volum")); if (v >= 0 && v <= 1) volume = v; } catch { /* storage can be blocked */ }
   try { const v = parseFloat(localStorage.getItem("td-muzica")); if (v >= 0 && v <= 1) score = v; } catch { /* storage can be blocked */ }
   const buffer = (k, t) => { const d = synth(k, t, RATE), b = ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); return b; };
@@ -31,6 +31,9 @@ export function createSound(synth, voice) {
     set music(v) { score = v; try { localStorage.setItem("td-muzica", v); } catch { /* not saved */ } },
     /** Every frame: how tense the match is, 0 to 1, and whether it stands still. */
     play_on(tension, hush) { if (this.running) music?.tick(tension, hush, score, this.dance); },
+    /** The weather heard behind everything, by its number; 0 is clear. */
+    weather(kind) { if (this.running && echo) (gale ??= createGale(ctx, master)).set(kind); },
+    thunder() { if (this.running && volume) gale?.thunder(echo); },
     /** False keeps the orchestra playing through the heavy fighting. */
     dance: true,
     get beat() { return music ? [music.level, music.tempo] : [0, 0]; },

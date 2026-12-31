@@ -1,3 +1,4 @@
+import { WEATHER } from "./vreme.js";
 // The guide: what every weapon does, what it is good against and how it grows, and what every enemy is about.
 // How good each weapon is against each enemy comes from levels/note.json, measured with equal money by tools/note.mjs.
 const NOTES = {
@@ -25,6 +26,7 @@ const RATES = ["nu îl lovește", "foarte slabă", "slabă", "bună", "foarte bu
   ["Reluarea", "Dacă baza cade, poți relua partida de la oricare dintre valurile jucate, cu turelele, banii și viețile de atunci. O victorie după reluare aduce cel mult bronz și nu intră la recorduri, dar deschide harta următoare."],
   ["Raportul", "La sfârșitul partidei vezi ce daune a produs fiecare turelă și câți inamici a distrus, chiar dacă ai vândut-o. Criogenul, radarul și generatorul îi ajută pe vecini, așa că apar ca sprijin."],
   ["Traseele", "Înainte de primul val și în pauză, harta arată toate traseele din partidă și valul din care se folosește fiecare. Între valuri rămân doar cele ale valului următor, iar în timpul valului se văd discret. Din Opțiuni le poți lăsa doar la început."],
+  ["Vremea", `Unele valuri vin cu vreme rea, anunțată înainte lângă lista inamicilor. ${WEATHER.slice(1).map(w => `${w.name}: ${w.short.startsWith("Tesla") ? w.short : w.short[0].toLowerCase() + w.short.slice(1)}`).join(" ")} Vremea ține până pornește valul următor.`],
   ["Nivelurile", "Culoarea arată nivelul: metal simplu, verde, albastru, auriu, violet, roșu. Forma arată direcția."],
   ["Legăturile", "Două turnuri Tesla se leagă dacă unul e în raza celuilalt: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă."],
   ["Blindajul", "Scade o parte fixă din fiecare lovitură. Loviturile mari trec mai ușor decât multe lovituri mici."],

@@ -701,6 +701,7 @@ pub fn score(w: World) -> u32 {
 // ---- combat ----
 
 fn move_enemies(mut w: World) {
+    let sky = weather_now(w)
     let i: u64 = 0
     while i < w.enemies.len() {
         let e = w.enemies[i]
@@ -713,7 +714,7 @@ fn move_enemies(mut w: World) {
         e.steady = std.f32.max(e.steady - DT, 0.0)
         let pace: f32 = if e.stun > 0.0 { 0.0 } else { e.slow }
         e.stun = std.f32.max(e.stun - DT, 0.0)
-        e.dist += w.level.enemies[k].speed * w.rules.speed * pace * DT
+        e.dist += w.level.enemies[k].speed * w.rules.speed * pace_in(sky, w.level.enemies[k].fly == IN_AIR) * pace * DT
         let p = pose(w.ways[r].path, e.dist)
         e.x = p.x - p.dy * e.lane
         e.y = p.y + p.dx * e.lane

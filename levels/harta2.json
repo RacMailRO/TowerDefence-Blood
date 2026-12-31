@@ -3,6 +3,7 @@
  "about": "Vară la câmpie, cu râu și pod",
  "order": 2,
  "weather": "",
+ "storms": {"6": "ploaie", "11": "ceata"},
  "w": 3840,
  "h": 2160,
  "seed": 11,

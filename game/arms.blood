@@ -147,10 +147,11 @@ pub fn arm_of(w: World, t: Tower) -> Arm {
     let n = links(w, t)
     let rate = help.rate + help.charge
     let steady = t.kind == FLAME || (t.kind == LASER && t.branch != 3)   // these never pause, so firing faster means burning hotter
-    let gain = (1.0 + help.damage) * (1.0 + link_bonus(t.kind) * n.to_f32()) * (if steady { 1.0 + rate } else { 1.0 })
+    let air = air_for(weather_now(w), t.kind, help.range > 0.0)
+    let gain = air.damage * (if steady { air.rate } else { 1.0 }) * (1.0 + help.damage) * (1.0 + link_bonus(t.kind) * n.to_f32()) * (if steady { 1.0 + rate } else { 1.0 })
     Arm {
-        range: w.level.towers[k].range[v] * (1.0 + help.range), damage: w.level.towers[k].damage[v] * gain, interval: w.level.towers[k].interval[v] / (if steady || t.kind == GENERATOR { 1.0 } else { 1.0 + rate }), splash: w.level.towers[k].splash[v],
-        slow: w.level.towers[k].slow[v], pierce: w.level.towers[k].pierce[v], stun: w.level.towers[k].stun[v], power: w.level.towers[k].power[v] + (if t.kind == TESLA { n.to_f32() } else { 0.0 }), b: t.branch, level: t.level,
+        range: w.level.towers[k].range[v] * (1.0 + help.range) * air.range, damage: w.level.towers[k].damage[v] * gain, interval: w.level.towers[k].interval[v] / (if steady || t.kind == GENERATOR { 1.0 } else { (1.0 + rate) * air.rate }), splash: w.level.towers[k].splash[v],
+        slow: w.level.towers[k].slow[v], pierce: w.level.towers[k].pierce[v], stun: w.level.towers[k].stun[v], power: w.level.towers[k].power[v] * (if t.kind == FLAME { air.damage } else { 1.0 }) + (if t.kind == TESLA { n.to_f32() } else { 0.0 }), b: t.branch, level: t.level,
     }
 }
 
@@ -381,7 +382,7 @@ fn fire(mut w: World, mut t: Tower, a: Arm, target: u64) {
         // aim ahead: the shell needs time to come down
         let far = std.f32.hypot(e.x - t.x, e.y - t.y)
         let k = e.kind.to_u64()
-        let later = pose(w.ways[e.route.to_u64()].path, e.dist + w.level.enemies[k].speed * w.rules.speed * e.slow * far / 430.0)
+        let later = pose(w.ways[e.route.to_u64()].path, e.dist + w.level.enemies[k].speed * w.rules.speed * pace_in(weather_now(w), flies(w, e)) * e.slow * far / 430.0)
         for n in 0..a.power.to_u32() {
             let q = launch(w, t, a, mx, my, e, 0.14 * n.to_f32())
             let loose: f32 = if a.power > 1.0 { 46.0 } else { 6.0 }

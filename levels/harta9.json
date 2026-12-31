@@ -3,6 +3,7 @@
  "about": "Vulcan, cu râuri de lavă, trei tuneluri și patru intrări",
  "order": 9,
  "weather": "ash",
+ "storms": {"5": "cenusa", "10": "cenusa", "15": "cenusa", "19": "cenusa"},
  "theme": "vulcan",
  "w": 3840,
  "h": 2160,

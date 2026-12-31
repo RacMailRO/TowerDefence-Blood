@@ -3,6 +3,7 @@
  "about": "Litoral, cu două rute pe apă, două drumuri și un port",
  "order": 10,
  "weather": "",
+ "storms": {"6": "ceata", "12": "ploaie", "17": "ceata"},
  "theme": "coasta",
  "w": 3840,
  "h": 2160,

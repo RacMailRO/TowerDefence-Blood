@@ -1,0 +1,52 @@
+/// Weather that comes with some waves and changes the fight. The level says which waves; the endless mode goes on with the same kinds.
+namespace td
+
+pub const CLEAR: u32 = 0
+pub const FOG: u32 = 1
+pub const RAIN: u32 = 2
+pub const SAND: u32 = 3
+pub const BLIZZARD: u32 = 4
+pub const ASH: u32 = 5
+
+/// What wave `n` is fought in.
+pub fn weather_in(w: World, n: u32) -> u32 {
+    if n == 0 { return CLEAR }
+    let own = w.level.waves.len().to_u32()
+    if n <= own { return if n.to_u64() <= w.level.weather.len() { w.level.weather[n.to_u64() - 1] } else { CLEAR } }
+    if !w.endless || (n - own) % 4 != 2 { return CLEAR }
+    let kinds: u32 = 0
+    for i in 0..w.level.weather.len() { if w.level.weather[i] != CLEAR { kinds += 1 } }
+    if kinds == 0 { return CLEAR }
+    let nth = (n - own) / 4 % kinds
+    for i in 0..w.level.weather.len() {
+        if w.level.weather[i] == CLEAR { continue }
+        if nth == 0 { return w.level.weather[i] }
+        nth -= 1
+    }
+    CLEAR
+}
+
+/// The weather right now: it comes with a wave and stays until the next one sets off.
+pub fn weather_now(w: World) -> u32 { if w.state == READY { CLEAR } else { weather_in(w, w.wave) } }
+
+/// What the weather does to a weapon, as factors on its own numbers.
+@derive(Copy)
+pub struct Air { pub range: f32, pub damage: f32, pub rate: f32 }
+
+/// `seen` is true with a radar about: it looks through fog.
+pub fn air_for(what: u32, kind: u32, seen: bool) -> Air {
+    let a = Air { range: 1.0, damage: 1.0, rate: 1.0 }
+    if kind == RADAR || kind == GENERATOR { return a }
+    if what == FOG { if !seen && kind != MINER { a.range = 0.8 } }
+    else if what == RAIN { if kind == TESLA { a.damage = 1.3 } else if kind == FLAME { a.damage = 0.7 } }
+    else if what == SAND { if kind == LASER { a.damage = 0.75 } }
+    else if what == BLIZZARD { a.rate = 0.9 }
+    else if what == ASH {
+        if kind != MINER { a.range = 0.9 }
+        if kind == FLAME { a.damage = 1.3 }
+    }
+    a
+}
+
+/// How fast enemies get along: `flying` ones fight a sandstorm, the others a blizzard.
+pub fn pace_in(what: u32, flying: bool) -> f32 { if what == SAND && flying { 0.8 } else if what == BLIZZARD && !flying { 0.85 } else { 1.0 } }

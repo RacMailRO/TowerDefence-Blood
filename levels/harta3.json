@@ -3,6 +3,7 @@
  "about": "Deșert cu stânci și oază",
  "order": 3,
  "weather": "dust",
+ "storms": {"5": "nisip", "9": "nisip"},
  "theme": "desert",
  "w": 2560,
  "h": 1440,

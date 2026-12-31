@@ -106,6 +106,8 @@ pub struct Level {
     pub cols: u32
     pub blocked: Vec<u32>
     pub waves: Vec<Vec<Group>>
+    /// For each wave: 0 clear, 1 fog, 2 rain, 3 sandstorm, 4 blizzard, 5 falling ash. Waves past the end are clear.
+    pub weather: Vec<u32>
     pub towers: Vec<TowerDef>
     pub enemies: Vec<EnemyDef>
 }

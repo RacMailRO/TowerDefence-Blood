@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.20.0 (2026-12-31)
+
+- Vremea schimbă lupta: ceață, ploaie, furtună de nisip, viscol și ploaie de cenușă, pe valuri anume de pe fiecare hartă
+- Fiecare vreme are efectul ei asupra armelor și inamicilor; în ceață, turelele de lângă un radar văd la fel de departe
+- Vremea se anunță înainte de val, apare în bara de sus și în panoul turelei, iar pe hartă se vede și se aude
+- Ghidul are o regulă despre vreme
+
 ## 0.19.0 (2026-12-31)
 
 - Inamici pe apă: șalupe, submarine, distrugătoare și portavionul, un boss care lansează drone

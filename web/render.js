@@ -32,6 +32,26 @@ void main(){
   }
   o=vec4(c,al);
 }`;
+// The weather of a wave, over everything: 1 fog, 2 rain, 3 sandstorm, 4 blizzard, 5 falling ash. `force` fades it in and out, `flash` is lightning.
+const STORM_FS = `#version 300 es
+precision highp float; in vec2 uv; uniform vec2 size, origin; uniform float time, zoom, force, flash; uniform int kind; out vec4 o;
+float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+float cloud(vec2 p){ float a=0., k=.5; for(int i=0;i<4;i++){ a+=n(p)*k; p=p*2.03+7.; k*=.5; } return a; }
+vec4 over(vec4 a, vec3 c, float al){ return vec4(a.rgb+c*al*(1.-a.a), a.a+al*(1.-a.a)); }
+float streak(vec2 p, vec2 v, vec2 cell, float thick, float share){   // lines falling along v
+  vec2 d=normalize(v), q=vec2(dot(p,vec2(d.y,-d.x)),dot(p,d)-time*length(v))/cell; float col=floor(q.x), r=h(vec2(col,3.)); q.y+=r*9.; float row=floor(q.y); vec2 f=fract(q)-.5; float on=step(1.-share,h(vec2(col,row)+11.));
+  return on*smoothstep(thick,thick*.2,abs(f.x+(r-.5)*.6))*smoothstep(.5,.1,abs(f.y));
+}
+void main(){
+  vec2 px=uv*size, at=px/zoom+origin; vec4 s=vec4(0); float scale=.55+.45*zoom;
+  if(kind==1){ float c=cloud(at/420.+vec2(time*.05,time*.016)), d=cloud(at/170.-vec2(time*.03,-time*.04)); float a=smoothstep(.22,.78,c*.72+d*.32); s=over(s,vec3(.80,.84,.86),.16+.50*a); }
+  else if(kind==2){ s=over(s,vec3(.62,.74,.86),streak(px,vec2(-190.,1050.)*scale,vec2(17.,150.)*scale,.075,.45)*.42); s=over(s,vec3(.62,.74,.86),streak(px+93.,vec2(-150.,820.)*scale,vec2(11.,95.)*scale,.09,.45)*.26); s=over(s,vec3(.035,.06,.10),.27); s=over(s,vec3(.5,.55,.6),cloud(at/500.+time*.05)*.08); }
+  else if(kind==3){ float c=cloud(vec2(at.x/520.-time*.62,at.y/170.+sin(at.x/300.+time*.4)*.25)); s=over(s,vec3(.96,.82,.58),streak(px,vec2(900.,90.)*scale,vec2(15.,130.)*scale,.09,.45)*.38); s=over(s,vec3(.74,.53,.29),.26+.46*smoothstep(.25,.75,c)); }
+  else if(kind==4){ float c=cloud(vec2(at.x/430.+time*.42,at.y/210.-time*.12)); s=over(s,vec3(1.),streak(px,vec2(-560.,330.)*scale,vec2(13.,34.)*scale,.16,.45)*.75); s=over(s,vec3(1.),streak(px+57.,vec2(-420.,300.)*scale,vec2(20.,40.)*scale,.15,.45)*.7); s=over(s,vec3(.86,.91,.96),.10+.40*smoothstep(.3,.75,c)); }
+  else { float c=cloud(at/460.+vec2(time*.03,-time*.045)); s=over(s,vec3(.62,.58,.55),streak(px,vec2(-40.,95.)*scale,vec2(26.,10.)*scale,.13,.10)*.75); s=over(s,vec3(1.,.42,.10),streak(px+31.,vec2(50.,-120.)*scale,vec2(74.,12.)*scale,.028,.05)*.95); s=over(s,vec3(.13,.085,.075),.16+.38*smoothstep(.3,.75,c)); }
+  s=mix(s,vec4(.80,.87,1.,1.),flash*.42); o=s*force;
+}`;
 const SPRITE_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 uniform vec4 rects[160]; uniform vec2 world; uniform vec4 view;
@@ -79,7 +99,7 @@ export async function createRenderer(canvas, art, maxFloats) {
   const vao = gl.createVertexArray(), empty = gl.createVertexArray(), buf = gl.createBuffer();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, maxFloats * 4, gl.DYNAMIC_DRAW);
   for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
-  const quad = program(gl, QUAD_VS, QUAD_FS), land = program(gl, QUAD_VS, LAND_FS), air = program(gl, QUAD_VS, SKY_FS), at = (p, n) => gl.getUniformLocation(p, n), spr = program(gl, SPRITE_VS, SPRITE_FS);
+  const quad = program(gl, QUAD_VS, QUAD_FS), land = program(gl, QUAD_VS, LAND_FS), air = program(gl, QUAD_VS, SKY_FS), tempest = program(gl, QUAD_VS, STORM_FS), at = (p, n) => gl.getUniformLocation(p, n), spr = program(gl, SPRITE_VS, SPRITE_FS);
   const most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const upload = async (src, alpha) => {
     let im = await image(src); const k = most / Math.max(im.width, im.height);
@@ -92,7 +112,7 @@ export async function createRenderer(canvas, art, maxFloats) {
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t;
   };
   const atlas = await upload(art.atlas, true), normals = await upload(art.normals, false);
-  let map = [], world = [1, 1], sky = 0, sharp = 9;
+  let map = [], world = [1, 1], sky = 0, sharp = 9, storm = 0, force = 0, stormAt = 0;
   gl.useProgram(spr);
   gl.uniform4fv(gl.getUniformLocation(spr, "rects"), art.uv.uv.flatMap(([a, b, c, d]) => [a / art.uv.w, b / art.uv.h, c / art.uv.w, d / art.uv.h]));
   ["atlas", "normals", "shade"].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(spr, n), i + 1));
@@ -100,7 +120,7 @@ export async function createRenderer(canvas, art, maxFloats) {
   const quadView = gl.getUniformLocation(quad, "view"), sprView = gl.getUniformLocation(spr, "view"), sprWorld = gl.getUniformLocation(spr, "world");
   gl.useProgram(quad); gl.uniform1i(gl.getUniformLocation(quad, "tex"), 0); gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(land); gl.uniform1i(at(land, "tex"), 0); gl.uniform1i(at(land, "water"), 4); const landAt = ["view", "world", "time"].map(n => at(land, n)), airAt = ["view", "size", "origin", "time", "zoom", "kind"].map(n => at(air, n));
+  gl.useProgram(land); gl.uniform1i(at(land, "tex"), 0); gl.uniform1i(at(land, "water"), 4); const landAt = ["view", "world", "time"].map(n => at(land, n)), airAt = ["view", "size", "origin", "time", "zoom", "kind"].map(n => at(air, n)), gale = ["view", "size", "origin", "time", "zoom", "kind", "force", "flash"].map(n => at(tempest, n));
   const full = (t, p = quad) => { gl.useProgram(p); gl.bindVertexArray(empty); gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; };
   const some = (from, to) => {
     if (to <= from) return;
@@ -121,7 +141,8 @@ export async function createRenderer(canvas, art, maxFloats) {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, map[2]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, map[3]); gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(spr); gl.uniform2f(sprWorld, ...world);
     },
-    draw(cam, list, under, all, time) {
+    /** `time` 0 keeps everything still. `weather` is the storm of the wave and `flash` the light of a lightning, 0 to 1. */
+    draw(cam, list, under, all, time, weather = 0, flash = 0) {
       calls = 0;
       const k = Math.min(devicePixelRatio, 3840 / cam.w, sharp), w = Math.round(cam.w * k), h = Math.round(cam.h * k);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -130,6 +151,9 @@ export async function createRenderer(canvas, art, maxFloats) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, list.subarray(0, all * 12));
       full(map[0], land); some(0, under); full(map[1]); some(under, all);
       if (sky > 0 && time) { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
+      const now = performance.now(), dt = Math.min((now - stormAt) / 1000, .1); stormAt = now;   // one storm clears before another gathers
+      if (weather !== storm) { force = Math.max(0, force - dt / 1.5); if (!force) storm = weather; } else force = Math.min(1, force + dt / 2.5);
+      if (storm && force > 0) { gl.useProgram(tempest); gl.uniform4f(gale[0], 0, 0, 1, 1); gl.uniform2f(gale[1], cam.w, cam.h); gl.uniform2f(gale[2], x0, y0); gl.uniform1f(gale[3], (time || 20) % 600); gl.uniform1f(gale[4], cam.zoom); gl.uniform1i(gale[5], storm); gl.uniform1f(gale[6], force); gl.uniform1f(gale[7], flash); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
     },
   };
 }

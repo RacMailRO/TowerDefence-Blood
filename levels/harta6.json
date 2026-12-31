@@ -3,6 +3,7 @@
  "about": "Munte vara, cu trei tuneluri",
  "order": 6,
  "weather": "",
+ "storms": {"6": "ceata", "11": "ploaie", "16": "ceata"},
  "theme": "munte",
  "w": 5760,
  "h": 3240,
