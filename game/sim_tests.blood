@@ -85,7 +85,7 @@ fn arena(move waves: Vec<Vec<Group>>) -> World {
     new_world(Level {
         w: 1000.0, h: 600.0, seed: 1, money: 1000, lives: 5, road_half: 50.0, top: 0.0, bottom: 600.0, hp_growth: 0.0, armor_growth: 0.0, pace: 1.0, tunnels: [], par: 60.0, silver: 3,
         routes: [Route { wave: 1, air: 0, px: [0.0, 500.0, 1000.0], py: [300.0, 300.0, 300.0] }], circles: [Circle { x: 800.0, y: 100.0, r: 40.0 }], rects: [], cell: 20.0, cols: 50, blocked: hill(),
-        waves: move waves, towers: [move gun, move cannon, move cryo, move laser, move rocket, move tesla, move flame, move arty, move flak, move radar, move rail, move generator, move miner, move hangar], enemies: [move man, move tank, move flyer, move medic, move guard, move boss],
+        waves: move waves, weather: [], towers: [move gun, move cannon, move cryo, move laser, move rocket, move tesla, move flame, move arty, move flak, move radar, move rail, move generator, move miner, move hangar], enemies: [move man, move tank, move flyer, move medic, move guard, move boss],
     }, NORMAL)
 }
 
@@ -885,4 +885,53 @@ test "a ship's gun silences the closest turret only" {
     let _ = next_wave(mut w)
     for _k in 0..90u32 { step(mut w) }
     assert w.towers[0].jam > 0.0 && w.towers[1].jam <= 0.0
+}
+
+test "weather comes with its wave and goes with the next" {
+    let w = arena([[Group { kind: 0, count: 1, gap: 0.2, start: 0.0 }], [Group { kind: 0, count: 1, gap: 0.2, start: 0.0 }], [Group { kind: 0, count: 1, gap: 0.2, start: 0.0 }]])
+    w.level.weather = [CLEAR, FOG]
+    assert weather_now(w) == CLEAR && weather_in(w, 2) == FOG && weather_in(w, 3) == CLEAR
+    w.state = PLAYING
+    w.wave = 2
+    assert weather_now(w) == FOG
+    w.wave = 3
+    assert weather_now(w) == CLEAR
+    w.endless = true
+    assert weather_in(w, 5) == FOG && weather_in(w, 6) == CLEAR
+}
+
+test "fog shortens the range, except next to a radar" {
+    let w = arena(one(0, 1))
+    w.level.weather = [FOG]
+    assert build(mut w, 0, 200.0, 400.0) == 0
+    let clear = arm_of(w, w.towers[0]).range
+    let _ = next_wave(mut w)
+    assert (arm_of(w, w.towers[0]).range / clear - 0.8).abs() < 0.001
+    assert build(mut w, RADAR, 300.0, 400.0) == 0
+    w.towers[1].work = 0.0
+    assert (arm_of(w, w.towers[0]).range / clear - 1.2).abs() < 0.001
+}
+
+test "rain feeds lightning and drowns flames" {
+    let w = arena(one(0, 1))
+    w.level.weather = [RAIN]
+    assert build(mut w, TESLA, 200.0, 400.0) == 0 && build(mut w, FLAME, 700.0, 400.0) == 0
+    let bolt_ = arm_of(w, w.towers[0]).damage
+    let fire = arm_of(w, w.towers[1])
+    let _ = next_wave(mut w)
+    assert (arm_of(w, w.towers[0]).damage / bolt_ - 1.3).abs() < 0.001
+    assert (arm_of(w, w.towers[1]).damage / fire.damage - 0.7).abs() < 0.001 && (arm_of(w, w.towers[1]).power / fire.power - 0.7).abs() < 0.001
+}
+
+test "a blizzard slows what is on the ground, a sandstorm what flies" {
+    let w = arena([[Group { kind: 1, count: 1, gap: 0.2, start: 0.0 }]])
+    let _ = next_wave(mut w)
+    run(mut w, 3)
+    let far = w.enemies[0].dist
+    let s = arena([[Group { kind: 1, count: 1, gap: 0.2, start: 0.0 }]])
+    s.level.weather = [BLIZZARD]
+    let _ = next_wave(mut s)
+    run(mut s, 3)
+    assert (s.enemies[0].dist / far - 0.85).abs() < 0.01
+    assert pace_in(SAND, true) == 0.8 && pace_in(SAND, false) == 1.0
 }

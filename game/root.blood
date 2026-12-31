@@ -186,6 +186,28 @@ pub fn td_ways(h: u64, n: u32, mut out: [f32]) -> u32 {
     k.to_u32()
 }
 
+/// What wave `n` is fought in: 0 clear, 1 fog, 2 rain, 3 sandstorm, 4 blizzard, 5 falling ash. With `n` 0, what it is right now.
+@export("td_weather")
+pub fn td_weather(h: u64, n: u32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    if n == 0 { weather_now(w) } else { weather_in(w, n) }
+}
+
+/// What the weather does to the selected turret: factors on its range, its damage and its rate of fire. False with none selected.
+@export("td_air")
+pub fn td_air(h: u64, mut out: [f32]) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    if i >= w.towers.len() || out.len() < 3 { return false }
+    let a = air_for(weather_now(w), w.towers[i].kind, help_for(w, w.towers[i]).range > 0.0)
+    out[0] = a.range
+    out[1] = a.damage
+    out[2] = a.rate
+    true
+}
+
 /// Shows (1) or hides (0) every way of the match on the map.
 @export("td_scout")
 pub fn td_scout(h: u64, on: u32) {

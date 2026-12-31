@@ -3,6 +3,7 @@
  "about": "Coastă, cu pod peste golf",
  "order": 5,
  "weather": "",
+ "storms": {"5": "ploaie", "9": "ceata"},
  "theme": "coasta",
  "w": 2880,
  "h": 1620,

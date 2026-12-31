@@ -3,6 +3,7 @@
  "about": "Deșert, cu două tuneluri și patru drumuri spre bază",
  "order": 8,
  "weather": "dust",
+ "storms": {"6": "nisip", "11": "nisip", "16": "nisip"},
  "theme": "desert",
  "w": 3840,
  "h": 2160,

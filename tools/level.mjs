@@ -5,6 +5,8 @@ const read = f => JSON.parse(fs.readFileSync(new URL(`../levels/${f}`, import.me
 export const ways = l => [{ path: l.path, wave: 1 }, ...(l.routes ?? []).map(r => ({ path: [...(r.from === null ? [] : l.path.slice(0, r.from + 1)), ...r.via, ...l.path.slice(r.to)], wave: r.wave }))];
 /** Every way, roads first, then the lanes of the aircraft in `air` and those of the ships in `naval`. */
 export const lanes = l => [...ways(l).map(r => ({ ...r, air: 0 })), ...(l.air ?? []).map(r => ({ ...r, air: 1 })), ...(l.naval ?? []).map(r => ({ ...r, air: 2 }))];
+/** What `storms` in a level can say, wave by wave, in the order game/weather.blood numbers it. */
+const WEATHER = ["", "ceata", "ploaie", "nisip", "viscol", "cenusa"];
 const AREA = [1, 4, 7, 8, 12], round10 = n => Math.round(n / 10) * 10;
 /** Levels 5 and 6 of each direction, worked out from its level 4: `n` is 1 or 2. They cost a lot and need no numbers of their own in balans.json. */
 function master(t, kind, v, n) {
@@ -36,6 +38,7 @@ export function levelJson(name) {
     circles: l.circles.map(({ k, x, y, r }) => ({ x, y, r: ["tree", "palm", "pine"].includes(k) ? r * (k === "palm" ? 0.35 : 0.55) : r })),
     rects: l.rects.map(({ x, y, w, h, rot }) => ({ x, y, w, h, rot })),
     waves: l.waves.map(w => w.map(([kind, count, gap, start]) => ({ kind, count, gap, start }))),
+    weather: l.waves.map((_, i) => WEATHER.indexOf(l.storms?.[i + 1] ?? "")),
     towers: arsenal(b), enemies: b.enemies,
   };
 }
