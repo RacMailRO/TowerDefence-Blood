@@ -119,6 +119,7 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 #end-stats .new { color: var(--amber); }
 #options .levels { display: grid; grid-template-columns: auto 14em 3.6em; align-items: center; gap: .5em 1em; justify-content: center; font-size: 1.2em; font-weight: 700; margin-bottom: 1.2em; } .levels label { text-align: left; } .levels input { width: 100%; height: 2em; accent-color: var(--amber); } .levels output { text-align: right; font-variant-numeric: tabular-nums; color: var(--amber); }
 #options fieldset { margin-bottom: 1.2em; }
+#skip { padding: .35em .9em; margin-left: .5em; border: .12em solid var(--amber); border-radius: .25em; color: var(--amber); font-weight: 700; } #skip:hover { background: var(--amber); color: var(--ink); }
 #redo { display: flex; justify-content: center; align-items: center; gap: .6em; font-size: 1.15em; margin-bottom: 1em; } #redo[hidden] { display: none; } #redo label { color: #cdc394; }
 #redo select, #redo button { font: inherit; font-weight: 700; border: 0; border-radius: .25em; padding: .45em .7em; min-height: 2.4em; } #redo select { background: var(--olive-deep); color: var(--sand); min-width: 0; } #redo button { background: var(--amber); color: var(--ink); }
 /* The report: one bar for each turret, all measured against the best one. */
@@ -191,7 +192,7 @@ button, label { touch-action: manipulation; }
 @media (pointer: coarse) {
   html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .wide, #out, #in { display: none; } .tiny { display: inline; }
-  #tools > button, #controls button { min-width: 44px !important; } #tools > *, #controls button, #panel button, #hard label, .pick label, #purse button, #to-guide, #to-options, #upgrades button, #guide-close, dialog > button { min-height: 44px; } #hard label, .pick label { display: inline-flex; align-items: center; }
+  #tools > button, #controls button { min-width: 44px !important; } #tools > *, #controls button, #panel button, #hard label, .pick label, #purse button, #to-guide, #to-options, #upgrades button, #guide-close, #skip, dialog > button { min-height: 44px; } #hard label, .pick label { display: inline-flex; align-items: center; }
   #shop button::before { content: none; }
 }
 /* Phones, lying or standing. The same tests as `small` in main.js. */
