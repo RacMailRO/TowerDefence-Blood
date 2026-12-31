@@ -3,7 +3,7 @@ import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
 import { createSound, S } from "./sound.js"; import { marks } from "./repere.js";
 import { createStats } from "./statistici.js"; import { darkness, daylight, lampsAt } from "./zi.js"; import { WEATHER, bearing, createStorm } from "./vreme.js";
-import { blank, download, lacks, mine, newId, SKIES, store, THEMES, tidy } from "./harti.js"; import { deckOf, levelOf, paint } from "./pictor.js"; import { createEditor } from "./editor.js";
+import { createNotes } from "./anunturi.js"; import { blank, download, lacks, mine, newId, SKIES, store, THEMES, tidy } from "./harti.js"; import { deckOf, levelOf, paint } from "./pictor.js"; import { createEditor } from "./editor.js";
 import { installed, offerInstall } from "./install.js";
 
 const $ = id => document.getElementById(id);
@@ -86,14 +86,14 @@ const floats = (p, n) => new Float32Array(game.memory.buffer, p, n);   // memory
 const view = $("view"), camera = createCamera(view), size = touch ? "-mic" : "", makeRenderer = () => createRenderer(view, { atlas: `art/atlas${size}.webp`, normals: `art/normals${size}.webp`, uv: DATA.atlas }, LIST);
 let renderer = await makeRenderer(), lost = false;
 view.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });   // phones take the graphics away from a page in the background
-view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(HERE.id), [LEVEL.w, LEVEL.h], HERE.weather, rigid(LEVEL)); lost = false; } catch (err) { console.error(err); location.reload(); } });
+view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; renderer.coarse = touch ? 1 : COARSE[sharp]; if (LEVEL) await renderer.setMap(pictures(HERE.id), [LEVEL.w, LEVEL.h], HERE.weather, rigid(LEVEL)); lost = false; } catch (err) { console.error(err); location.reload(); } });
 let lab, labPtr;   // the sounds come from their own instance, so its scratch memory never touches a match
 const sound = createSound((kind, take, rate) => { const n = lab.td_synth(kind, take, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); }, (kind, rate) => { const n = lab.td_voice(kind, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); });
 lab = await fresh(); labPtr = lab.blood_alloc(SYNTH * 4, 16) >>> 0;
 
 // ---- state the page owns ----
-let paused = false, speed = 0, placing = -1, mouse = null, toastTimer = 0, over = true, playing = false;
-let saidAt = 0; const say = (m, ms = 2600) => { saidAt = performance.now(); text($("toast"), m); $("toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), ms); };
+let paused = false, speed = 0, placing = -1, mouse = null, over = true, playing = false;
+const notes = createNotes($("notes"), () => small.matches ? 1 : 3), say = (m, ms) => notes.say(m, ms);   // at the side, never over the weapons or the small map
 const deny = m => { say(m); sound.play(S.denied); };
 
 // ---- results, kept in this browser ----
@@ -191,7 +191,7 @@ let mode = "campanie"; try { mode = localStorage.getItem("td-mod") === "liber" ?
 document.querySelectorAll("#mode input").forEach(r => { r.checked = r.value === mode; r.onchange = () => { mode = r.value; showResults(); try { localStorage.setItem("td-mod", mode); } catch { /* not saved */ } }; });
 const stars = (n, of = 3) => { const s = document.createElement("span"); s.className = "stars"; s.setAttribute("role", "img"); s.setAttribute("aria-label", `${n} din ${of} stele`); s.append("★".repeat(n), Object.assign(document.createElement("i"), { textContent: "★".repeat(of - n) })); return s; };
 async function choose(i, difficulty = hard, own = mode === "campanie", from = null) {
-  sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own && !MAPS[i].plan;
+  sound.start(); $("menu").close(); notes.clear(); playing = false; over = false; playedAt = difficulty; tour = own && !MAPS[i].plan;
   try {
     if (current !== i || stale === MAPS[i].id) { say("Se încarcă harta…"); await new Promise(r => setTimeout(r, 30)); const level = await levelAt(i); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather, rigid(level)); BASE = level; LEVEL = level; current = i; HERE = MAPS[i]; playedId = MAPS[i].id; stale = ""; }
     sound.begin();
@@ -201,7 +201,7 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
   hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap();
   if (!from) marks.begin(); else if (!from.from) await marks.find(from.id);
   const back = from && restore(from); redone = !!back && !!from.redone; marked = floats(hudPtr, HUD)[2]; if (back) { game.td_hud(handle, hudPtr, HUD); marked = floats(hudPtr, HUD)[2]; } else if (from) marks.begin();
-  if (back && from.from) game.td_regroup(handle, 20); game.td_trail(handle, trail ? 1 : 0); setFree(!!back && from.free); told = "";
+  if (back && from.from) game.td_regroup(handle, 20); setFree(!!back && from.free); told = "";
   aimStrike(false); pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
   if (from && !back) forget();
   say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : LEVEL.open ? "Aici nu e drum. Inamicii ocolesc ce pui, iar săgețile arată pe unde vin. Cei cu săgeți roșii vor să spargă ce e încercuit." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
@@ -383,9 +383,9 @@ view.addEventListener("wheel", e => { e.preventDefault(); const px = e.deltaY * 
 $("in").onclick = () => camera.zoomBy(1.35); $("out").onclick = () => camera.zoomBy(1 / 1.35);
 
 // ---- options ----
-let trail = true; try { trail = localStorage.getItem("td-traseu") !== "start"; sound.dance = localStorage.getItem("td-stil") !== "orchestra"; } catch { /* default */ }
-const setting = (name, now, use) => document.querySelectorAll(`#${name} input`).forEach(r => { r.checked = r.value === now; r.onchange = () => { use(r.value); try { localStorage.setItem({ trail: "td-traseu", style: "td-stil", shake: "td-tremur" }[name], r.value); } catch { /* this visit only */ } }; });
-setting("trail", trail ? "tot" : "start", v => { trail = v === "tot"; if (handle) game.td_trail(handle, trail ? 1 : 0); }); setting("style", sound.dance ? "edm" : "orchestra", v => { sound.dance = v === "edm"; });
+try { sound.dance = localStorage.getItem("td-stil") !== "orchestra"; } catch { /* default */ }
+const setting = (name, now, use) => document.querySelectorAll(`#${name} input`).forEach(r => { r.checked = r.value === now; r.onchange = () => { use(r.value); try { localStorage.setItem({ clarity: "td-claritate", style: "td-stil", shake: "td-tremur" }[name], r.value); } catch { /* this visit only */ } }; });
+let clear = false; try { clear = localStorage.getItem("td-claritate") === "max"; } catch { /* default */ } setting("clarity", clear ? "max" : "auto", v => { clear = v === "max"; fullDetail(); }); setting("style", sound.dance ? "edm" : "orchestra", v => { sound.dance = v === "edm"; });
 /** Big blasts shake the picture, less from afar and not at all where the system asks for calm. */
 let shaky = true; try { shaky = localStorage.getItem("td-tremur") !== "nu"; } catch { /* default */ } setting("shake", shaky ? "da" : "nu", v => { shaky = v === "da"; });
 let jolt = 0; const shaken = Object.create(camera);
@@ -585,7 +585,7 @@ $("mini-move").onclick = () => { corner = CORNERS[(CORNERS.indexOf(box.dataset.a
 $("mini-show").onclick = () => { folded = !folded; dockMini(); try { localStorage.setItem("td-harta-mica", folded ? "0" : "1"); } catch { /* this visit only */ } };
 small.addEventListener("change", () => { if (LEVEL && !box.hidden) dockMini(); });
 function drawMini(now) {
-  if (box.hidden || mini.hidden || now - miniAt < 90) return; miniAt = now;
+  if (now - miniAt < 90) return; miniAt = now; placeNotes(); if (box.hidden || mini.hidden) return;
   const k = mini.width / LEVEL.w; pen.globalAlpha = 1; if (thumb.complete && thumb.naturalWidth) pen.drawImage(thumb, 0, 0, mini.width, mini.height); pen.fillStyle = "#0005"; pen.fillRect(0, 0, mini.width, mini.height);
   using.map((what, i) => [what, i]).sort((a, b) => a[0] - b[0]).forEach(([what, i]) => {   // the roads and lanes of the coming wave, a boss on top
     if (!what) return; let { px, py, air } = LEVEL.routes[i]; if (LEVEL.open && !air) { const n = game.td_way(handle, i, radarPtr, RADAR), at = [...floats(radarPtr, n * 2)]; px = at.filter((_, j) => j % 2 === 0); py = at.filter((_, j) => j % 2); } pen.beginPath(); px.forEach((x, j) => pen.lineTo(x * k, py[j] * k)); pen.lineJoin = "round";
@@ -598,13 +598,19 @@ function drawMini(now) {
 const jump = e => { const r = mini.getBoundingClientRect(); camera.go((e.clientX - r.left) / r.width * LEVEL.w, (e.clientY - r.top) / r.height * LEVEL.h); };
 mini.onpointerdown = e => { mini.setPointerCapture(e.pointerId); jump(e); }; mini.onpointermove = e => { if (mini.hasPointerCapture(e.pointerId)) jump(e); };
 
+/** Keeps the messages clear of whatever stands in the upper right corner. */
+let clearAt = ""; function placeNotes() {
+  if (small.matches) return; const s = view.getBoundingClientRect(); let y = 0;
+  for (const el of [$("tools"), $("stats"), box]) { if (el.hidden) continue; const r = el.getBoundingClientRect(); if (r.height && r.right > s.right - 40 && r.top - s.top < s.height * .35) y = Math.max(y, r.bottom - s.top); }
+  const v = `${Math.round(y + 8)}px`; if (v !== clearAt) $("notes").style.setProperty("--clear", clearAt = v);
+}
+
 /** What the next wave brings, by picture and number; hidden with -1. */
 let foreseen = "";
 function foresee(i) {
   const key = i < 0 ? "" : `${current}:${playedAt}:${i}`; if (key === foreseen) return;
   foreseen = key; $("coming").hidden = i < 0; if (i < 0) return;
   const sum = wavePlan(i + 1), sky = WEATHER[game.td_weather(handle, i + 1)];
-  if (sky && performance.now() - saidAt > 60) say(`Pentru valul ${i + 1} se anunță ${sky.name.toLowerCase()}. ${sky.short}`, 8000);
   const cloud = document.createElement("span"); if (sky) { cloud.className = "weather"; cloud.innerHTML = sky.icon; cloud.append(sky.name); cloud.title = `${sky.short} ${sky.ready}`; }
   $("coming").replaceChildren(...(sky ? [cloud] : []), ...[...sum].sort((a, b) => isBoss(b[0]) - isBoss(a[0]) || b[0] - a[0]).map(([k, n]) => {
     const el = document.createElement("span"), img = new Image(), b = document.createElement("b"); img.src = `art/enemy-${k}.webp`; img.alt = ENEMIES[k].name; b.textContent = isBoss(k) ? (n > 1 ? `${n} boși` : "Boss") : n;
@@ -651,22 +657,26 @@ function pointAt(n) {
     while (arrows.length < ins.length) { const el = arrows[0].cloneNode(true); el.removeAttribute("id"); el.classList.add("from"); $("stage").append(el); arrows.push(el); }
     if (!scouting) using = n ? waysOf(n) : [];
     const lane = (m, on) => waysOf(m).some((u, r) => u && LEVEL.routes[r].air === on), first = on => lane(n, on) && !Array.from({ length: n - 1 }, (_, i) => i + 1).some(m => lane(m, on)), fresh = air => LEVEL.routes.some((r, i) => r.wave === n && r.air === air && using[i]);
-    if (scouting || !n || told === key) { /* nothing new to say */ }
-    else if (first(2)) say("Vin nave, pe traseul verde de pe apă. Apără malurile: ce lovește la sol lovește și pe apă.", 9000);
-    else if (first(1)) say("Valul următor vine pe sus, pe traseul albastru. Pregătește antiaeriene, laser, Tesla sau rachete.", 9000);
-    else if (n > 1 && fresh(0)) say("S-a deschis un drum nou. Inamicii terestri se împart.", 6500);
-    else if (n > 1 && fresh(2)) say("Navele vin acum și pe o rută nouă.", 6500);
-    else if (n > 1 && fresh(1)) say("Aeronavele vin acum și dintr-o direcție nouă.", 6500);
+    if (!n || scouting && n > 1) notes.wave();
+    else if (!scouting && told !== key) {   // the card of the coming wave: what it is made of, what is new about it, and the weather
+      const sky = WEATHER[game.td_weather(handle, n)], kinds = [[0, "sol"], [1, "aer"], [2, "apa"]].filter(([a]) => lane(n, a)).map(k => k[1]), lines = [];
+      if (first(2)) lines.push("Navele merg pe apă. Ce lovește la sol lovește și pe apă."); else if (n > 1 && fresh(2)) lines.push("Navele vin și pe o rută nouă.");
+      if (first(1)) lines.push("Pregătește antiaeriene, laser, Tesla sau rachete."); else if (n > 1 && fresh(1)) lines.push("Aeronavele vin și dintr-o direcție nouă.");
+      if (n > 1 && fresh(0)) lines.push("S-a deschis un drum nou."); if (sky) lines.push(`${sky.name}: ${sky.short}`);
+      notes.wave(`Urmează valul ${n}`, [...wavePlan(n).keys()].some(isBoss) ? [...kinds, "boss"] : kinds, lines);
+    }
     if (!scouting && n) told = key;
   }
   arrows.forEach((el, i) => {
     const [x, y] = ins[i] ? camera.toScreen(...ins[i]) : [0, 0], out = ins[i] && playing && !over && (x < -20 || y < -20 || x > camera.w + 20 || y > camera.h + 20);
     const here = scouting && ins[i] && !out; el.classList.toggle("here", !!here); el.hidden = !out && !here; if (el.hidden) return;
     const what = ins[i][2]; el.dataset.what = what; text(el.lastElementChild, scouting ? `${what === 2 ? "Pe sus" : what === 4 ? "Pe apă" : "Pe sol"}, din valul ${ins[i][3]}` : what === 3 ? "De aici vine un boss" : what === 2 ? "De aici vin aeronave" : what === 4 ? "De aici vin nave" : "De aici vin pe sol");
-    const u = parseFloat(getComputedStyle(el).fontSize), w = el.offsetWidth / 2, h = el.offsetHeight / 2, px = Math.min(Math.max(x, w + u), camera.w - w - u); let py = Math.min(Math.max(y, h + u * 4.5), camera.h - h - u * 6);
+    const u = parseFloat(getComputedStyle(el).fontSize), w = el.offsetWidth / 2, h = el.offsetHeight / 2, px = Math.min(Math.max(x, w + u), camera.w - w - u), stand = view.getBoundingClientRect(); let py = Math.min(Math.max(y, h + u * 4.5), camera.h - h - u * 6);
     const low = $("coming").getBoundingClientRect().top - view.getBoundingClientRect().top - h - 6; if (low > 0 && px + w > camera.w - $("coming").offsetWidth - u && py > low) py = low;   // clear of the buttons and of the small map
     for (const it of [box, $("stats")]) if (!it.hidden) { const r = it.getBoundingClientRect(), s = view.getBoundingClientRect(), up = r.top - s.top - h - 6, down = r.bottom - s.top + h + 6; if (px - w < r.right - s.left && px + w > r.left - s.left && py > up && py < down) py = r.top - s.top > camera.h / 2 ? up : down; }
-    el.style.translate = `${px - w}px ${py - h}px`; el.firstElementChild.style.rotate = `${Math.atan2(y - py, x - px)}rad`;
+    const p = $("powers").getBoundingClientRect(), t = $("shop").getBoundingClientRect(); let ax = px; if (px + w < t.right - stand.left + 6) py = Math.min(py, t.top - stand.top - h - 6);   // off the weapons, and beside the powers
+    if (px - w < p.right - stand.left && p.left < stand.left + 60 && py + h > p.top - stand.top && py - h < p.bottom - stand.top) ax = p.right - stand.left + w + 6;
+    el.style.translate = `${ax - w}px ${py - h}px`; el.firstElementChild.style.rotate = `${Math.atan2(y - py, x - px)}rad`;
   });
 }
 
@@ -680,12 +690,21 @@ function hear() {
 }
 
 let last = performance.now(), owed = 0, drawn = 0;
-const stats = createStats($("stats"), () => { const s = floats(hudPtr, HUD); return { sprites: drawn, enemies: s[6], towers: s[41], shells: s[42], particles: s[43], effects: s[44], calls: renderer.calls, memory: game.memory.buffer.byteLength, width: view.width, height: view.height }; });
+const stats = createStats($("stats"), () => { const s = floats(hudPtr, HUD); return { sprites: drawn, enemies: s[6], towers: s[41], shells: s[42], particles: s[43], effects: s[44], calls: renderer.calls, memory: game.memory.buffer.byteLength, beat: 1 / beat, width: view.width, height: view.height }; });
 function showStats() { const on = stats.toggle(); $("stats-open").setAttribute("aria-pressed", on); try { localStorage.setItem("td-statistici", on ? "1" : ""); } catch { /* this visit only */ } }
 $("stats-open").onclick = showStats; try { if (localStorage.getItem("td-statistici")) showStats(); } catch { /* closed */ }
-/** On a phone: draws fewer pixels while frames come late, never more than two per CSS pixel. */
-const SHARP = [2, 1.5, 1.2, 1]; let sharp = 0, late = 0; if (touch) renderer.sharpness = SHARP[0];
-function ease(dt) { if (!touch || sharp === SHARP.length - 1) return; late = Math.max(0, late + (dt > .024 ? 1 : -1)); if (late > 90) { late = 0; renderer.sharpness = SHARP[++sharp]; } }
+/** Draws fewer pixels while frames come late: on a phone down to one per CSS pixel, elsewhere down to three quarters of the screen's own. How fast the screen can go is measured while nothing is drawn, in the menu. */
+const SHARP = [2, 1.5, 1.2, 1], COARSE = [1, .87, .75]; let sharp = 0, late = 0, beat = 1 / 60, times = [], heavy = 0, slowest = 0, helpless = false;
+function fullDetail() { sharp = heavy = late = 0; helpless = false; times = []; renderer.sharpness = touch ? SHARP[0] : 9; renderer.coarse = 1; } if (touch) renderer.sharpness = SHARP[0];
+function ease(dt, idle) {
+  if (touch) { if (idle || clear || sharp === SHARP.length - 1) return; late = Math.max(0, late + (dt > .024 ? 1 : -1)); if (late > 90) { late = 0; renderer.sharpness = SHARP[++sharp]; } return; }
+  if (document.hidden || dt <= 0) return; times.push(dt); if (times.length < 90) return;
+  const mid = times.sort((a, b) => a - b)[45]; times = []; if (idle) { beat = Math.max(Math.min(beat, mid), 1 / 360); return; }
+  if (clear || helpless) return; if (mid < beat * 1.35) { heavy = 0; return; }
+  if (++heavy < 2) return; heavy = 0;
+  if (sharp === COARSE.length - 1) { if (mid > slowest * .85) { fullDetail(); helpless = true; } return; }   // fewer pixels didn't help: something else holds it back
+  if (!sharp) slowest = mid; renderer.coarse = COARSE[++sharp];
+}
 /** The daylight and the lamps, from how long the match has been played. The sun moves a little even while the clock jumps, as when a match is resumed. */
 let hours = "ciclu", dark = 0, darkAt = 0; try { hours = localStorage.getItem("td-lumina") ?? hours; } catch { /* default */ }
 document.querySelectorAll("#hours input").forEach(r => { r.checked = r.value === hours; r.onchange = () => { hours = r.value; try { localStorage.setItem("td-lumina", hours); } catch { /* this visit only */ } }; });
@@ -695,9 +714,10 @@ function light() {
 }
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), .1); last = now;   // the first frame can be stamped before `last`
+  if (!playing) ease(dt, true);
   if (playing && !lost) try {
     for (const k of held) camera.pan(ARROWS[k][0] * dt * 900, ARROWS[k][1] * dt * 900);
-    ease(dt); camera.update(dt, calm.matches); ghost();
+    ease(dt, false); camera.update(dt, calm.matches); ghost();
     if (!paused && !over) owed += dt * SPEEDS[speed];
     const n = Math.min(Math.floor(owed / STEP), 24); owed = n === 24 ? 0 : owed - n * STEP;
     const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();

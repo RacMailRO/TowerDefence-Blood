@@ -362,27 +362,25 @@ fn way_ink(what: u32, a: f32) -> Ink {
     if what == WITH_BOSS { Ink { r: 1.0, g: 0.2, b: 0.16, a } } else if what == AIR { Ink { r: 0.32, g: 0.78, b: 1.0, a } } else if what == NAVAL { Ink { r: 0.2, g: 1.0, b: 0.62, a } } else { Ink { r: 1.0, g: 0.66, b: 0.16, a } }
 }
 
-/// How clearly the ways are marked: fully while a wave is announced and for a moment after it has started, then they fade to a trace or to nothing.
+/// How clearly the ways in are marked: fully while a wave is announced, then they fade soon after it has started.
 fn mark_strength(w: World) -> f32 {
     if w.scout { return 1.0 }
     if w.state >= WON { return 0.0 }
     if w.state == READY || w.countdown > 0.0 || w.rest > 0.0 { return 1.0 }
-    let least: f32 = if w.trail { 0.3 } else { 0.0 }
-    least + (1.0 - least) * std.f32.clamp((8.0 - w.wave_time) / 3.0, 0.0, 1.0)
+    std.f32.clamp((3.5 - w.wave_time) / 1.5, 0.0, 1.0)
 }
 
 fn shown_ways(w: World) -> Vec<u32> { if w.scout { w.all_use.clone() } else { way_use(w, upcoming(w)) } }
 
-/// Arrows running along every way the coming wave uses, from one end to the other. Those of the air lanes float above the trees.
+/// Arrows running along every way, from one end to the other, before the first wave and while the match is paused. Those of the air lanes float above the trees.
 fn route(mut p: Pen, mut out: [f32], w: World, air: bool) {
-    let strong = mark_strength(w)
-    if strong <= 0.01 { return }
-    let gap: f32 = if air { 150.0 } else { 120.0 }
-    let size: f32 = if air { 58.0 } else { 46.0 }
+    if !w.scout { return }
+    let gap: f32 = if air { 120.0 } else { 96.0 }
+    let size: f32 = if air { 38.0 } else { 30.0 }
     let using = shown_ways(w)
     for r in 0..w.ways.len() {
         if using[r] == IDLE || w.ways[r].air != air { continue }
-        let dim: f32 = if w.scout && w.first_use[r] > upcoming(w) { 0.72 } else { strong }   // not in use yet
+        let dim: f32 = if w.scout && w.first_use[r] > upcoming(w) { 0.72 } else { 1.0 }   // not in use yet
         let entry = w.ways[r].entry
         let end = w.ways[r].path.length
         let d = entry + (w.time * (if air { 130.0 } else { 80.0 })) % gap
@@ -405,7 +403,7 @@ fn breaches(mut p: Pen, mut out: [f32], w: World) {
     let strong = mark_strength(w)
     if !w.level.open || strong <= 0.01 { return }
     let using = shown_ways(w)
-    for r in 0..w.field.thrusts.len() {   // red arrows along the way of those who break through, up to what they break
+    if w.scout { for r in 0..w.field.thrusts.len() {   // red arrows along the way of those who break through, up to what they break
         if using[r] == IDLE { continue }
         let line = w.field.thrusts[r]
         let k = ((w.time * 80.0) % 96.0 / 12.0).to_u64()
@@ -413,9 +411,9 @@ fn breaches(mut p: Pen, mut out: [f32], w: World) {
             let q = line[k]
             k += 8
             if q.x < 0.0 || road_distance(w.ways[r].path, q.x, q.y) < 34.0 { continue }   // still together with the others
-            p.put(mut out, S_ARROW, q.x, q.y, 44.0, 44.0, std.f32.atan2(q.dy, q.dx), Ink { r: 1.0, g: 0.24, b: 0.14, a: 0.95 * strong }, 0.0, PLAIN)
+            p.put(mut out, S_ARROW, q.x, q.y, 30.0, 30.0, std.f32.atan2(q.dy, q.dx), Ink { r: 1.0, g: 0.24, b: 0.14, a: 0.95 * strong }, 0.0, PLAIN)
         }
-    }
+    } }
     let beat = 0.5 + 0.5 * std.f32.sin(w.time * 5.0)
     for i in 0..w.field.breaches.len() {
         let b = w.field.breaches[i]
@@ -450,7 +448,7 @@ pub fn shares_entry(w: World, using: Vec<u32>, r: u64) -> bool {
 
 /// A big arrow wherever the coming wave enters.
 fn entrance(mut p: Pen, mut out: [f32], w: World) {
-    let strong = if w.scout { 1.0 } else { (mark_strength(w) - 0.3) / 0.7 }
+    let strong = mark_strength(w)
     if strong <= 0.01 { return }
     let beat = std.f32.sin(w.time * 5.0)
     let using = shown_ways(w)
@@ -458,8 +456,8 @@ fn entrance(mut p: Pen, mut out: [f32], w: World) {
         if using[r] == IDLE || shares_entry(w, using, r) { continue }
         let q = pose(w.ways[r].path, w.ways[r].entry + 56.0 + beat * 7.0)
         let rot = std.f32.atan2(q.dy, q.dx)
-        p.put(mut out, S_ARROW, q.x + 3.0, q.y + 4.0, 84.0, 84.0, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.55 * strong }, 0.0, PLAIN)
-        p.put(mut out, S_ARROW, q.x, q.y, 84.0, 84.0, rot, way_ink(using[r], 0.95 * strong), 0.0, PLAIN)
+        p.put(mut out, S_ARROW, q.x + 3.0, q.y + 4.0, 62.0, 62.0, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.55 * strong }, 0.0, PLAIN)
+        p.put(mut out, S_ARROW, q.x, q.y, 62.0, 62.0, rot, way_ink(using[r], 0.95 * strong), 0.0, PLAIN)
     }
 }
 

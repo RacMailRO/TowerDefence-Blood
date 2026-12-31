@@ -27,11 +27,11 @@ function chart(title, ink, { lines, floor, unit, digits }) {
 
 /** `look()` gives what only the page knows: counts from the match, draw calls, picture size and the game's own memory. */
 export function createStats(root, look) {
-  const fps = chart("Cadre pe secundă", "#52c7ff", { lines: [[30, "30"], [60, "60"]], floor: 60, unit: "", digits: 0 }), work = chart("Lucru pe cadru", "#f3a53a", { lines: [[2, "2 ms"], [8, "8 ms"], [16.7, "limita pentru 60 de cadre"]], floor: 3, unit: " ms", digits: 1 });
+  const fps = chart("Cadre pe secundă", "#52c7ff", { lines: [[30, "30"], [60, "60"], [120, "120"]], floor: 60, unit: "", digits: 0 }), work = chart("Lucru pe cadru", "#f3a53a", { lines: [[2, "2 ms"], [8, "8 ms"], [16.7, "limita pentru 60 de cadre"]], floor: 3, unit: " ms", digits: 1 });
   let list = make("dl"); const main = list, more = make("dl"), rest = make("details", {}, make("summary", { textContent: "Detalii" }), more), cells = {}, charts = [[fps, "fps"], [work, "work"]], past = [];
   const cell = (id, name, title = "") => { cells[id] = make("dd"); list.append(make("dt", { textContent: name, title }), cells[id]); };
   cell("cpu", "Procesor", "Cât din timp lucrează jocul. Browserul nu spune cât de ocupat e tot procesorul."); cell("worst", "Cel mai lent cadru"); cell("ram", "Memorie", "Memoria motorului de joc și, în Chrome și Edge, cea a paginii.");
-  cell("things", "Obiecte desenate"); list = more; cell("split", "Logică și desen"); cell("foes", "Inamici și turele"); cell("shots", "Proiectile"); cell("bits", "Particule și efecte"); cell("calls", "Apeluri de desenare"); cell("page", "Elemente în pagină"); cell("size", "Rezoluție");
+  cell("things", "Obiecte desenate"); list = more; cell("split", "Logică și desen"); cell("foes", "Inamici și turele"); cell("shots", "Proiectile"); cell("bits", "Particule și efecte"); cell("calls", "Apeluri de desenare"); cell("page", "Elemente în pagină"); cell("size", "Rezoluție"); cell("beat", "Ecranul poate", "Cât de des se reîmprospătează ecranul, măsurat în meniu, când nu se desenează nimic.");
   root.append(fps.el, work.el, main, rest);
   for (const [c] of charts) { const cv = c.el.querySelector("canvas"); cv.onpointermove = e => { const r = cv.getBoundingClientRect(); for (const [o] of charts) o.move((e.clientX - r.left) / r.width); paint(); }; cv.onpointerleave = () => { for (const [o] of charts) o.move(-1); paint(); }; }
   const paint = () => { for (const [c, key] of charts) c.draw(past.map(p => p[key])); };
@@ -49,7 +49,7 @@ export function createStats(root, look) {
       if (!root.hidden) {
         const o = look(), heap = performance.memory?.usedJSHeapSize, set = (id, v) => { if (cells[id].textContent !== v) cells[id].textContent = v; };
         set("cpu", `${f((logic + draw) / time * 100, 1)}%`); set("split", `${f(logic / frames, 1)} și ${f(draw / frames, 1)} ms`); set("worst", `${f(worst)} ms`); set("ram", heap ? `joc ${f(o.memory / MB)}, pagină ${f(heap / MB)} MB` : `joc ${f(o.memory / MB)} MB`);
-        set("things", f(o.sprites)); set("foes", `${f(o.enemies)} și ${f(o.towers)}`); set("shots", f(o.shells)); set("bits", `${f(o.particles)} și ${f(o.effects)}`); set("calls", f(o.calls)); set("page", f(document.getElementsByTagName("*").length)); set("size", `${o.width} x ${o.height}`); paint();
+        set("things", f(o.sprites)); set("foes", `${f(o.enemies)} și ${f(o.towers)}`); set("shots", f(o.shells)); set("bits", `${f(o.particles)} și ${f(o.effects)}`); set("calls", f(o.calls)); set("page", f(document.getElementsByTagName("*").length)); set("size", `${o.width} x ${o.height}`); set("beat", `${f(o.beat)} de cadre pe secundă`); paint();
       }
       clear(now);
     },

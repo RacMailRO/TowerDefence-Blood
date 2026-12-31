@@ -1,7 +1,8 @@
 // WebGL2: the visible part of the map, one instanced draw per sprite layer, and the tree tops in between.
 const QUAD_VS = `#version 300 es
 uniform vec4 view; out vec2 uv, sc; void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1); sc=vec2(p.x,1.-p.y); uv=mix(view.xy,view.zw,p); gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1); }`;
-const LIT = `vec3 lit(sampler2D s, vec2 p){ vec3 l=texture(s,p).rgb*3.; float m=max(l.r,max(l.g,l.b)), over=max(m-1.05,0.); return l*(m-over+over/(1.+over*1.1))/max(m,1e-3); }   // many lights together don't burn the picture out
+const LIT = `vec3 lit3(vec3 l){ l*=3.; float m=max(l.r,max(l.g,l.b)), over=max(m-1.05,0.); return l*(m-over+over/(1.+over*1.1))/max(m,1e-3); }
+vec3 lit(sampler2D s, vec2 p){ return lit3(texture(s,p).rgb); }   // many lights together don't burn the picture out
 `;
 const QUAD_FS = `#version 300 es
 precision highp float; in vec2 uv, sc; uniform sampler2D tex, light; out vec4 o;
@@ -42,8 +43,7 @@ float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h
 float wave(vec2 p){ vec2 q=p*.021; float a=0.; for(int i=0;i<4;i++){ q+=vec2(sin(q.y*1.7+time*.55),cos(q.x*1.5-time*.45)); a+=sin(q.x+q.y); q*=1.22; } return a*.25; }
 void main(){
   float w=texture(water,uv).r; vec2 p=uv*world;
-  vec3 l=lit(light,sc);
-  vec2 at=uv; vec4 warm=texture(light,sc); float heat=smoothstep(.2,.5,warm.r-warm.b);   // the air over a fire trembles
+  vec4 warm=texture(light,sc); vec3 l=lit3(warm.rgb); vec2 at=uv; float heat=smoothstep(.2,.5,warm.r-warm.b);   // the air over a fire trembles
   if(heat>0.&&time>0.) at+=vec2(sin(p.y*.32+time*9.+sin(p.x*.11)*2.),.6*sin(p.x*.27+p.y*.21-time*11.))*heat*1.8/world;
   if(w<.02||time==0.){
     vec3 c=texture(tex,at).rgb;
@@ -57,12 +57,16 @@ void main(){
   float a=wave(p), b=wave(p+vec2(5.,3.)); vec2 bend=vec2(a-b,b)*w*3.2/world;
   o=texture(tex,at+bend); o.rgb+=w*(vec3(.16,.20,.20)*smoothstep(.42,.95,a)-vec3(.02,.03,.03)*smoothstep(.3,-.6,a)); o.rgb*=l;
 }`;
+// Only the tiles of the map that have something in them are drawn.
+const TILES_VS = `#version 300 es
+layout(location=0) in vec4 a; uniform vec4 view; out vec2 uv, sc;
+void main(){ uv=mix(a.xy,a.zw,vec2(gl_VertexID&1,gl_VertexID>>1)); vec2 s=(uv-view.xy)/(view.zw-view.xy); sc=vec2(s.x,1.-s.y); gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0,1); }`;
 // The tree tops. What is colourful is foliage and sways in gusts; grey roofs and rock stay put. `time` 0 keeps it still.
 const LEAVES_FS = `#version 300 es
 precision highp float; in vec2 uv, sc; uniform sampler2D tex, water, light; uniform vec2 world; uniform float time, gust; out vec4 o;
 ${LIT}void main(){
   vec2 at=uv; if(time>0.){
-    vec4 m=textureLod(tex,uv,3.); float hi=max(m.r,max(m.g,m.b)), leaf=smoothstep(.16,.42,(hi-min(m.r,min(m.g,m.b)))/max(hi,.02))*smoothstep(.02,.3,m.a)*(1.-texture(water,uv).g);
+    vec4 m=textureLod(tex,uv,3.); if(m.a<.002){ o=vec4(0); return; } float hi=max(m.r,max(m.g,m.b)), leaf=smoothstep(.16,.42,(hi-min(m.r,min(m.g,m.b)))/max(hi,.02))*smoothstep(.02,.3,m.a)*(1.-texture(water,uv).g);
     vec2 p=uv*world; float blow=.55+.45*sin(p.x*.004-time*.7+sin(p.y*.003+time*.23)*2.);
     at+=vec2(sin(time*1.9+p.x*.021+p.y*.013)+.45*sin(time*4.3+p.y*.06+p.x*.03),.6*sin(time*1.6+p.y*.024-p.x*.011))*leaf*blow*gust/world;
   }
@@ -213,13 +217,23 @@ async function masks(src, world, houses) {
   return c;
 }
 
+const TX = 64, TY = 36;
+/** The tiles of the tree tops' picture that aren't empty, as corners from 0 to 1, with room for the wind. */
+function filled(im) {
+  const n = 4, w = TX * n, h = TY * n, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, on = new Uint8Array(TX * TY);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3]) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const a = Math.floor((x + i) / n), b = Math.floor((y + j) / n); if (a >= 0 && b >= 0 && a < TX && b < TY) on[b * TX + a] = 1; }
+  const o = []; for (let y = 0; y < TY; y++) for (let x = 0; x < TX; x++) if (on[y * TX + x]) { let e = x; while (e + 1 < TX && on[y * TX + e + 1]) e++; o.push(x / TX, y / TY, (e + 1) / TX, (y + 1) / TY); x = e; }   // one strip for neighbours in a row
+  return new Float32Array(o);
+}
+
 export async function createRenderer(canvas, art, maxFloats) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
   if (!gl) throw new Error("no-webgl2");
-  const vao = gl.createVertexArray(), empty = gl.createVertexArray(), buf = gl.createBuffer();
+  const vao = gl.createVertexArray(), empty = gl.createVertexArray(), tiles = gl.createVertexArray(), tileBuf = gl.createBuffer(), buf = gl.createBuffer();
+  gl.bindVertexArray(tiles); gl.bindBuffer(gl.ARRAY_BUFFER, tileBuf); gl.enableVertexAttribArray(0); gl.vertexAttribDivisor(0, 1); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, maxFloats * 4, gl.DYNAMIC_DRAW);
   for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
-  const quad = program(gl, QUAD_VS, QUAD_FS), land = program(gl, QUAD_VS, LAND_FS), leaves = program(gl, QUAD_VS, LEAVES_FS), clouds = program(gl, QUAD_VS, CLOUDS_FS), air = program(gl, QUAD_VS, SKY_FS), tempest = program(gl, QUAD_VS, STORM_FS), at = (p, n) => gl.getUniformLocation(p, n), spr = program(gl, SPRITE_VS, SPRITE_FS), shine = program(gl, QUAD_VS, SHINE_FS), lampsOn = program(gl, QUAD_VS, LAMPS_FS), glow = program(gl, GLOW_VS, GLOW_FS);
+  const quad = program(gl, QUAD_VS, QUAD_FS), land = program(gl, QUAD_VS, LAND_FS), leaves = program(gl, TILES_VS, LEAVES_FS), clouds = program(gl, QUAD_VS, CLOUDS_FS), air = program(gl, QUAD_VS, SKY_FS), tempest = program(gl, QUAD_VS, STORM_FS), at = (p, n) => gl.getUniformLocation(p, n), spr = program(gl, SPRITE_VS, SPRITE_FS), shine = program(gl, QUAD_VS, SHINE_FS), lampsOn = program(gl, QUAD_VS, LAMPS_FS), glow = program(gl, GLOW_VS, GLOW_FS);
   const most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const upload = async (src, alpha) => {
     let im = typeof src === "string" ? await image(src) : src; const k = most / Math.max(im.width, im.height);
@@ -232,7 +246,7 @@ export async function createRenderer(canvas, art, maxFloats) {
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t;
   };
   const atlas = await upload(art.atlas, true), normals = await upload(art.normals, false);
-  let map = [], world = [1, 1], sky = 0, sharp = 9, storm = 0, force = 0, wet = 0, stormAt = 0;
+  let map = [], world = [1, 1], sky = 0, sharp = 9, coarse = 1, storm = 0, force = 0, wet = 0, stormAt = 0;
   gl.useProgram(spr);
   gl.uniform4fv(gl.getUniformLocation(spr, "rects"), art.uv.uv.flatMap(([a, b, c, d]) => [a / art.uv.w, b / art.uv.h, c / art.uv.w, d / art.uv.h]));
   ["atlas", "normals", "shade"].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(spr, n), i + 1));
@@ -251,23 +265,35 @@ export async function createRenderer(canvas, art, maxFloats) {
     for (let i = 0; i < 3; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + i * 16);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from); calls++;
   };
-  let calls = 0;
+  let calls = 0, tileCount = 0;
+  // The weather is soft: on a big picture half the pixels each way are enough, laid over the picture afterwards.
+  const veil = gl.createTexture(), veilBox = gl.createFramebuffer(); let vw = 0, vh = 0;
+  gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, veil); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0);
+  const cover = program(gl, QUAD_VS, `#version 300 es
+precision mediump float; in vec2 sc; uniform sampler2D tex; out vec4 o; void main(){ o=texture(tex,sc); }`); gl.useProgram(cover); gl.uniform1i(at(cover, "tex"), 7); gl.uniform4f(at(cover, "view"), 0, 0, 1, 1);
+  const veiled = (w, h, paint) => {
+    const half = Math.min(1, Math.max(.5, 1100 / w)), a = Math.ceil(w * half), b = Math.ceil(h * half); gl.bindFramebuffer(gl.FRAMEBUFFER, veilBox);
+    if (a !== vw || b !== vh) { vw = a; vh = b; gl.activeTexture(gl.TEXTURE7); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, a, b, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, veil, 0); gl.activeTexture(gl.TEXTURE0); }
+    gl.viewport(0, 0, a, b); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); paint(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(cover); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++;
+  };
   return {
     /** Draw calls of the last frame. */
     get calls() { return calls; },
     /** The most screen pixels drawn per CSS pixel. */
     set sharpness(v) { sharp = v; },
+    /** A share of those pixels, for a graphics card that can't keep up. */
+    set coarse(v) { coarse = v; },
     /** Swaps in another map's pictures and frees the previous ones. */
     async setMap(pics, size, weather, houses = []) {
-      const next = await Promise.all([upload(pics.map, false), upload(pics.canopy, true), upload(pics.shadow, false), upload(await masks(pics.water, size, houses), false), upload(pics.night, false)]); sky = ["", "snow", "dust", "leaves", "ash"].indexOf(weather);
-      map.forEach(t => gl.deleteTexture(t)); map = next; world = size;
+      const tops = typeof pics.canopy === "string" ? await image(pics.canopy) : pics.canopy, next = await Promise.all([upload(pics.map, false), upload(tops, true), upload(pics.shadow, false), upload(await masks(pics.water, size, houses), false), upload(pics.night, false)]); sky = ["", "snow", "dust", "leaves", "ash"].indexOf(weather);
+      map.forEach(t => gl.deleteTexture(t)); map = next; world = size; const t = filled(tops); tileCount = t.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, tileBuf); gl.bufferData(gl.ARRAY_BUFFER, t, gl.STATIC_DRAW);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, map[2]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, map[3]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, map[4]); gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(spr); gl.uniform2f(sprWorld, ...world);
     },
     /** `time` 0 keeps everything still. `weather` is the storm of the wave and `flash` the light of a lightning, 0 to 1. `day` is the colour of the daylight and `lamps` how far the lamps are on. */
     draw(cam, list, under, all, time, weather = 0, flash = 0, day = [1, 1, 1], lamps = 0) {
       calls = 0;
-      const k = Math.min(devicePixelRatio, 3840 / cam.w, sharp), w = Math.round(cam.w * k), h = Math.round(cam.h * k);
+      const k = Math.min(devicePixelRatio, 3840 / cam.w, sharp) * coarse, w = Math.round(cam.w * k), h = Math.round(cam.h * k);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const [x0, y0] = cam.toMap(0, 0), [x1, y1] = cam.toMap(cam.w, cam.h), v = [x0 / world[0], y0 / world[1], x1 / world[0], y1 / world[1]];
       gl.viewport(0, 0, w, h); gl.useProgram(quad); gl.uniform4f(quadView, ...v); gl.useProgram(spr); gl.uniform4f(sprView, ...v); gl.useProgram(land); gl.uniform4f(landAt[0], ...v); gl.uniform2f(landAt[1], ...world); gl.uniform1f(landAt[2], time % 3600); gl.uniform1f(landAt[3], wet);
@@ -281,14 +307,15 @@ export async function createRenderer(canvas, art, maxFloats) {
       if (lamps > 0) { gl.useProgram(lampsOn); gl.uniform4f(lampsAt[0], ...v); gl.uniform1f(lampsAt[1], lamps); full(map[4], lampsOn); }
       gl.useProgram(glow); gl.uniform4f(glowAt[0], ...v); gl.uniform2f(glowAt[1], ...world); gl.uniform1f(glowAt[2], lamps); gl.uniform1f(glowAt[3], .5 + .5 * lamps); some(0, all, glow);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lightMap); gl.activeTexture(gl.TEXTURE0);
-      full(map[0], land); some(0, under); gl.useProgram(leaves); gl.uniform4f(leafAt[0], ...v); gl.uniform2f(leafAt[1], ...world); gl.uniform1f(leafAt[2], time % 3600); gl.uniform1f(leafAt[3], 1.5 + 2.2 * force); full(map[1], leaves);
+      full(map[0], land); some(0, under); gl.useProgram(leaves); gl.uniform4f(leafAt[0], ...v); gl.uniform2f(leafAt[1], ...world); gl.uniform1f(leafAt[2], time % 3600); gl.uniform1f(leafAt[3], 1.5 + 2.2 * force); gl.bindTexture(gl.TEXTURE_2D, map[1]); gl.bindVertexArray(tiles); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, tileCount); calls++;
       if (lamps > 0) { gl.useProgram(shine); gl.uniform4f(shineAt[0], ...v); gl.uniform1f(shineAt[1], lamps); full(map[4], shine); }
       some(under, all);
-      if (sky > 0 && time) { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.uniform3f(airAt[6], ...day); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
+      const drift = () => { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.uniform3f(airAt[6], ...day); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; };
       const now = performance.now(), dt = Math.min((now - stormAt) / 1000, .1); stormAt = now;   // one storm clears before another gathers
       if (weather !== storm) { force = Math.max(0, force - dt / 1.5); if (!force) storm = weather; } else force = Math.min(1, force + dt / 2.5);
       wet = Math.min(1, Math.max(0, wet + (storm === 2 ? force * dt / 7 : -dt / 45)));   // dries long after the rain
-      if (storm && force > 0) { gl.useProgram(tempest); gl.uniform4f(gale[0], 0, 0, 1, 1); gl.uniform2f(gale[1], cam.w, cam.h); gl.uniform2f(gale[2], x0, y0); gl.uniform1f(gale[3], (time || 20) % 600); gl.uniform1f(gale[4], cam.zoom); gl.uniform1i(gale[5], storm); gl.uniform1f(gale[6], force); gl.uniform1f(gale[7], flash); gl.uniform3f(gale[8], ...day); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
+      const blow = () => { gl.useProgram(tempest); gl.uniform4f(gale[0], 0, 0, 1, 1); gl.uniform2f(gale[1], cam.w, cam.h); gl.uniform2f(gale[2], x0, y0); gl.uniform1f(gale[3], (time || 20) % 600); gl.uniform1f(gale[4], cam.zoom); gl.uniform1i(gale[5], storm); gl.uniform1f(gale[6], force); gl.uniform1f(gale[7], flash); gl.uniform3f(gale[8], ...day); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; };
+      if (sky > 0 && time || storm && force > 0) veiled(w, h, () => { if (sky > 0 && time) drift(); if (storm && force > 0) blow(); });
     },
   };
 }

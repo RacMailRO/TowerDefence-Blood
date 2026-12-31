@@ -69,7 +69,7 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Unele valuri vin cu vreme rea, anunțată înainte lângă lista inamicilor. Nivelul le ține în `storms`, cu numărul valului și felul vremii. Vremea hărții revine și în valurile adăugate de dificultate.
 - O rundă de zi și noapte ține nouă minute de joc. Noaptea nu schimbă regulile, doar aspectul. Din Opțiuni se poate alege mereu zi sau mereu noapte.
 - Înainte de primul val și în pauză se văd toate traseele din partidă, fiecare cu valul din care se folosește. Cele care nu s-au deschis încă sunt puțin mai șterse.
-- Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, verde pe apă, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
+- Înainte de primul val și în pauză, săgețile arată toate traseele: portocaliu pe sol, albastru în aer, verde pe apă, roșu pe unde vine un boss. În timpul jocului apare doar săgeata de la intrare, iar în dreapta un cartonaș spune ce aduce valul următor. Harta mică arată aceleași trasee.
 - O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.
 - În tunel, vehiculele și soldații nu se văd și nu pot fi loviți. Pe dealul de deasupra poți construi. Aeronavele zboară peste munte. Harta mică arată mai șters ce e în tunel.
 - Medalii: aur cu toate viețile, argint cu cel puțin 12 din 20, bronz pentru orice altă victorie.

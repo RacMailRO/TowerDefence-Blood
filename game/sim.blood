@@ -310,8 +310,6 @@ pub struct World {
     pub rest: f32
     /// The match as it stood just before the last wave set off.
     pub mark: str
-    /// The ways of a wave stay marked, faintly, until its last enemy is gone.
-    pub trail: bool
     pub kills: u32
     /// Seconds since the first wave was called.
     pub clock: f32
@@ -356,7 +354,7 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let forks = find_forks(ways)
     let w = World {
         level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], walls: [], gates: [], forks: move forks, wall: NONE, fallen: 0, field: no_field(), lost: 0, planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: move fx, sounds: [],
-        money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, rest: 0.0, mark: "", trail: true, kills: 0, clock: 0.0, points: 0, time: 0.0,
+        money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, rest: 0.0, mark: "", kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
     survey(mut w)
