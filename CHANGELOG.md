@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.36.0 (2026-12-31)
+
+- Zece hărți noi, de la Pădurea ruginie la Ultima redută, din ce în ce mai grele, cu 22 până la 32 de valuri
+- Trei dintre ele au și nave, cu port fortificat: Fiordul înghețat, Arhipelagul furtunilor și Ultima redută
+- Campania are acum 20 de hărți și 240 de stele
+
 ## 0.35.0 (2026-12-31)
 
 - Pe câmpul deschis inamicii se împart: o parte sparge pe drumul scurt, cu săgeți roșii, iar ceilalți ocolesc

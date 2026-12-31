@@ -1,12 +1,12 @@
 // Plays whole matches without a browser and prints how each simple strategy ends.
-// usage: [ABILITATI=1] node tools/bot.mjs [harta1 ... harta10] [0 usor | 1 normal | 2 greu | 3 insane] [3,5,7]
+// usage: [ABILITATI=1] node tools/bot.mjs [harta1 ... harta20] [0 usor | 1 normal | 2 greu | 3 insane] [3,5,7]
 import fs from "node:fs";
 import { levelJson } from "./level.mjs"; import { WORKSHOP } from "../web/campanie.js";
 const powers = +(process.env.ABILITATI ?? 0);   // ABILITATI=1: uses the powers as soon as they help
 const fences = +(process.env.BARICADE ?? 0);   // BARICADE=2: keeps that many barricades in front of its first turrets
 const bought = +(process.env.ATELIER ?? 0);   // ATELIER=3: with every campaign upgrade at step 3
 const mod = await WebAssembly.compile(fs.readFileSync("dist/td.wasm"));
-const maps = process.argv[2] ? [process.argv[2]] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => "harta" + i), hard = +(process.argv[3] ?? 1);
+const maps = process.argv[2] ? [process.argv[2]] : Array.from({ length: 20 }, (_, i) => "harta" + (i + 1)), hard = +(process.argv[3] ?? 1);
 const road = (L, only) => { const o = []; for (const R of only) { for (let i = 0; i + 1 < R.px.length; i++) for (let k = 0; k < 24; k++) { const c = P => { const a = P[Math.max(i - 1, 0)], b = P[i], d = P[i + 1], e = P[Math.min(i + 2, P.length - 1)], t = k / 24; return .5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t ** 3); }; o.push([c(R.px), c(R.py)]); } } const hid = []; for (const t of L.tunnels) { const at = (x, y) => o.reduce((m, p, i) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(o[m][0] - x, o[m][1] - y) ? i : m, 0), a = at(t.x, t.y), b = at(t.tx, t.ty); hid.push([a, b]); } return o.filter((_, i) => !hid.some(([a, b]) => i >= a && i < b)); };
 async function play(name, plan, map) {
   const L = levelJson(map); if (bought) WORKSHOP.forEach(u => u.apply(L, bought));
