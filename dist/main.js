@@ -219,6 +219,14 @@ $("shop").append(...TURRETS.map((t, i) => {
   b.dataset.reach = HITS[t.at]; const marks = document.createElement("span"); marks.className = "marks"; marks.append(...["terestru", "naval", "aerian"].filter(m => HITS[t.at].includes(m)).map(m => { const i = document.createElement("i"); i.dataset.on = m; return i; })); b.title = `${t.name}. ${t.hint} Tasta ${KEYS[i].toUpperCase()}`; b.dataset.key = KEYS[i].toUpperCase(); b.append(img, n, c, marks); b.onclick = () => pick(placing === i ? -1 : i); return b;
 }));
 const shop = [...$("shop").children];
+// ---- the arrows that shrink the two bars; the choice is kept ----
+{ const b = document.createElement("button"); b.id = "shop-size"; b.className = "size"; $("shop").append(b); }
+for (const [id, what] of [["status", "situația"], ["shop", "armele"]]) {
+  const bar = $(id), b = $(`${id}-size`), key = `td-mic-${id}`; b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
+  const set = on => { bar.classList.toggle("mini", on); b.setAttribute("aria-expanded", !on); b.setAttribute("aria-label", b.title = `${on ? "Mărește" : "Micșorează"} ${what}`); };
+  let on = false; try { on = localStorage.getItem(key) === "1"; } catch { /* default */ } set(on);
+  b.onclick = () => { set(on = !on); try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* this visit only */ } };
+}
 
 function pick(i) {
   if (striking && i >= 0) aimStrike(false);
