@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.26.0 (2026-12-31)
+
+- Apăsarea pe numărul versiunii, în meniu, arată ce s-a schimbat în fiecare versiune
+
 ## 0.25.1 (2026-12-31)
 
 - Semnul de pe fiecare armă are și verde pentru nave, lângă portocaliu pentru sol și albastru pentru aer. Descrierile armelor și ghidul spun și ele ce lovește pe apă
