@@ -50,6 +50,7 @@ const ENEMIES = [
 const isBoss = k => k >= 6 && k <= 8 || k === 16, INSANE = 3;
 const HITS = ["terestru și naval", "terestru și naval", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru și naval", "terestru și naval", "aerian", "nimic", "terestru, naval și aerian", "nimic", "terestru și naval", "terestru, naval și aerian"], AIRBORNE = [3, 8, 9], AFLOAT = [13, 14, 15, 16];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly and which swim
 const KEYS = "123456789qergy", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
+const FENCE = { at: 100, name: "Baricadă", hint: "Se pune pe drum. Inamicii o ocolesc dacă au pe unde, altfel se opresc și trag în ea. Nu oprește aeronave și nave." }, FENCES = ["Saci și bușteni", "Beton și sârmă ghimpată", "Plăci de oțel", "Zid fortificat"], placed = () => placing === FENCE.at ? FENCE : TURRETS[placing];
 const weapon = at => TURRETS.find(t => t.at === at);
 const HUD = 48, SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -197,7 +198,7 @@ $("workshop-close").onclick = () => $("workshop").close(); $("workshop-reset").o
 // ---- the guide; it stops the match while it is open ----
 let guide = null, ran = false;
 function help(kind = -1, variant = 0) { guide ??= createGuide($("guide"), { turrets: TURRETS, enemies: ENEMIES, hits: HITS, towers: DATA.towers, foes: DATA.enemies, notes: DATA.notes, facts }); ran = playing && !over && !paused && !$("menu").open; if (ran) setPaused(true); guide.open(kind, variant); }
-$("help").onclick = () => { const s = playing ? floats(hudPtr, HUD) : []; placing >= 0 ? help(TURRETS[placing].at) : help(s[10] ?? -1, s[22]); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
+$("help").onclick = () => { const s = playing ? floats(hudPtr, HUD) : []; placing >= 0 && placing !== FENCE.at ? help(TURRETS[placing].at) : help(s[10] ?? -1, s[22]); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
 $("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
 $("version").textContent = `Versiunea ${DATA.version}`;
 // ---- what every version changed; tools/build.mjs takes it from CHANGELOG.md ----
@@ -236,17 +237,38 @@ for (const [id, what] of [["status", "situația"], ["shop", "armele"]]) {
 
 function pick(i) {
   if (striking && i >= 0) aimStrike(false);
-  placing = i; shop.forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  placing = i; shop.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); $("fence").setAttribute("aria-pressed", i === FENCE.at); const t = placed();
   $("view").classList.toggle("placing", i >= 0 || striking);
-  if (i >= 0) { sound.start(); game.td_select(handle, -999, -999); say(touch ? `${TURRETS[i].name}. ${TURRETS[i].hint}` : TURRETS[i].hint); }
-  aim = touch && i >= 0 ? aim ?? camera.toMap(camera.w / 2, camera.h / 2) : null; $("place").hidden = !aim; if (aim) text($("drop"), `Construiește ${free ? "" : DATA.towers[TURRETS[i].at].cost[0]}`.trim());
+  if (i >= 0) { sound.start(); game.td_select(handle, -999, -999); say(touch || t === FENCE ? `${t.name}. ${t.hint}` : t.hint, t === FENCE ? 5000 : undefined); }
+  aim = touch && i >= 0 ? aim ?? camera.toMap(camera.w / 2, camera.h / 2) : null; $("place").hidden = !aim; if (aim) text($("drop"), `Construiește ${free ? "" : t === FENCE ? fences()[14] : DATA.towers[t.at].cost[0]}`.trim());
   ghost();
 }
 let aim = null;   // touch: where the turret waits for its button
-const ghost = () => { const at = aim ? aim : mouse && !drag?.moved ? camera.toMap(...mouse) : [-500, -500]; game.td_ghost(handle, placing < 0 ? 99 : TURRETS[placing].at, ...at); };
+const ghost = () => { const at = aim ? aim : mouse && !drag?.moved ? camera.toMap(...mouse) : [-500, -500]; game.td_ghost(handle, placing < 0 ? 99 : placed().at, ...at); };
+
+// ---- barricades ----
+const fences = () => { game.td_wall(handle, smallPtr, 16); return [...floats(smallPtr, 16)]; };
+$("fence").onclick = () => { if (playing && !over) pick(placing === FENCE.at ? -1 : FENCE.at); };
+/** 0 = repair, 1 = strengthen, 2 = take away. */
+const fence = what => { if (game.td_wall_work(handle, what) === 2) deny(`Nu ai destui bani pentru ${what ? "întărire" : "reparație"}.`); };
+$("mend").onclick = () => fence(0);
+let fallen = 0;
+/** The button with its price, the warning when one falls, and the panel of the selected one. */
+function showFences(f, money) {
+  const b = $("fence"), note = `${f[11]}/${f[12]}`; b.classList.toggle("ready", f[11] < f[12] && (free || money >= f[14])); if (b.dataset.left !== note) { b.dataset.left = note; b.title = `${FENCE.name}, ${f[14]} bani. ${FENCE.hint} Cel mult ${f[12]} deodată. Tasta C`; b.setAttribute("aria-label", FENCE.name); }
+  if (f[13] > fallen) say("O baricadă a căzut."); fallen = f[13];
+  if (f[0] < 0) return false;
+  const [level, hp, full, due, mend, up, back, , , round, more] = f, n = x => num(x, 0);
+  text($("p-name"), FENCE.name); text($("p-way"), `${FENCES[level]}, nivel ${level + 1}`);
+  const shown = [["Rezistență", `${n(Math.max(hp, 0))} din ${n(full)}${more ? ` \u2192 ${n(more)}` : ""}`]], key = JSON.stringify(shown); if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
+  text($("p-help"), due ? "Se lucrează la ea." : round ? "Se poate ocoli: cei mai mulți vor lua celălalt drum." : "Nu are ocol: inamicii se opresc și trag în ea."); $("p-help").hidden = false; $("p-aim").hidden = $("ways").hidden = true;
+  $("mend").hidden = !mend; text($("mend"), `Repară ${mend}`); $("mend").disabled = !free && money < mend; $("mend").title = "Tasta X";
+  $("upgrade").hidden = false; $("upgrade").disabled = !up || (!free && money < up); $("upgrade").style.setProperty("--done", "0%"); text($("upgrade"), up ? `Întărește ${up}` : "Nivel maxim"); $("upgrade").title = "Tasta U"; text($("sell"), `Demontează ${back}`);
+  return true;
+}
 
 // ---- the powers, which charge while waves run ----
-const POWERS = [["Lovitură aeriană", "Șapte bombe de-a lungul drumului. Lovește pe sol și pe apă, nu în aer."], ["Înghețare", "Oprește tot ce e pe hartă 3 secunde, boșii mai puțin."], ["Reparația bazei", "Dă înapoi două vieți. Nu ajută la medalie."]], powers = [...$("powers").children]; let striking = false;
+const POWERS = [["Lovitură aeriană", "Șapte bombe de-a lungul drumului. Lovește pe sol și pe apă, nu în aer."], ["Înghețare", "Oprește tot ce e pe hartă 3 secunde, boșii mai puțin."], ["Reparația bazei", "Dă înapoi două vieți. Nu ajută la medalie."]], powers = [...$("powers").querySelectorAll("button:not(#fence)")]; let striking = false;
 function aimStrike(on) { striking = on; game.td_aim(handle, on && !touch ? 1 : 0); powers[0].setAttribute("aria-pressed", on); $("view").classList.toggle("placing", on || placing >= 0); }
 function power(i, at = [0, 0]) {
   sound.start(); if (!playing || over) return;
@@ -275,8 +297,9 @@ function selectNear(p) {
   for (const r of [0, 12, 24]) for (let q = 0; q < (r ? 8 : 1); q++) if (game.td_select(handle, ...camera.toMap(p[0] + r * Math.cos(q * Math.PI / 4), p[1] + r * Math.sin(q * Math.PI / 4)))) return;
 }
 function build(at, keep) {
-  const r = game.td_build(handle, TURRETS[placing].at, ...at);
+  const wall = placing === FENCE.at, r = game.td_build(handle, placed().at, ...at);
   if (r === 0) { if (!keep) { aim = null; pick(-1); } }
+  else if (wall) deny(r === 1 ? "Baricada se pune pe drum, nu lângă intrare, bază, tunel sau altă baricadă." : r === 5 ? "Ai deja toate baricadele. Demontează una sau întărește-le." : "Nu ai destui bani pentru baricadă.");
   else deny(r === 1 ? "Aici nu încape. Alege teren liber, lângă drum." : "Nu ai destui bani pentru turela asta.");
 }
 $("drop").onclick = () => { if (aim && playing && !over) build(aim, false); }; $("cancel").onclick = () => { aim = null; pick(-1); };
@@ -345,10 +368,10 @@ document.addEventListener("fullscreenchange", () => text($("full"), document.ful
 $("pause").onclick = () => setPaused(!paused);
 $("speed").onclick = () => { speed = (speed + 1) % 3; text($("speed"), SPEEDS[speed] + "x"); };
 $("next").onclick = () => { if (game.td_next_wave(handle)) setPaused(false); };
-const upgrade = way => { const r = game.td_upgrade(handle, way); if (r === 2) deny("Nu ai destui bani pentru îmbunătățire."); else if (r === 4) say("Alege una dintre cele trei direcții."); };
+const upgrade = way => { if (fences()[0] >= 0) return fence(1); const r = game.td_upgrade(handle, way); if (r === 2) deny("Nu ai destui bani pentru îmbunătățire."); else if (r === 4) say("Alege una dintre cele trei direcții."); };
 $("upgrade").onclick = () => upgrade(0);
 const ways = [1, 2, 3].map(w => { const b = document.createElement("button"); b.append(...["b", "i", "span"].map(t => document.createElement(t))); b.onclick = () => upgrade(w); b.title = `Tasta ${"ZXC"[w - 1]}`; return b; }); $("ways").append(...ways);
-$("sell").onclick = () => game.td_sell(handle);
+$("sell").onclick = () => fences()[0] >= 0 ? fence(2) : game.td_sell(handle);
 $("again").onclick = () => { $("end").close(); again(); };
 let free = false, entry = [0, 0];
 function setFree(v) { free = v; if (handle) game.td_free(handle, v ? 1 : 0); $("test").setAttribute("aria-pressed", v); }
@@ -364,6 +387,7 @@ addEventListener("keydown", e => {
   if (k === "-") return camera.zoomBy(1 / 1.2);
   if (e.repeat) return;
   if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "i") showStats(); else if (k === "p") options(); else if (k === "b") $("mini-show").click();
+  else if (k === "x" && !$("panel").hidden && !$("mend").hidden) fence(0); else if (k === "c" && ($("panel").hidden || $("ways").hidden)) $("fence").click();
   else if (i >= 0) pick(placing === i ? -1 : i);
   else if ("jkl".includes(k)) power("jkl".indexOf(k));
   else if (k === "escape") { aimStrike(false); pick(-1); game.td_select(handle, -999, -999); }
@@ -438,9 +462,10 @@ function hud() {
   text($("next-note"), canCall && countdown > 0 ? `în ${Math.ceil(countdown)} s, acum +${bonus} bani` : "");
   pointAt(canCall && state < 2 ? wave + 1 : 0); foresee(canCall && state < 2 ? wave : -1); meet(wave); boss(s);
   const [least, most] = camera.limits(); $("out").disabled = least; $("in").disabled = most;
-  const [kind, level, up, back, x, y, dmg, range, gap, slow, work, total] = s.slice(10), raising = s[26] > 0;
-  $("panel").hidden = kind < 0 || state >= 2;
-  if (!$("panel").hidden) {
+  const f = fences(), fenced = showFences(f, money);
+  let [kind, level, up, back, x, y, dmg, range, gap, slow, work, total] = s.slice(10), raising = s[26] > 0;
+  $("panel").hidden = (kind < 0 && !fenced) || state >= 2; if (fenced) { x = f[7]; y = f[8]; } else $("mend").hidden = true;
+  if (!$("panel").hidden && !fenced) {
     const def = LEVEL.towers[kind], now = weapon(kind), v = s[22], way = s[31], choose = level === 1, next = level === TOP || choose ? -1 : nextOf(level, way);
     text($("p-name"), now.name); text($("p-way"), `${way ? `${now.ways[way - 1][0]}, ` : ""}nivel ${level + 1}`);
     const f = (n, d = 0) => num(n, d), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
@@ -458,8 +483,10 @@ function hud() {
     text($("upgrade"), busy ? `${raising ? "Se construiește" : "Se îmbunătățește"}, ${Math.ceil(work)} s` : up ? `Îmbunătățește ${up}` : "Nivel maxim");
     $("upgrade").title = busy ? "Turela nu trage până termină." : up ? `Durează ${num(total)} s, timp în care turela nu trage. Tasta U` : "";
     text($("sell"), `Vinde ${back}`);
+  }
+  if (!$("panel").hidden) {
     const [px, py] = camera.toScreen(x, y), P = $("panel").style, w = $("panel").offsetWidth, h = $("panel").offsetHeight, gapPx = 58 * camera.zoom, u = parseFloat(getComputedStyle($("panel")).fontSize);
-    const left = px + gapPx + w > camera.w - 8 ? px - gapPx - w : px + gapPx;
+    const left = px + gapPx + w > camera.w - 8 || (fenced && f[15] < -.3 && px - gapPx - w > 8) ? px - gapPx - w : px + gapPx;
     if (small.matches) {   // docked, on the side or edge away from the turret
       const tall = camera.h > camera.w; P.left = P.top = ""; $("panel").classList.toggle("right", !tall && px <= camera.w / 2); $("panel").classList.toggle("low", tall && py < camera.h / 2);
     } else { P.left = `${Math.min(Math.max(left, 8), camera.w - w - 8)}px`; P.top = `${Math.min(Math.max(py - h / 2, u * 5), camera.h - h - u * 7.5)}px`; }

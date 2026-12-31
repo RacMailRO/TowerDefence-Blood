@@ -255,7 +255,7 @@ pub fn td_free(h: u64, on: u32) {
 pub fn td_build(h: u64, kind: u32, x: f32, y: f32) -> u32 {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
     defer { std.hot.box_put<World>(h, move w) }
-    build(mut w, kind, x, y)
+    if kind == WALL { build_wall(mut w, x, y) } else { build(mut w, kind, x, y) }
 }
 
 /// Shows a turret under the pointer; any `kind` that doesn't exist hides it.
@@ -263,7 +263,7 @@ pub fn td_build(h: u64, kind: u32, x: f32, y: f32) -> u32 {
 pub fn td_ghost(h: u64, kind: u32, x: f32, y: f32) {
     let .Some(w) = std.hot.try_box_take<World>(h) else { return }
     defer { std.hot.box_put<World>(h, move w) }
-    w.ghost = if kind.to_u64() < w.level.towers.len() { kind } else { NONE }
+    w.ghost = if kind == WALL || kind.to_u64() < w.level.towers.len() { kind } else { NONE }
     w.ghost_x = x
     w.ghost_y = y
 }
@@ -277,7 +277,52 @@ pub fn td_select(h: u64, x: f32, y: f32) -> bool {
     for i in 0..w.towers.len() {
         if std.f32.hypot(w.towers[i].x - x, w.towers[i].y - y) <= TOWER_R { w.selected = i.to_u32() }
     }
-    w.selected != NONE
+    w.wall = NONE
+    if w.selected != NONE { return true }
+    let near: f32 = 62.0
+    for i in 0..w.walls.len() {
+        let d = std.f32.hypot(w.walls[i].x - x, w.walls[i].y - y)
+        if d < near { near = d; w.wall = i.to_u32() }
+    }
+    w.wall != NONE
+}
+
+/// The selected barricade as (level or -1, strength, full strength, work under way, price of a repair, price of the next level, worth, x, y, 1 if there is a way round it, full strength of the next level), then how many stand, how many may, how many fell, the price of a new one, and which way across the selected one the enemy walks: above 0 = to the right.
+@export("td_wall")
+pub fn td_wall(h: u64, mut out: [f32]) -> bool {
+    if out.len() < 16 { return false }
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    out[0] = -1.0
+    out[11] = w.walls.len().to_f32()
+    out[12] = WALLS_MAX.to_f32()
+    out[13] = w.fallen.to_f32()
+    out[14] = wall_cost(0).to_f32()
+    let i = w.wall.to_u64()
+    if i >= w.walls.len() { return true }
+    let t = w.walls[i]
+    out[0] = t.level.to_f32()
+    out[1] = t.hp
+    out[2] = wall_hp(t.level)
+    out[3] = t.due
+    out[4] = wall_repair_cost(t).to_f32()
+    out[5] = if t.level < WALL_TOP { wall_cost(t.level + 1).to_f32() } else { 0.0 }
+    out[6] = wall_value(t).to_f32()
+    out[7] = t.x
+    out[8] = t.y
+    out[9] = if has_detour(w, i) { 1.0 } else { 0.0 }
+    out[10] = if t.level < WALL_TOP { wall_hp(t.level + 1) } else { 0.0 }
+    out[15] = std.f32.cos(t.angle)
+    true
+}
+
+/// 0 = repair, 1 = strengthen, 2 = take away the selected barricade.
+@export("td_wall_work")
+pub fn td_wall_work(h: u64, what: u32) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 3 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.wall.to_u64()
+    work_wall(mut w, i, what)
 }
 
 /// `branch` 1 to 3 picks the direction when a turret goes from level 2 to 3.

@@ -92,3 +92,20 @@ pub fn stretch_distance(p: Path, x: f32, y: f32, from: f32, to: f32) -> f32 {
     }
     best
 }
+
+/// Like `along`, but looks at the straight pieces of the road instead of walking it, so it can be asked thousands of times.
+pub fn nearest(p: Path, x: f32, y: f32) -> f32 {
+    let best: f32 = 1.0e12
+    let at: f32 = 0.0
+    for i in 1..p.xs.len() {
+        let ax = p.xs[i - 1]
+        let ay = p.ys[i - 1]
+        let dx = p.xs[i] - ax
+        let dy = p.ys[i] - ay
+        let t = std.f32.clamp(((x - ax) * dx + (y - ay) * dy) / std.f32.max(dx * dx + dy * dy, 0.001), 0.0, 1.0)
+        let u = ax + dx * t - x
+        let v = ay + dy * t - y
+        if u * u + v * v < best { best = u * u + v * v; at = p.at[i - 1] + (p.at[i] - p.at[i - 1]) * t }
+    }
+    at
+}
