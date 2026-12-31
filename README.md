@@ -97,9 +97,9 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 | Tanc fantomă | Nu poate fi lovit până nu ajunge lângă o turelă sau în raza unui radar. Criogenul și exploziile îl dau de gol |
 | Vehicul de reparații | Îi repară pe cei din jur, dar nu pe el. Două vehicule nu repară mai repede decât unul |
 | Purtător de scut | Scutul oprește lovituri întregi și revine după o vreme. Tesla îi face daune triple |
-| Mastodontul (hărțile 1, 3 și 6) | Boss. Lasă soldați în urma lui |
-| Bastionul (hărțile 2, 4 și 6) | Boss cu scut mare, care revine |
-| Vulturul (hărțile 5 și 6) | Boss aerian. Cheamă elicoptere |
+| Mastodontul (hărțile 1, 3, 6, 7 și 9) | Boss. Lasă soldați în urma lui |
+| Bastionul (hărțile 2, 4, 6, 7, 8 și 9) | Boss cu scut mare, care revine |
+| Vulturul (hărțile 5–9) | Boss aerian. Cheamă elicoptere |
 
 De la un val la altul crește viața inamicilor și li se îngroașă blindajul, deci spre final contează loviturile grele și armele care trec de blindaj. Ține mouse-ul pe un inamic din valul următor ca să vezi câtă viață și cât blindaj are atunci.
 
@@ -142,9 +142,10 @@ Imaginile se refac cu Python 3.13 și `pip install bpy numpy scipy pillow`:
 
 ```sh
 python art/plan.py levels/harta1.json                       # așază decorul și calculează terenul blocat
-python art/mapgen.py levels/harta1.json out/harta1 2560 20  # 5120 pentru harta2, 7680 pentru harta6
+python art/mapgen.py levels/harta1.json out/harta1 2560 20  # 5120 pentru harta2 și hărțile de la 7 în sus, 7680 pentru harta6
 python art/sprites.py out/sprites
 python art/pack.py out/sprites dist harta1=out/harta1 harta2=out/harta2 harta3=out/harta3 harta4=out/harta4 harta5=out/harta5 harta6=out/harta6
+python art/harti.py dist harta7=out/harta7                   # doar comprimă o hartă, fără turele și inamici
 ```
 
 Dacă schimbi drumul sau decorul unei hărți, refă și imaginea ei.

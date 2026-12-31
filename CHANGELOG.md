@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.18.0 (2026-12-31)
+
+- Trei hărți noi, din ce în ce mai grele: Câmpia râurilor (16 valuri), Cetatea din dune (18 valuri) și Muntele de foc (20 de valuri)
+- Ținut nou: vulcanul, cu râuri de lavă, cenușă și piatră neagră
+- Hărțile noi au mai multe intrări, poduri, tuneluri și bucle ale drumului
+
 ## 0.17.0 (2026-12-31)
 
 - Când crește acțiunea, muzica trece la EDM: tobă pe fiecare timp, bas, arpegii, acorduri și o temă, cu o creștere înainte de fiecare izbucnire. Când lupta e mică rămâne orchestra.
