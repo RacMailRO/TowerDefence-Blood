@@ -553,14 +553,6 @@ pub fn td_regroup(h: u64, seconds: f32) {
     w.rest = seconds
 }
 
-/// 1 keeps the ways of a wave marked, faintly, while it lasts.
-@export("td_trail")
-pub fn td_trail(h: u64, on: u32) {
-    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
-    defer { std.hot.box_put<World>(h, move w) }
-    w.trail = on == 1
-}
-
 /// The build keeps only what its entry reaches, so this names every export once.
 @export("td_root")
 pub fn root(flag: u32) -> u32 {
@@ -572,7 +564,6 @@ pub fn root(flag: u32) -> u32 {
         let _ = td_save(h, mut b)
         let _ = td_mark(h, mut b)
         td_regroup(h, 0.0)
-        td_trail(h, 0)
         let _ = td_power(h, 0, 0.0, 0.0)
         let _ = td_charge(h, mut f)
         td_aim(h, 0)

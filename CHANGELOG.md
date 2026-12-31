@@ -2,6 +2,14 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.38.0 (2026-12-31)
+
+- Jocul merge mai fluid: copacii, solul și vremea se desenează de circa două ori mai repede, cu aceleași efecte
+- Claritatea scade singură când placa video nu ține pasul cu ecranul; din Opțiuni o poți ține mereu la maxim
+- Săgețile de pe trasee sunt mai mici și apar doar înainte de primul val și în pauză; în timpul jocului rămâne doar săgeata de la intrare
+- Mesajele apar în dreapta, nu peste arme și hartă, iar un cartonaș anunță ce aduce valul următor
+- Statisticile arată și cât de repede se reîmprospătează ecranul
+
 ## 0.37.0 (2026-12-31)
 
 - Setul Câmp deschis are acum șase hărți, cu lacuri, râuri trecute doar pe poduri și o bază atacată din patru părți
