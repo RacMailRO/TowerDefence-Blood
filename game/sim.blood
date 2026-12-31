@@ -331,8 +331,9 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     for r in 0..ways.len() { ways[r].lead = longest - ways[r].path.length }
     let lives = level.lives
     let seed = level.seed
+    let fx = new_fx(level.ground)
     let w = World {
-        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: new_fx(), sounds: [],
+        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: move fx, sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, rest: 0.0, mark: "", trail: true, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
@@ -946,8 +947,7 @@ fn bury_dead(mut w: World) {
         w.fx.death(e.kind, e.x, e.y, w.level.enemies[e.kind.to_u64()].fly == ON_WATER && w.ways[e.route.to_u64()].water)
         if rolls(e.kind) && !e.under {
             let (s, c) = std.f32.sin_cos(e.angle)
-            let edge = w.level.road_half + 4.0
-            w.fx.wreck(e.kind, e.x, e.y, e.angle, -s, c, (if e.lane < 0.0 { -edge } else { edge }) - e.lane)
+            w.fx.wreck(e.kind, e.x, e.y, e.angle, -s, c, w.level.road_half, e.lane)
         }
         if e.kind > 0 { hear(mut w, if e.kind == 1 { SND_HIT } else { SND_BOOM }, e.x, e.y) }
         drop_enemy(mut w, i)

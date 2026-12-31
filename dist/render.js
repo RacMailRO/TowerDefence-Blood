@@ -60,7 +60,12 @@ void main(){
     vec2 at=(vec2(r,r2)-.5)*.6; float a;
     if(kind==1){ float s=(1.4+2.*r)*d*big/cell; a=smoothstep(s,s*.25,length(f-at))*.85*full; c+=vec3(1.)*a*(1.-al); }
     else if(kind==2){ vec2 g=(f-at)*vec2(.16,1.)*cell; a=smoothstep(1.7,.3,length(g))*.30*step(.45,r)*full; c+=vec3(.93,.78,.55)*a*(1.-al); }
-    else if(kind==4){ bool hot=r2>.8; float s=(hot?1.3:1.2+1.8*r)*d*big/cell; a=smoothstep(s,s*.3,length(f-at))*(hot?.55+.45*sin(time*5.+r*40.):.5)*full; c+=(hot?vec3(1.,.48,.10):vec3(.30,.28,.27))*a*(1.-al); }
+    else if(kind==4){
+      bool hot=r2>.74; float s=(hot?1.1+1.2*r:1.2+2.6*r*r)*d*big, w=time*(r-.5)*2.6+r2*6.28; vec2 g=mat2(cos(w),-sin(w),sin(w),cos(w))*(f-at-.12*vec2(sin(time*(.4+r)+r2*30.),cos(time*(.3+r2)+r*30.)))*cell; g.y/=.35+.65*abs(sin(time*(.8+r)+r2*9.));
+      float l=length(g), edge=s*(.84+.34*g.x*g.y/max(l*l,.01)*(r*2.-1.)); a=smoothstep(edge,edge*.5,l);
+      if(hot){ float k=pow(1.-fract(time*(.09+.1*r)+r2*7.),1.5)*(.72+.28*sin(time*(5.+8.*r)+r*40.)); a*=(.25+.75*k)*full; c+=(mix(mix(vec3(.22,.06,.03),vec3(1.,.30,.05),smoothstep(.1,.55,k)),vec3(1.,.78,.32),smoothstep(.6,1.,k*(1.4-l/s)))*a+vec3(1.,.28,.05)*exp(-l*l/(s*s*6.))*k*.3*full)*(1.-al); }
+      else { a*=(.35+.4*r2)*full; c+=mix(vec3(.15,.14,.135),vec3(.44,.41,.39),clamp(.5+g.x/s*.5,0.,1.))*a*(1.-al); }
+    }
     else { float t=time*(1.+r*2.)+r*6.28; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*(f-at)*cell/big; g.y/=.35+.65*abs(sin(t*1.7)); a=smoothstep(1.15,.75,length(g/vec2(5.4,3.1)))*step(.5,r)*.95*full; c+=mix(vec3(.80,.32,.06),vec3(.93,.66,.12),r2)*a*(1.-al); }
     al+=a*(1.-al);
   }
@@ -82,35 +87,69 @@ float fall(vec2 p, vec2 v, vec2 cell, float thick, float share){
   float far=-log2(zoom), n=floor(far), k=exp2(n), t=far-n;
   return streak(p,v*k,cell*k,thick,share)*(1.-t)+(t>.01?streak(p,v*k*2.,cell*k*2.,thick,share)*t:0.);
 }
+// Ash: torn flakes that tumble and wander each its own way, and among them embers that flare up, cool and go out. heat says how alive the embers are here.
+vec4 ashes(vec2 p, vec2 v, float cell, float big, float share, float heat){
+  vec2 q=(p-v*time)/cell; q+=vec2(sin(time*.55+q.y*1.1),cos(time*.45+q.x*1.3))*.24; vec2 id=floor(q), f=fract(q)-.5; float r1=h(id+3.), r2=h(id+41.), r3=h(id+77.); if(r3>share) return vec4(0);
+  vec2 at=(vec2(r1,r2)-.5)*.42+.14*vec2(sin(time*(.4+r1)+r2*40.),cos(time*(.4+r2)+r1*40.)); float t=time*(r1-.5)*3.+r2*6.28; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*(f-at)*cell; g.y/=.32+.68*abs(sin(time*(.7+r2)+r1*9.));
+  float l=length(g), s=big*(.45+1.1*r2*r2); bool hot=r3<share*.42; if(hot) s*=.66; float edge=s*(.84+.34*g.x*g.y/max(l*l,.01)*(r1*2.-1.)+.22*(g.x*g.x-g.y*g.y)/max(l*l,.01)*(r2-.5)), on=smoothstep(edge,edge*.62,l);
+  if(!hot){ vec3 c=mix(vec3(.17,.155,.15),vec3(.50,.47,.45),clamp(.5+g.x/s*.5+(r1-.5)*.5,0.,1.)); float al=on*(.45+.5*r1); return vec4(c*al,al); }
+  float cool=fract(time*(.10+.12*r1)+r2), k=pow(1.-cool,1.6)*heat*(.7+.3*sin(time*(6.+9.*r1)+r2*30.)), core=1.-smoothstep(0.,edge,l);
+  vec3 c=mix(vec3(.16,.05,.035),mix(vec3(.85,.13,.02),vec3(1.,.72,.26),smoothstep(.45,1.,k*(.55+.7*core))),smoothstep(.05,.4,k)); float halo=exp(-l*l/(s*s*7.))*k*.5;
+  return vec4(c*on+vec3(1.,.30,.06)*halo*(1.-on),on);
+}
+vec4 ash(vec2 p, vec2 v, float cell, float big, float share, float heat){   // at two sizes, like fall()
+  float far=-log2(zoom), n=floor(far), k=exp2(n), t=far-n; vec4 a=ashes(p,v*k,cell*k,big*k,share,heat)*(1.-t); return t>.01?a+ashes(p,v*k*2.,cell*k*2.,big*k*2.,share,heat)*t:a;
+}
+vec4 under(vec4 a, vec4 b){ return a+b*(1.-a.a); }
 void main(){
   vec2 at=uv*size/zoom+origin; vec4 s=vec4(0);
   if(kind==1){ float c=cloud(at/420.+vec2(time*.05,time*.016)), d=cloud(at/170.-vec2(time*.03,-time*.04)); float a=smoothstep(.22,.78,c*.72+d*.32); s=over(s,vec3(.80,.84,.86),.16+.50*a); }
   else if(kind==2){ s=over(s,vec3(.62,.74,.86),fall(at,vec2(-190.,1050.),vec2(17.,150.),.075,.45)*.42); s=over(s,vec3(.62,.74,.86),fall(at+93.,vec2(-150.,820.),vec2(11.,95.),.09,.45)*.26); s=over(s,vec3(.035,.06,.10),.27); s=over(s,vec3(.5,.55,.6),cloud(at/500.+time*.05)*.08); }
   else if(kind==3){ float c=cloud(vec2(at.x/520.-time*.62,at.y/170.+sin(at.x/300.+time*.4)*.25)); s=over(s,vec3(.96,.82,.58),fall(at,vec2(900.,90.),vec2(15.,130.),.09,.45)*.38); s=over(s,vec3(.74,.53,.29),.26+.46*smoothstep(.25,.75,c)); }
   else if(kind==4){ float c=cloud(vec2(at.x/430.+time*.42,at.y/210.-time*.12)); s=over(s,vec3(1.),fall(at,vec2(-560.,330.),vec2(13.,34.),.16,.45)*.75); s=over(s,vec3(1.),fall(at+57.,vec2(-420.,300.),vec2(20.,40.),.15,.45)*.7); s=over(s,vec3(.86,.91,.96),.10+.40*smoothstep(.3,.75,c)); }
-  else { float c=cloud(at/460.+vec2(time*.03,-time*.045)); s=over(s,vec3(.62,.58,.55),fall(at,vec2(-40.,95.),vec2(26.,10.),.13,.10)*.75); s=over(s,vec3(1.,.42,.10),fall(at+31.,vec2(50.,-120.),vec2(74.,12.),.028,.05)*.95); s=over(s,vec3(.13,.085,.075),.16+.38*smoothstep(.3,.75,c)); }
+  else {
+    float c=cloud(at/460.+vec2(time*.03,-time*.045)), z=cloud(at/620.-vec2(time*.05,-time*.02)+9.), heat=.35+1.25*smoothstep(.34,.62,z);
+    s=ash(at,vec2(-34.,88.),50.,6.6,.72,heat); s=under(s,ash(at+31.,vec2(26.,52.),31.,4.2,.7,heat)); s=under(s,ash(at+77.,vec2(-70.,120.),92.,11.5,.5,heat)); s=under(s,ash(at+130.,vec2(48.,-64.),54.,4.8,.42,heat*1.2));
+    s=over(s,vec3(.42,.12,.035),.30*smoothstep(.42,.74,z)); s=over(s,vec3(.13,.085,.075),.14+.40*smoothstep(.3,.75,c));
+  }
   s.rgb*=day; s=mix(s,vec4(.80,.87,1.,1.),flash*.42); o=s*force;
 }`;
 const SPRITE_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 uniform vec4 rects[160]; uniform vec2 world; uniform vec4 view;
-out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; out vec2 ground, sc, local;
+out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; flat out float part; out vec2 ground, sc, local;
 void main(){
   if(c.w>2.5){ gl_Position=vec4(2.,2.,2.,1.); return; }           // only light: see GLOW_VS
-  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec4 r=rects[int(c.x)]; uv=mix(r.xy,r.zw,q); local=q;
+  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); int id=int(c.x)%200, cut=int(c.x)/200; vec4 r=rects[id]; local=q; part=float(cut);
+  // a piece of a model: 1 to 16 a sixteenth of the picture, 21 to 24 a quarter, 31 and up all of it with holes burnt through
+  vec2 t=cut==0||cut>30?q:cut>20?(vec2((cut-21)%2,(cut-21)/2)+q)*.5:(vec2((cut-1)%4,(cut-1)/4)+q)*.25; uv=mix(r.xy,r.zw,t);
   rot=vec2(cos(a.w),sin(a.w)); vec2 d=(q-.5)*vec2(a.z,c.y); vec2 p=a.xy+vec2(d.x*rot.x-d.y*rot.y,d.x*rot.y+d.y*rot.x);
-  ink=b; how=c.zw; if(c.w<.5&&c.z<.3&&(c.x==57.||c.x==58.||c.x==61.||c.x==65.||c.x==78.)) how.y=.3;   // smoke, foam and rotors take the light too
+  ink=b; how=c.zw; if(c.w<.5&&c.z<.3&&(c.x==57.||c.x==58.||c.x==61.||c.x==65.||c.x==78.)) how.y=.3; if(c.w<.05&&(c.x==59.||c.x==60.)&&b.z<b.x*.5) how.y=.1;   // smoke, foam and rotors take the light too
   ground=p/world; vec2 s=(ground-view.xy)/(view.zw-view.xy); sc=vec2(s.x,1.-s.y); gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0,1);
 }`;
 const SPRITE_FS = `#version 300 es
-precision highp float; in vec2 uv; in vec4 ink; flat in vec2 rot; flat in vec2 how; in vec2 ground, sc, local;
+precision highp float; in vec2 uv; in vec4 ink; flat in vec2 rot; flat in vec2 how; flat in float part; in vec2 ground, sc, local;
 uniform sampler2D atlas, normals, shade, light; out vec4 o;
-${LIT}const vec3 SUN=vec3(-.622,-.485,.616);
+${LIT}float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+const vec3 SUN=vec3(-.622,-.485,.616);
 void main(){
   vec4 t=texture(atlas,uv);                       // premultiplied
   if(how.y>.35&&how.y<.5) t*=smoothstep(0.,.7,1.-abs(local.y*2.-1.))*(.72+.28*cos(local.x*25.133));   // tracks: soft edges, a tread along them
+  float ember=0., soot=1.;
+  if(part>30.){       // holes with charred rims that glow while it burns
+    vec2 p=local*vec2(9.,9.)+part*13.7; float k=n2(p)*.65+n2(p*2.3)*.35, gone=smoothstep(.27,.33,k); t*=gone; soot=.35+.65*smoothstep(.33,.58,k);
+    ember=(1.-smoothstep(.33,.46,k))*.9+smoothstep(.62,.8,n2(p*.8+5.))*.55;
+  } else if(part>0.){ // a jagged shard, hot along its torn edge
+    vec2 q=local*2.-1.; float a=atan(q.y,q.x), edge=.66+.17*sin(a*3.+part*2.1)+.13*sin(a*5.+part*4.7); float d=edge-length(q); t*=smoothstep(0.,.12,d); soot=.5+.5*smoothstep(0.,.4,d); ember=1.-smoothstep(.05,.42,d);
+  }
   if(how.y>1.5){ o=vec4(0,0,0,t.a*ink.a); return; }
   vec3 c=t.rgb;
+  if(how.y>.05&&how.y<.15){   // fire: from white-hot through yellow and orange to dull red, by how dense it is and how much it has cooled
+    float lum=t.r/max(t.a,.01), k=lum*(.42+ink.g*.75)*smoothstep(0.,.75,t.a)+.12*(n2(local*7.+ink.g*3.)-.5);
+    c=t.a*mix(mix(vec3(.30,.035,.012),vec3(1.,.36,.05),smoothstep(.12,.42,k)),mix(vec3(1.,.74,.22),vec3(1.12,1.05,.82),smoothstep(.78,1.05,k)),smoothstep(.42,.78,k));
+    o=vec4(c*ink.a,t.a*ink.a*(1.-how.x)); return;
+  }
   if(how.y>1.05){                                 // levels 5 and 6: the gold of level 4 turns violet or red
     float top=max(c.r,max(c.g,c.b))+1e-4, k=c.g/(c.r+1e-4), m=smoothstep(.25,.5,1.-c.b/top)*smoothstep(.5,.6,k)*(1.-smoothstep(1.02,1.12,k));
     c=mix(c,top*1.05*(how.y<1.15?vec3(.62,.24,1.):vec3(1.,.13,.09)),m);
@@ -123,8 +162,9 @@ void main(){
     c*=vec3(.50,.55,.64)+vec3(1.22,1.10,.92)*max(dot(n,SUN),0.)*mix(.12,1.,sun);
   }
   if(how.y>.2) c*=lit(light,sc);
+  if(part>0.) c=c*soot+t.a*ember*how.x*mix(vec3(.75,.10,.015),vec3(1.,.55,.14),ember*how.x);
   c*=ink.a; float al=t.a*ink.a;
-  o=vec4(min(c,vec3(1.5)),al*(1.-how.x));         // glow > 0 adds light instead of covering
+  o=vec4(min(c,vec3(1.5)),al*(part>0.?1.:1.-how.x));         // glow > 0 adds light instead of covering
 }`;
 
 function program(gl, vs, fs) {

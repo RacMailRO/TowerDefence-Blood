@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.25.0 (2026-12-31)
+
+- Exploziile rup vehiculele în bucăți care sar, se lovesc de pământ și rămân o vreme fierbinți. Fiecare explozie are altă formă, altă direcție și alt amestec de foc și fum
+- Epavele sunt aruncate haotic: unele se răsucesc prin aer, altele derapează, cu praf de culoarea solului, scântei și urme. Mai târziu pot exploda din nou
+- Focul și jarul au gradient, de la alb la roșu stins, și se răcesc pe parcurs
+- Ploaia de cenușă are fulgi de forme și direcții diferite, jar care se aprinde și se stinge și zone mai aprinse sau mai stinse
+
 ## 0.24.1 (2026-12-31)
 
 - Numerele afișate au cel mult 2 zecimale. Durata unei îmbunătățiri apărea nerotunjită, de exemplu 6.300000190734863 s
