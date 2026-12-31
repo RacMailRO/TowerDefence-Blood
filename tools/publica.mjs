@@ -21,11 +21,13 @@ function settings() {
   return { host, port: +port || 21, user: env.FTP_USERNAME, password: env.FTP_PASSWORD, dir, insecure: env.FTP_INSECURE === "1" };
 }
 
-/** Every file of the game with a fingerprint; the page itself goes last, so visitors never get it before its files. */
+/** Pictures and fonts first, then code, then the list of maps, the page itself last: a new map shows up only once its pictures are there. */
+const rank = n => /^(harti|art|fonts)\//.test(n) ? 0 : n === "index.html" ? 3 : n.startsWith("date/") ? 2 : 1;
+/** Every file of the game with a fingerprint, in the order they are sent. */
 function files() {
   if (!fs.existsSync(path.join(dist, "index.html"))) throw new Stop("Nu găsesc dist/index.html.");
   const all = fs.readdirSync(dist, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(dist, path.join(e.parentPath ?? e.path, e.name)).replaceAll(path.sep, "/")).filter(n => n !== "joc.html");   // an old local note
-  return all.sort((a, b) => (a === "index.html") - (b === "index.html") || a.localeCompare(b)).map(name => { const b = fs.readFileSync(path.join(dist, name)); return { name, size: b.length, hash: createHash("sha256").update(b).digest("hex").slice(0, 24) }; });
+  return all.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(name => { const b = fs.readFileSync(path.join(dist, name)); return { name, size: b.length, hash: createHash("sha256").update(b).digest("hex").slice(0, 24) }; });
 }
 
 const mb = n => (n / 1048576).toFixed(1).replace(".", ",") + " MB";
