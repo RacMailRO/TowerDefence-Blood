@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.30.0 (2026-12-31)
+
+- Strâmtoarea: cele două râuri se termină într-un port fortificat, cu cheiuri, macara și heliport, iar drumul intră printr-o poartă
+- Strâmtoarea: ceva mai mulți bani la început și inamici care se întăresc mai încet
+
 ## 0.29.0 (2026-12-31)
 
 - Baricade: se pun pe drum (tasta C), cel mult patru deodată, și au patru niveluri, de la saci și bușteni la zid fortificat
