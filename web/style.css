@@ -17,8 +17,8 @@ button:disabled { cursor: default; }
 #status, #shop, #controls, #panel, #tools {
   position: absolute; background: #15170e8c; border: .12em solid #15170e8c;
 }
-/* The bars let four fifths of the battlefield through, so what is written on them carries its own dark edge. */
-#status, #shop, #controls, #tools { background: #15170e33; text-shadow: 0 0 .08em #000, 0 0 .16em #000, 0 0 .16em #000, 0 0 .3em #000, 0 0 .5em #000, 0 0 .7em #000; }
+/* The bars let a third of the battlefield through, and what is written on them carries its own dark edge. */
+#status, #shop, #controls, #tools { background: #15170ea6; text-shadow: 0 0 .08em #000, 0 0 .16em #000, 0 0 .16em #000, 0 0 .3em #000, 0 0 .5em #000, 0 0 .7em #000; }
 :is(#status, #shop, #controls, #tools) button { text-shadow: inherit; } :is(#status, #shop, #controls, #tools) { color: #f3e8c6; }
 #shop img { filter: drop-shadow(0 0 .12em #000a); } :is(#shop, #controls, #tools) button[aria-pressed=true], #controls #next:not(:disabled) { text-shadow: none; }
 .size { display: grid; place-items: center; width: 1.9em; padding: 0; } .size:hover { background: #ffffff24; } .size svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 .1em #000) drop-shadow(0 0 .1em #000); } .mini > .size svg { rotate: 180deg; } #status-size svg { rotate: 180deg; } .mini > #status-size svg { rotate: 0deg; }

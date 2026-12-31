@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.27.1 (2026-12-31)
+
+- Fundalul barelor din joc este transparent 35%, nu 80%, ca butoanele și textul să se vadă bine pe orice hartă
+
 ## 0.27.0 (2026-12-31)
 
 - Fundalul barelor din joc (bani, arme, comenzi și butoanele de sus) lasă să se vadă 80% din hartă, iar textul are contur închis ca să rămână lizibil
