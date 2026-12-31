@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.37.0 (2026-12-31)
+
+- Setul Câmp deschis are acum șase hărți, cu lacuri, râuri trecute doar pe poduri și o bază atacată din patru părți
+- Editor de hărți: desenezi drumuri, trasee aeriene și de nave, apă și decor, alegi valurile și le joci
+- Hărțile tale se păstrează în browser și se pot descărca, copia și adăuga din fișier
+- Harta mică din stânga jos nu mai acoperă butoanele de sprijin
+
 ## 0.36.1 (2026-12-31)
 
 - Publicarea trimite întâi pozele și abia la sfârșit lista de hărți, ca o hartă nouă să nu apară pe site fără poză

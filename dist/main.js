@@ -3,6 +3,7 @@ import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
 import { createSound, S } from "./sound.js"; import { marks } from "./repere.js";
 import { createStats } from "./statistici.js"; import { darkness, daylight, lampsAt } from "./zi.js"; import { WEATHER, bearing, createStorm } from "./vreme.js";
+import { blank, download, lacks, mine, newId, SKIES, store, THEMES, tidy } from "./harti.js"; import { deckOf, levelOf, paint } from "./pictor.js"; import { createEditor } from "./editor.js";
 import { installed, offerInstall } from "./install.js";
 
 const $ = id => document.getElementById(id);
@@ -60,8 +61,9 @@ const touch = matchMedia("(pointer: coarse)").matches, small = matchMedia("(poin
 // ---- the Blood module and the data next to it ----
 const load = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; };
 const [module, DATA] = await Promise.all([load("td.wasm").then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)), load("date/joc.json").then(r => r.json())]);
-const MAPS = DATA.maps, HARD = ["Ușor", "Normal", "Greu", "Insane"], pictures = id => Object.fromEntries(["map", "canopy", "shadow", "water", "night", "thumb"].map(n => [n, `harti/${id}/${n}${touch && (n === "map" || n === "canopy") ? "-mic" : ""}.webp`]));   // phones get smaller pictures
+const MAPS = DATA.maps, HARD = ["Ușor", "Normal", "Greu", "Insane"], painted = new Map(), pictures = id => painted.get(id) ?? Object.fromEntries(["map", "canopy", "shadow", "water", "night", "thumb"].map(n => [n, `harti/${id}/${n}${touch && (n === "map" || n === "canopy") ? "-mic" : ""}.webp`]));   // phones get smaller pictures
 let BASE, tour = false;   // BASE: the level as loaded; tour: this match belongs to the campaign
+let HERE = null;   // the entry of the map that is loaded
 let game, handle, listPtr, hudPtr, soundPtr, radarPtr, smallPtr, savePtr = 0, LEVEL, current = -1, hard = 1, playedAt = 1;
 const fresh = async () => { const e = (await WebAssembly.instantiate(module, {})).exports; e.__wasm_call_ctors?.(); return e; };
 async function open() {
@@ -84,7 +86,7 @@ const floats = (p, n) => new Float32Array(game.memory.buffer, p, n);   // memory
 const view = $("view"), camera = createCamera(view), size = touch ? "-mic" : "", makeRenderer = () => createRenderer(view, { atlas: `art/atlas${size}.webp`, normals: `art/normals${size}.webp`, uv: DATA.atlas }, LIST);
 let renderer = await makeRenderer(), lost = false;
 view.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });   // phones take the graphics away from a page in the background
-view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(MAPS[current].id), [LEVEL.w, LEVEL.h], MAPS[current].weather, rigid(LEVEL)); lost = false; } catch (err) { console.error(err); location.reload(); } });
+view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(HERE.id), [LEVEL.w, LEVEL.h], HERE.weather, rigid(LEVEL)); lost = false; } catch (err) { console.error(err); location.reload(); } });
 let lab, labPtr;   // the sounds come from their own instance, so its scratch memory never touches a match
 const sound = createSound((kind, take, rate) => { const n = lab.td_synth(kind, take, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); }, (kind, rate) => { const n = lab.td_voice(kind, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); });
 lab = await fresh(); labPtr = lab.blood_alloc(SYNTH * 4, 16) >>> 0;
@@ -108,7 +110,9 @@ function record(id, m) {
   try { localStorage.setItem(KEY, JSON.stringify(results)); } catch { /* this match only */ }
   return news;
 }
-const campaign = createCampaign(MAPS.filter(m => !m.probe), results);
+const campaign = createCampaign(MAPS.slice(), results);   // before the player's own maps join the list
+const entryOf = p => ({ id: p.id, name: p.name, about: `${THEMES[p.theme]}, ${p.open ? "câmp deschis" : p.side.length ? `${p.side.length + 1} drumuri` : "un drum"}`, waves: p.waves.length, weather: SKIES[p.theme] ?? "", set: "mele", plan: p });
+MAPS.push(...mine().map(entryOf));
 const rows = (el, list) => el.replaceChildren(...list.flatMap(([a, b, hot]) => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = a; d.textContent = b; if (hot) d.className = "new"; return [t, d]; }));
 
 // ---- the match under way, kept in this browser so it can go on after the page was closed ----
@@ -120,7 +124,7 @@ function keep() {
   if (!playing || over || lost) return; const s = floats(hudPtr, HUD), wave = s[2]; if (s[4] !== 1) return; savedAt = performance.now();
   try {
     savePtr ||= game.blood_alloc(ROOM, 16) >>> 0; const n = game.td_save(handle, savePtr, ROOM); if (!n) return;
-    localStorage.setItem(SAVED, JSON.stringify({ map: MAPS[current].id, hard: playedAt, tour, free, redone, id: marks.id, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
+    localStorage.setItem(SAVED, JSON.stringify({ map: HERE.id, hard: playedAt, tour, free, redone, id: marks.id, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
   } catch (err) { console.warn("Partida nu s-a putut salva", err); }
 }
 function restore(k) { const b = new TextEncoder().encode(k.data), p = game.blood_alloc(b.length, 16) >>> 0; new Uint8Array(game.memory.buffer, p, b.length).set(b); const ok = game.td_restore(handle, p, b.length); game.blood_free(p, b.length); return !!ok; }
@@ -139,11 +143,45 @@ function offerRedo(lost) {
 $("redo-go").onclick = () => { const n = +$("redo-wave").value, data = marks.at.get(n); $("end").close(); marks.cut(n); choose(current, playedAt, tour, { data, free, redone: true, id: marks.id, from: n }); };
 
 // ---- maps ----
-$("list").append(...MAPS.map((l, i) => {
+const SETS = { drum: ["Drumuri", "Inamicii țin drumul, iar tu construiești lângă el."], deschis: ["Câmp deschis", "Nu e drum: inamicii ocolesc sau sparg ce pui, iar armele se repară pe bani."] };
+const cardOf = l => {
   const b = document.createElement("button"), img = new Image(), n = document.createElement("b"), d = document.createElement("span");
-  img.src = pictures(l.id).thumb; img.alt = ""; n.textContent = l.name; d.className = "about";
-  const r = document.createElement("span"); b.append(img, n, d, r); b.onclick = () => choose(i); return b;
-}));
+  img.src = l.plan ? l.plan.thumb || "art/icon-512.png" : pictures(l.id).thumb; img.alt = ""; n.textContent = l.name; d.className = "about";
+  const r = document.createElement("span"); b.append(img, n, d, r); b.onclick = () => choose(MAPS.indexOf(l)); return b;
+};
+let cards = MAPS.filter(l => !l.plan).map(cardOf); const BUILT = cards.length;
+for (const [set, [name, about]] of Object.entries(SETS)) { const h = document.createElement("h2"), p = document.createElement("span"); p.textContent = about; h.append(name, p); $("list").append(h, ...cards.filter((_, i) => MAPS[i].set === set)); }
+// ---- the player's own maps, made in the editor ----
+const own = document.createElement("div"); own.id = "own"; $("list").append(own);
+const keepOwn = () => store(MAPS.slice(BUILT).map(m => m.plan));
+function showOwn() {
+  const h = document.createElement("h2"), p = document.createElement("span"), make = document.createElement("button"), load_ = document.createElement("button"), top = document.createElement("div"); p.textContent = "Desenezi drumurile, apa și decorul, alegi valurile, apoi le joci. Se păstrează în acest browser."; h.append("Hărțile tale", p);
+  make.textContent = "Creează o hartă"; make.className = "make"; make.onclick = () => edit(blank()); load_.textContent = "Adaugă din fișier"; load_.className = "quiet"; load_.onclick = () => $("own-file").click(); top.className = "own-top"; top.append(make, load_);
+  cards = [...cards.slice(0, BUILT), ...MAPS.slice(BUILT).map(cardOf)];
+  own.replaceChildren(h, top, ...cards.slice(BUILT).map((card, i) => {
+    const m = MAPS[BUILT + i], box = document.createElement("div"), row = document.createElement("div"), act = (label, f) => { const b = document.createElement("button"); b.textContent = label; b.setAttribute("aria-label", `${label}: ${m.name}`); b.onclick = () => f(b); row.append(b); }; row.className = "own-do"; box.className = "own";
+    act("Editează", () => edit(m.plan)); act("Copiază", () => { MAPS.splice(MAPS.indexOf(m) + 1, 0, entryOf({ ...structuredClone(m.plan), id: newId(), name: `${m.name} 2`.slice(0, 40) })); follow(); if (!keepOwn()) alertRoom(); showOwn(); showResults(); }); act("Descarcă", () => download(m.plan));
+    act("Șterge", b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sigur?"; setTimeout(() => { delete b.dataset.sure; b.textContent = "Șterge"; }, 3000); return; } MAPS.splice(MAPS.indexOf(m), 1); painted.delete(m.id); follow(); if (LEVEL && playedId === m.id) { over = true; playing = false; current = -1; $("back").hidden = true; } keepOwn(); showOwn(); showResults(); }); box.append(card, row); return box;
+  }));
+}
+let playedId = ""; const follow = () => { if (playedId) current = MAPS.findIndex(m => m.id === playedId); }, alertRoom = () => say("Browserul nu mai are loc pentru hărți. Descarcă-le ca fișiere și șterge din ele.");
+$("own-file").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; let p = null; try { if (f.size < 3e6) p = tidy(JSON.parse(await f.text())); } catch { /* not JSON */ } if (!p) return say("Fișierul nu este o hartă făcută aici."); if (MAPS.some(m => m.id === p.id)) p.id = newId(); MAPS.push(entryOf(p)); if (!keepOwn()) alertRoom(); showOwn(); showResults(); };
+let editor = null;
+function edit(plan) {
+  editor ??= createEditor($("editor"), { enemies: ENEMIES.map(e => e.name), flies: [...AIRBORNE], swims: AFLOAT,
+    onsave(p) { let i = MAPS.findIndex(m => m.id === p.id); if (i < 0) { if (!p.main.length && !p.lakes.length) return true; MAPS.push(entryOf(p)); return keepOwn(); }
+      const bare = m => JSON.stringify({ ...m, thumb: "", name: "" }), same = bare(MAPS[i].plan) === bare(p); MAPS[i] = entryOf(p); if (same) return keepOwn();
+      painted.delete(p.id); stale = p.id; if (kept()?.map === p.id) forget(); return keepOwn(); },
+    onplay(p) { showOwn(); showResults(); choose(MAPS.findIndex(m => m.id === p.id)); }, onclose() { if (stale === playedId && playing) { over = true; playing = false; } showOwn(); menu(); } });
+  $("menu").close(); editor.open(structuredClone(plan)); 
+}
+let stale = "";   // a map that has changed since it was last loaded
+/** The level of map `i`, and for the player's own ones the pictures too. */
+async function levelAt(i) {
+  const m = MAPS[i]; if (!m.plan) return load(`date/${m.id}.json`).then(r => r.json());
+  const lack = lacks(m.plan); if (lack) throw new Error(lack); const deck = await deckOf(m.plan.theme); if (!painted.has(m.id)) { painted.clear(); painted.set(m.id, paint(m.plan, deck, touch ? 1 : 1.5)); } return levelOf(m.plan, deck, DATA);
+}
+showOwn();
 try { const h = +(localStorage.getItem("td-dificultate") ?? 1); if (h in HARD) hard = h; } catch { /* default */ }
 $("hard").append(...HARD.map((name, i) => {
   const l = document.createElement("label"), r = document.createElement("input"); r.type = "radio"; r.name = "hard"; r.checked = i === hard; l.append(r, name);
@@ -153,9 +191,9 @@ let mode = "campanie"; try { mode = localStorage.getItem("td-mod") === "liber" ?
 document.querySelectorAll("#mode input").forEach(r => { r.checked = r.value === mode; r.onchange = () => { mode = r.value; showResults(); try { localStorage.setItem("td-mod", mode); } catch { /* not saved */ } }; });
 const stars = (n, of = 3) => { const s = document.createElement("span"); s.className = "stars"; s.setAttribute("role", "img"); s.setAttribute("aria-label", `${n} din ${of} stele`); s.append("★".repeat(n), Object.assign(document.createElement("i"), { textContent: "★".repeat(of - n) })); return s; };
 async function choose(i, difficulty = hard, own = mode === "campanie", from = null) {
-  sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own;
+  sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own && !MAPS[i].plan;
   try {
-    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather, rigid(level)); BASE = level; LEVEL = level; current = i; }
+    if (current !== i || stale === MAPS[i].id) { say("Se încarcă harta…"); await new Promise(r => setTimeout(r, 30)); const level = await levelAt(i); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather, rigid(level)); BASE = level; LEVEL = level; current = i; HERE = MAPS[i]; playedId = MAPS[i].id; stale = ""; }
     sound.begin();
     LEVEL = tour ? campaign.equip(BASE) : BASE;
     await open();
@@ -171,12 +209,12 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
   MAPS.forEach((l, i) => {
-    const card = $("list").children[i], el = card.lastChild, o = results[(mode === "campanie" ? "c:" : "") + slot(l.id, hard)], open = campaign.open(i);
+    const card = cards[i], el = card.lastChild, free_ = mode !== "campanie" || !!l.plan, o = results[(!free_ ? "c:" : "") + slot(l.id, hard)], open = campaign.open(i);
     text(card.querySelector(".about"), `${l.about}. ${hard === INSANE ? `${l.waves} valuri, apoi fără sfârșit` : `${lab.td_waves(l.waves, hard)} valuri`}`);
     card.disabled = !open;
-    if (l.probe && mode === "campanie") el.textContent = "Mereu deschisă, nu dă stele";
-    else if (!open) el.textContent = `Câștigă „${MAPS[i - 1].name}” ca să se deschidă`;
-    else if (mode === "campanie") el.replaceChildren(stars(campaign.medal(l.id, hard)), ` ${HARD[hard]}, ${campaign.mapStars(l.id)} din 12 pe hartă`);
+    if (!open) el.textContent = `Câștigă „${MAPS[i - 1].name}” ca să se deschidă`;
+    else if (l.plan && lacks(l.plan)) { el.textContent = "Neterminată"; card.disabled = true; }
+    else if (!free_) el.replaceChildren(stars(campaign.medal(l.id, hard)), ` ${HARD[hard]}, ${campaign.mapStars(l.id)} din 12 pe hartă`);
     else if (!o) el.textContent = hard === INSANE ? "Nejucată. Valuri fără sfârșit" : "Nejucată";
     else if (hard === INSANE) el.replaceChildren(...(o.medal ? [disc(o.medal), " "] : []), `Ai rezistat ${o.wave} valuri, record ${count(o.score)} puncte`);
     else if (!o.wins && o.medal) el.replaceChildren(disc(o.medal), " Bronz, câștigată după reluare");
@@ -393,7 +431,7 @@ $("end").oncancel = e => e.preventDefault();
 const ARROWS = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1], a: [1, 0], d: [-1, 0], w: [0, 1], s: [0, -1] }, held = new Set();
 addEventListener("keyup", e => held.delete(e.key.toLowerCase())); addEventListener("blur", () => held.clear());
 addEventListener("keydown", e => {
-  if (!playing || over || $("menu").open || $("guide").open || $("options").open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!playing || over || $("menu").open || $("editor").open || $("guide").open || $("options").open || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = KEYS.indexOf(k);
   if (ARROWS[k] && e.target.type !== "range") { e.preventDefault(); held.add(k); return; }
   if (k === "+" || k === "=") return camera.zoomBy(1.2);
@@ -508,7 +546,7 @@ function hud() {
   }
   if (!over && state >= 2) {
     forget();
-    const won = state === 2, score = s[23], medal = redone ? (endless ? 0 : Math.min(s[24], 1)) : s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(MAPS[current].id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested || (redone && !medal) ? {} : record(id, { redone, won, score, medal, lives, time, wave: held });
+    const won = state === 2, score = s[23], medal = redone ? (endless ? 0 : Math.min(s[24], 1)) : s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(HERE.id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested || (redone && !medal) ? {} : record(id, { redone, won, score, medal, lives, time, wave: held });
     finish(won ? "Baza a rezistat" : "Baza a căzut", tested ? "Partidă de test cu bani nelimitați: nu intră la recorduri și medalii." : won && redone ? "Medalie de bronz: partida a fost reluată de la un val, deci nu intră la recorduri." : won ? (all ? "Medalie de aur: nu ai pierdut nicio viață." : `Medalie de ${MEDALS[medal][1].toLowerCase()}. Pentru ${medal === 1 ? `argint păstrează cel puțin ${LEVEL.silver} vieți` : "aur nu pierde nicio viață"}.`) : `Ai ajuns la valul ${wave} din ${waves}.`, won ? "Joacă din nou" : "Încearcă din nou");
     offerRedo(!won);
     if (endless && !tested) {
@@ -516,7 +554,7 @@ function hud() {
       text($("end-title"), held === 1 ? "Ai rezistat un val" : `Ai rezistat ${held} valuri`); text($("end-text"), `Baza a căzut în valul ${wave}.${next}`);
     }
     $("end-medal").replaceChildren(...(medal ? [disc(medal)] : []));
-    const best = results[id], gain = campaign.stars() - had, fresh = MAPS.findIndex((_, i) => !wasOpen[i] && campaign.open(i)), next = current + 1 < MAPS.length && campaign.open(current + 1) && (won || medal) ? current + 1 : -1;
+    const best = results[id], gain = campaign.stars() - had, fresh = MAPS.findIndex((_, i) => !wasOpen[i] && campaign.open(i)), next = MAPS[current + 1]?.set === HERE.set && campaign.open(current + 1) && (won || medal) ? current + 1 : -1;
     $("onward").hidden = !tour || next < 0; if (next >= 0) { text($("onward"), `Mai departe: ${MAPS[next].name}`); $("onward").onclick = () => { $("end").close(); again(next); }; if (!$("onward").hidden) $("onward").focus(); }
     $("again").classList.toggle("quiet", !$("onward").hidden);
     rows($("end-stats"), [...(gain ? [["Stele câștigate", `+${gain}`, true]] : []), ...(fresh >= 0 ? [["Hartă nouă", MAPS[fresh].name, true]] : []), ["Puncte", count(score) + (news.score ? ", record nou" : ""), news.score], ["Dificultate", HARD[playedAt]], ...(best ? [["Recordul hărții", count(best.score)]] : []), endless ? ["Cele mai multe valuri", String(best?.wave ?? held) + (news.wave ? ", record nou" : ""), news.wave] : ["Vieți rămase", `${lives} din ${LEVEL.lives}`], ["Durată", clock(time) + (news.time ? ", cel mai bun timp" : ""), news.time], ["Inamici distruși", count(kills)]]); report();
@@ -527,7 +565,7 @@ function hud() {
 const mini = $("mini"), pen = mini.getContext("2d"), INKS = ["#ffc44d", "#ff3b22", "#ff8fe0", "#ff3b22", "#ff3b2288"], WAYS = ["", "#ffa829", "#52c7ff", "#ff3329", "#33ffa0"]; let thumb, miniAt = 0;
 function smallMap() {
   box.hidden = LEVEL.w <= 2000; if (box.hidden) return; dockMini();
-  mini.width = 480; mini.height = Math.round(480 * LEVEL.h / LEVEL.w); thumb = new Image(); thumb.src = pictures(MAPS[current].id).thumb;
+  mini.width = 480; mini.height = Math.round(480 * LEVEL.h / LEVEL.w); thumb = new Image(); thumb.src = pictures(HERE.id).thumb;
 }
 /** Where it stands: the corner the player chose, or else the one that hides the least road on this map. */
 const box = $("mini-box"), CORNERS = ["dj", "sj", "ss", "ds"]; let corner = "", folded = false;
@@ -653,7 +691,7 @@ let hours = "ciclu", dark = 0, darkAt = 0; try { hours = localStorage.getItem("t
 document.querySelectorAll("#hours input").forEach(r => { r.checked = r.value === hours; r.onchange = () => { hours = r.value; try { localStorage.setItem("td-lumina", hours); } catch { /* this visit only */ } }; });
 function light() {
   const goal = darkness(floats(hudPtr, HUD)[25], hours), now = performance.now(), most = (now - darkAt) / 1500; dark = now - darkAt > 1000 ? goal : dark + Math.max(-most, Math.min(most, goal - dark)); darkAt = now;
-  return [daylight(dark, MAPS[current].weather === "ash"), lampsAt(dark)];
+  return [daylight(dark, HERE.weather === "ash"), lampsAt(dark)];
 }
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), .1); last = now;   // the first frame can be stamped before `last`

@@ -207,7 +207,7 @@ async function image(src) { const i = new Image(); i.src = src; try { await i.de
 
 /** One picture with two masks: water in red, houses (which the wind must not bend) in green. */
 async function masks(src, world, houses) {
-  const im = await image(src), c = document.createElement("canvas"), g = c.getContext("2d"), k = im.width / world[0]; c.width = im.width; c.height = im.height;
+  const im = typeof src === "string" ? await image(src) : src, c = document.createElement("canvas"), g = c.getContext("2d"), k = im.width / world[0]; c.width = im.width; c.height = im.height;
   g.drawImage(im, 0, 0); g.globalCompositeOperation = "multiply"; g.fillStyle = "#f00"; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = "lighter"; g.fillStyle = "#0f0";
   for (const r of houses) { g.setTransform(k * Math.cos(r.rot), k * Math.sin(r.rot), -k * Math.sin(r.rot), k * Math.cos(r.rot), r.x * k, r.y * k); g.fillRect(-r.w / 2 - 16, -r.h / 2 - 16, r.w + 32, r.h + 32); }
   return c;

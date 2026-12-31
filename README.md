@@ -26,9 +26,16 @@ Serverul răspunde doar pe calculatorul tău. E nevoie de un browser cu WebGL2; 
 
 - O victorie pe o hartă, la orice dificultate, o deschide pe următoarea. Pe Insane contează de la medalia de bronz în sus. Hărțile jucate deja rămân deschise.
 - O hartă deschisă se joacă oricând și separat, la „Joc liber”, cu recordurile ei și fără îmbunătățiri.
-- Bronzul aduce o stea, argintul două, aurul trei, la fiecare hartă și dificultate. În total sunt 240, pe 20 de hărți.
+- Bronzul aduce o stea, argintul două, aurul trei, la fiecare hartă și dificultate. În total sunt 312, pe 26 de hărți: 20 cu drumuri și 6 de câmp deschis, fiecare set cu prima hartă deschisă de la început.
 - În „Atelier” cheltui stelele pe șapte îmbunătățiri permanente, valabile în campanie. Le poți lua înapoi oricând.
 - Pentru teste, adresa `http://localhost:4173/?toate` deschide toate hărțile.
+
+## Editorul de hărți
+
+- În lista de hărți, la „Hărțile tale”, „Creează o hartă” deschide editorul: drumuri (cel mult cinci intrări), trasee de avioane și de nave, apă, decor, opt peisaje, trei mărimi, hartă cu drumuri sau câmp deschis.
+- Valurile se fac singure după două cursoare, numărul și dificultatea, și se pot schimba unul câte unul, cu vremea lor.
+- Hărțile stau în browser. „Descarcă” le salvează ca fișier `.harta.json`, iar „Adaugă din fișier” le aduce pe alt aparat. Se joacă la orice dificultate, cu recorduri, dar nu dau stele.
+- Piesele editorului sunt în `dist/decor/` și se fac cu `python art/decor.py <folder de lucru> dist` (Blender). Un nivel scos din editor se poate încerca și cu `node tools/bot.mjs nivel.json`.
 
 ## Pe telefon
 
