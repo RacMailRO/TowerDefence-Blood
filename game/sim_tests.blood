@@ -1083,3 +1083,15 @@ test "each upgrade makes a weapon tougher" {
     run(mut w, 3)
     assert w.towers[0].level == 1 && w.towers[0].hp == tower_hp(1) - 100.0
 }
+
+test "light ones take any way round, however long, and only the heavy ones break through" {
+    let w = meadow(0, 1)
+    for k in 1..7u64 { assert build(mut w, RADAR, 400.0, 47.0 + k.to_f32() * 84.0) == 0 }
+    for k in 0..6u64 { assert build(mut w, RADAR, 600.0, 47.0 + k.to_f32() * 84.0) == 0 }
+    survey_field(mut w)
+    let men: u64 = 0
+    let tanks: u64 = 0
+    for i in 0..w.field.breaches.len() { if w.field.breaches[i].heavy { tanks += 1 } else { men += 1 } }
+    assert men == 0 && tanks > 0
+    assert w.ways[0].path.length > 1300.0
+}

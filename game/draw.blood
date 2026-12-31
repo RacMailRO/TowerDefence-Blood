@@ -305,6 +305,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     for i in 0..w.planes.len() { p.model(mut out, S_CRAFT + 2, w.planes[i].x, w.planes[i].y, 190.0, w.planes[i].angle, 90.0, Ink { r: 0.42, g: 0.45, b: 0.4, a: 1.0 }) }
     for i in 0..w.rays.len() { ray(mut p, mut out, w.rays[i], w.time) }
     wall_bars(mut p, mut out, w)
+    breaches(mut p, mut out, w)
     bonds(mut p, mut out, w)
     entrance(mut p, mut out, w)
     for i in 0..w.enemies.len() {
@@ -396,6 +397,23 @@ fn route(mut p: Pen, mut out: [f32], w: World, air: bool) {
             p.put(mut out, S_ARROW, q.x + drop, q.y + drop, size, size, rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: (if air { 0.3 } else { 0.5 }) * fade * dim }, 0.0, PLAIN)
             p.put(mut out, S_ARROW, q.x, q.y, size, size, rot, way_ink(what, 0.92 * fade * dim), 0.0, PLAIN)
         }
+    }
+}
+
+/// Red rings around what the marchers of the coming wave mean to break through on an open map.
+fn breaches(mut p: Pen, mut out: [f32], w: World) {
+    let strong = mark_strength(w)
+    if !w.level.open || strong <= 0.01 { return }
+    let using = shown_ways(w)
+    let armed = w.scout
+    let plan = wave_plan(w, upcoming(w))
+    for g in 0..plan.len() { if is_heavy(plan[g].kind) { armed = true } }
+    let beat = 0.5 + 0.5 * std.f32.sin(w.time * 5.0)
+    for i in 0..w.field.breaches.len() {
+        let b = w.field.breaches[i]
+        if using[b.route] == IDLE || (b.heavy && !armed) { continue }
+        p.put(mut out, S_GLOW, b.x, b.y, 210.0, 210.0, 0.0, Ink { r: 1.0, g: 0.1, b: 0.05, a: (0.3 + 0.2 * beat) * strong }, 0.5, PLAIN)
+        p.put(mut out, S_RING, b.x, b.y, 118.0 + 12.0 * beat, 118.0 + 12.0 * beat, 0.0, Ink { r: 1.0, g: 0.2, b: 0.12, a: 0.95 * strong }, 0.0, PLAIN)
     }
 }
 

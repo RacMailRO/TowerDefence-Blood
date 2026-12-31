@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.34.0 (2026-12-31)
+
+- Pe câmpul deschis soldații și vehiculele ușoare ocolesc mereu, cât există o trecere. Doar tancurile, transportoarele și boșii mai sparg când ocolul e prea lung
+- Un cerc roșu arată arma sau baricada pe care vor s-o spargă
+
 ## 0.33.0 (2026-12-31)
 
 - Hartă de probă nouă, „Câmp deschis”, fără drum: inamicii de pe sol își caută singuri calea și ocolesc armele
