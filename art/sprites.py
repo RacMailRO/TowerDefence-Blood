@@ -20,29 +20,69 @@ M = dict(
     gas=paint("gas", (.16, .34, .05), .45, .2, .5), toxic=paint("toxic", (.35, 1, .08), emit=2),
     canvas=paint("canvas", (.30, .27, .15), .95, 0, 0, scale=6), skin=paint("skin", (.5, .3, .2), .8, 0, 0))
 
+def camo(m, *tones, scale=.55):
+    """Turns the grime of a painted material into blotches of several tones."""
+    r = next(n for n in m.node_tree.nodes if n.type == "VALTORGB"); t = r.inputs[0].links[0].from_node; t.inputs["Scale"].default_value = scale; t.inputs["Detail"].default_value = 3; e = r.color_ramp; e.interpolation = "CONSTANT"
+    while len(e.elements) < len(tones): e.elements.new(.5)
+    for i, c in enumerate(tones): e.elements[i].position = 0 if i == 0 else .40 + .28 * i / len(tones); e.elements[i].color = (*c, 1)
+camo(M["enemy"], (.125, .15, .06), (.20, .235, .10), (.30, .265, .155)); camo(M["enemy2"], (.085, .10, .048), (.15, .17, .085), (.21, .19, .115))
+FANCY = set()   # paints whose large plates get seams, a raised panel and bolts
+_box = kit.box
+def box(x, y, z, sx, sy, sz, mat, rot=0, bevel=0.04, tilt=0):
+    o = _box(x, y, z, sx, sy, sz, mat, rot, bevel, tilt)
+    if mat.name.split(".")[0] in FANCY and not tilt and sx > .95 and sy > .75:
+        t = z + sz; c, q = math.cos(rot), math.sin(rot); _box(x, y, t - .03, sx * .80, sy * .74, .045, M["dark"], rot, 0); _box(x, y, t - .03, sx * .80 - .11, sy * .74 - .11, .07, mat, rot, .02)
+        if sx > 1.8: _box(x + c * sx * .12, y + q * sx * .12, t - .02, .07, sy * .70, .062, M["dark"], rot, 0)
+        for u in (-1, 1):
+            for v in (-1, 1): a, b = u * (sx / 2 - .17), v * (sy / 2 - .15); cyl(x + a * c - b * q, y + a * q + b * c, t - .02, .065, .07, M["steel"], 6, 0)
+    return o
+FANCY |= {"enemy", "enemy2", "white", "sand", "rust", "olive", "camo", "orange", "ice", "copperpaint", "canvas"}
+
 # ---- turrets (unit = metre-ish, sprite window 10 wide) ----
 # The silhouette tells the kind; the paint and the glowing trim tell the level: own colour, green, blue, gold.
-RANK = [None, (.08, .30, .07), (.035, .13, .42), (.60, .36, .035)]
+RANK = [None, (.075, .20, .06), (.04, .115, .29), (.46, .285, .045)]   # muted, so that plates and bolts show; the glowing trim is what shines
 GLOW = [None, (.25, 1, .18), (.12, .45, 1), (1, .62, .08)]
-BODY = [None] + [paint(f"body{i}", RANK[i], .4, .25 + .15 * i, .7, dirt=.35) for i in (1, 2, 3)]
+BODY = [None] + [paint(f"body{i}", RANK[i], .4, .25 + .15 * i, .7, dirt=.35) for i in (1, 2, 3)]; FANCY |= {"body1", "body2", "body3"}
 TRIM = [M["steel"]] + [paint(f"trim{i}", GLOW[i], emit=.85) for i in (1, 2, 3)]
 def body(lv, own): return BODY[lv] or M[own]
 
-def base(lv):
-    cyl(0, 0, 0, 4.3, .5, M["conc"], 12, .12)
-    cyl(0, 0, .5, 3.6, .35, M["dark"], 48, .08)
-    torus(0, 0, .87, 3.1, .16, TRIM[lv])
-    for i in range(12):
-        a = i * math.tau / 12 + .13
-        cyl(math.cos(a) * 3.85, math.sin(a) * 3.85, .5, .17, .22, M["steel"], 6, .03)
-    for i in range(6):
-        a = i * math.tau / 6; c, q = math.cos(a), math.sin(a)
-        if lv == 0: box(c * 3.35, q * 3.35, .85, .9, .5, .12, M["hazard"], a, .03)
-        else:   # armour blocks, more and bigger with each level
-            box(c * 3.75, q * 3.75, .5, 1.0, 1.0 + .35 * lv, .5 + .15 * lv, BODY[lv], a, .1)
-            if lv >= 2: box(c * 3.75, q * 3.75, 1.0 + .15 * lv, .3, .7 + .2 * lv, .05, TRIM[lv], a, 0)
-            if lv == 3: a2 = a + math.tau / 12; cyl(math.cos(a2) * 3.85, math.sin(a2) * 3.85, .5, .5, 1.1, M["gun"], 8, .06, .12)
-    cyl(0, 0, .85, 2.3, .3, M["steel"], 48, .06)
+def wedge(a, r0, r1, w0, w1, z, h, m):
+    """A slab between two radii, w0 wide inside and w1 outside, turned by a."""
+    bm = bmesh.new(); f = [bm.verts.new((r, v, zz)) for zz in (0, h) for r, v in ((r0, -w0 / 2), (r1, -w1 / 2), (r1, w1 / 2), (r0, w0 / 2))]
+    for q in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)): bm.faces.new([f[i] for i in q])
+    return kit._add(bm, m, (0, 0, z), Euler((0, 0, a)).to_quaternion(), .07)
+def base(lv, br=0):
+    """The platform. From level 3 on its outline tells the direction: 1 = a star of armour blades, 2 = a square fort, 3 = three round pods. Level 4 stands for the two highest."""
+    c3 = min(lv, 3); P, G = BODY[c3], TRIM[c3]; top = lv >= 4
+    cyl(0, 0, 0, 4.3 if br == 0 else 4.0, .5, M["conc"], 12, .12); cyl(0, 0, .5, 3.6, .35, M["dark"], 48, .08); torus(0, 0, .87, 3.1, .16 if br == 0 else .12, G); cyl(0, 0, .85, 2.3, .3, M["steel"], 48, .06)
+    for i in range(24): a = i * math.tau / 24; box(math.cos(a) * 2.72, math.sin(a) * 2.72, .84, .34, .08, .05, M["steel"], a, 0)   # a tread plate around the turntable
+    if br == 0:
+        for i in range(12): a = i * math.tau / 12 + .13; cyl(math.cos(a) * 3.85, math.sin(a) * 3.85, .5, .17, .22, M["steel"], 6, .03)
+        for i in range(6):
+            a = i * math.tau / 6; c, q = math.cos(a), math.sin(a)
+            if lv == 0: box(c * 3.35, q * 3.35, .85, .9, .5, .12, M["hazard"], a, .03)
+            else: box(c * 3.75, q * 3.75, .5, 1.0, 1.35, .65, M["steel"], a, .1); box(c * 3.72, q * 3.72, 1.1, .7, 1.0, .12, P, a, .04); box(c * 4.0, q * 4.0, 1.2, .14, .7, .05, G, a, 0)
+        return
+    if br == 1:
+        n = 8
+        for i in range(n):
+            a = (i + .5) * math.tau / n; wedge(a, 3.05, 4.95, 1.75, .28, .4, .75 + .1 * c3, M["steel"]); wedge(a, 3.3, 4.55, 1.05, .30, 1.1 + .1 * c3, .14, P); wedge(a, 3.45, 4.2, .2, .1, 1.22 + .1 * c3, .08, G)
+            if lv >= 3: b = i * math.tau / n; cyl(math.cos(b) * 3.85, math.sin(b) * 3.85, .5, .26, .7, M["gun"], 8, .05, .1)
+            if top: b = i * math.tau / n; wedge(b, 3.5, 4.6, .5, .12, .5, 1.0, P); cyl(math.cos(b) * 4.0, math.sin(b) * 4.0, 1.45, .13, .16, G, 10, 0)
+    elif br == 2:
+        for i in range(4):
+            a = i * math.tau / 4 + math.tau / 8; c, q = math.cos(a), math.sin(a); box(c * 4.0, q * 4.0, .1, 2.0, 2.9, 1.1 + .1 * c3, M["conc"], a, .3); box(c * 3.95, q * 3.95, 1.1 + .1 * c3, 1.35, 2.1, .22, P, a, .08); box(c * 4.45, q * 4.45, 1.3 + .1 * c3, .16, 1.5, .08, G, a, 0)
+            a = i * math.tau / 4; c, q = math.cos(a), math.sin(a); box(c * 3.75, q * 3.75, .4, .9, 2.0, .8, M["steel"], a, .12)
+            for v in (-.55, 0, .55): cyl(c * 3.8 - q * v, q * 3.8 + c * v, 1.2, .15, .14, M["dark"], 6, .02)
+            if lv >= 3: box(c * 4.15, q * 4.15, 1.0, .5, 1.2, .5, P, a, .1)
+            if top: box(c * 4.3, q * 4.3, 1.45, .14, .9, .08, G, a, 0); a += math.tau / 8; cyl(math.cos(a) * 3.7, math.sin(a) * 3.7, 1.6, .42, .5, M["gun"], 12, .06); cyl(math.cos(a) * 3.7, math.sin(a) * 3.7, 2.1, .2, .1, G, 12, 0)
+    else:
+        for i in range(3):
+            a = i * math.tau / 3 + math.pi / 2; c, q = math.cos(a), math.sin(a); cyl(c * 3.45, q * 3.45, .1, 1.45, 1.2, M["steel"], 32, .15); cyl(c * 3.5, q * 3.5, 1.3, 1.05, .25, P, 32, .08); cyl(c * 3.5, q * 3.5, 1.55, .52 + .06 * c3, .16, G, 24, .03); torus(c * 3.5, q * 3.5, 1.5, .82, .06, M["dark"], 32, 6)
+            for k in range(-2, 3): b = a + math.tau / 6 + k * .17; box(math.cos(b) * 3.85, math.sin(b) * 3.85, .5, .55, .34, .55 + .1 * (k % 2), M["dark"], b, .05)
+            for r_ in (3.98, 4.16) if lv >= 3 else (4.0,):
+                for k in range(7): b0, b1 = a + .45 + k * .17, a + .45 + (k + 1) * .17; rod((math.cos(b0) * r_, math.sin(b0) * r_, 1.05), (math.cos(b1) * r_, math.sin(b1) * r_, 1.05), .08, M["copper"], 8)
+            if top: b = a + math.tau / 6; cyl(math.cos(b) * 4.05, math.sin(b) * 4.05, .5, .6, 1.0, P, 24, .08); cyl(math.cos(b) * 4.05, math.sin(b) * 4.05, 1.5, .3, .12, G, 16, .02)
 
 def stripes(lv, x, y, L):   # glowing marks in the level's colour on both sides
     for s in (-1, 1): box(x, s * y, 2.62, L, .13, .08, TRIM[lv] if lv else M["hazard"], 0, 0)
@@ -194,7 +234,9 @@ def buggy():
     for y in (-.4, .4): rod((-2.3, y, 1.55), (-1.0, y, 1.55), .17, M["enemy2"])
     rod((-.7, 0, 1.9), (1.2, 0, 2.0), .07, M["gun"]); box(-.7, 0, 1.6, .5, .35, .35, M["dark"], 0, .04)
     for y in (-.6, .6): cyl(2.5, y, .85, .16, .15, M["brass"], 12, 0)
-    box(1.7, 0, 1.36, .5, .5, .02, M["red"], .78, 0)
+    box(1.7, 0, 1.44, .5, .5, .03, M["red"], .78, 0)
+    for y in (-.92, .92): rod((-.75, y, 1.1), (-.75, y, 2.0), .06, M["gun"], 8); rod((.65, y, 1.3), (-.75, y, 2.0), .06, M["gun"], 8)
+    rod((-.75, -.92, 2.0), (-.75, .92, 2.0), .07, M["gun"], 8); rod((2.62, -.8, .9), (2.62, .8, .9), .1, M["steel"], 10); box(-2.62, .35, .95, .3, .6, .6, M["rust"], 0, .06); rod((-2.65, -.45, 1.25), (-2.45, -.45, 1.25), .42, M["tyre"], 18); rod((-2.2, .8, 1.4), (-3.0, .95, 2.9), .03, M["gun"], 6)
 
 def tank():
     for s in (-1, 1):
@@ -208,16 +250,61 @@ def tank():
     cyl(.1, 0, 1.5, 1.45, .85, M["enemy"], 10, .22, 1.15); box(-1.1, 0, 1.6, 1.0, 1.7, .6, M["enemy2"], 0, .12)
     rod((1.1, 0, 1.95), (4.6, 0, 1.95), .17, M["enemy2"]); rod((4.1, 0, 1.95), (4.6, 0, 1.95), .27, M["dark"]); rod((1.0, 0, 1.95), (2.0, 0, 1.95), .3, M["enemy"])
     cyl(-.2, .45, 2.35, .36, .16, M["enemy2"], 18, .04); cyl(-.2, -.45, 2.35, .3, .12, M["dark"], 18, .04)
-    rod((-.2, .45, 2.65), (.9, .55, 2.7), .06, M["gun"]); box(-1.1, 0, 2.22, .55, .55, .02, M["red"], .78, 0)
+    rod((-.2, .45, 2.65), (.9, .55, 2.7), .06, M["gun"]); box(-1.1, 0, 2.28, .55, .55, .03, M["red"], .78, 0)
+    for s in (-1, 1):   # tool boxes, tow cable, smoke launchers, bricks of extra armour
+        for k in range(5): box(.55 + math.cos(s * (.35 + k * .32)) * 1.28, math.sin(s * (.35 + k * .32)) * 1.28, 1.85, .34, .34, .3, M["enemy2"], s * (.35 + k * .32), .05)
+        for k in range(3): rod((.9 - k * .02, s * (1.05 + k * .2), 1.75), (1.35 - k * .1, s * (1.2 + k * .22), 1.95), .08, M["gun"], 8)
+        rod((-3.1, s * 1.05, 1.58), (1.6, s * 1.12, 1.58), .06, M["rust"], 8); rod((3.15, s * .85, 1.35), (3.3, s * .85, 1.35), .15, M["brass"], 12); box(-3.25, s * .7, .9, .4, .9, .6, M["canvas"], 0, .08)
+    rod((-3.35, -.75, 1.5), (-3.35, .75, 1.5), .2, M["enemy2"], 14); rod((-1.4, -.6, 2.2), (-2.2, -.9, 3.6), .03, M["gun"], 6)
 
-def soldier(f):
-    p = math.sin(f / 6 * math.tau)
+def soldier(f, job=0):
+    """A man on foot. job: 0 = rifle, 1 = steel shield, 2 = medic, 3 = rocket launcher, 4 = heavy armour."""
+    p = math.sin(f / 6 * math.tau); suit, dark = M["enemy"], M["enemy2"]
     for s in (-1, 1):
-        x = p * s * .5; rod((0, s * .16, .9), (x, s * .18, .1), .14, M["enemy2"], 10); box(x + .1, s * .18, 0, .42, .2, .16, M["dark"], 0, .04)
-    ball(0, 0, 1.25, .36, M["enemy"], .8, 1.15, 1.1); box(-.34, 0, 1.0, .3, .52, .6, M["canvas"], 0, .08)
-    for s in (-1, 1): rod((0, s * .4, 1.5), (.48, s * .16, 1.3), .1, M["enemy"], 10); ball(.5, s * .15, 1.3, .09, M["skin"])
-    ball(.05, 0, 1.85, .25, M["enemy2"]); ball(.13, 0, 1.76, .19, M["skin"])
-    rod((.1, -.16, 1.32), (1.15, .06, 1.32), .055, M["gun"], 8)
+        x = p * s * .5; rod((0, s * .17, .95), (x * .6, s * .19, .5), .17, dark, 10); rod((x * .6, s * .19, .5), (x, s * .19, .1), .14, dark, 10); box(x + .1, s * .19, 0, .46, .22, .18, M["dark"], 0, .05); ball(x * .6 + .06, s * .19, .52, .12, M["canvas"])
+    ball(0, 0, 1.25, .38, suit, .8, 1.15, 1.1); _box(.02, 0, 1.12, .42, .62, .42, M["canvas"], 0, .1)   # vest
+    for v in (-.2, 0, .2): _box(.25, v, 1.12, .14, .15, .24, dark, 0, .03)
+    for s in (-1, 1): ball(0, s * .42, 1.5, .17, dark)
+    if job == 2:
+        _box(-.36, 0, 1.0, .36, .66, .72, M["white"], 0, .08); cross(-.36, 0, 1.73, .25, paint_green)
+    else: _box(-.36, 0, 1.0, .3, .56, .62, M["canvas"], 0, .08); rod((-.38, -.3, 1.68), (-.38, .3, 1.68), .1, dark, 10)
+    ball(.05, 0, 1.85, .25, dark); torus(.06, 0, 1.80, .235, .045, dark, 24, 6); ball(.15, 0, 1.76, .18, M["skin"]); _box(.2, 0, 1.86, .07, .26, .08, M["glass"], 0, .02)
+    if job == 4:   # steel from helmet to shins and a heavy machine gun
+        _box(.12, 0, 1.0, .52, .74, .62, M["steel"], 0, .12); _box(.40, 0, 1.12, .06, .40, .34, M["dark"], 0, .02); _box(-.40, 0, 1.0, .40, .68, .80, M["dark"], 0, .08); _box(-.40, 0, 1.80, .24, .44, .05, M["hazard"], 0, 0)
+        for s in (-1, 1): ball(-.02, s * .52, 1.55, .27, M["chrome"], 1.25, 1, .8); _box(-.02, s * .53, 1.76, .32, .10, .04, M["red"], 0, 0); _box(p * s * .4 + .1, s * .19, .3, .16, .26, .42, M["steel"], 0, .04)
+        ball(.06, 0, 1.92, .30, M["enemy"], 1.05, 1, .95); _box(.29, 0, 1.90, .10, .34, .10, M["glass"], 0, .02); _box(-.02, 0, 2.18, .40, .07, .06, M["dark"], 0, .02)
+        for s in (-1, 1): rod((0, s * .46, 1.45), (.55, s * .12 - .1, 1.25), .12, M["steel"], 10); ball(.56, s * .1 - .1, 1.25, .10, M["dark"])
+        rod((.1, -.12, 1.32), (1.12, -.02, 1.32), .10, M["gun"], 12); rod((1.06, -.02, 1.32), (1.24, 0, 1.32), .14, M["dark"], 12); _box(.35, -.12, 1.15, .55, .24, .28, M["dark"], 0, .03); _box(.4, .16, 1.1, .3, .26, .28, M["olive"], 0, .03)
+    elif job == 1:   # hides behind a plate as wide as he is
+        for s in (-1, 1): rod((0, s * .42, 1.5), (.5, s * .25, 1.35), .1, suit, 10)
+        o = _box(.68, 0, .2, .13, 1.30, 1.75, M["steel"], 0, .05); _box(.76, 0, 1.45, .06, .5, .2, M["glass"], 0, .02); _box(.70, 0, 1.93, .10, 1.1, .06, M["hazard"], 0, 0); rod((.55, .42, 1.55), (1.15, .42, 1.55), .05, M["gun"], 8)
+        for v in (-.5, .5): _box(.60, v, .3, .16, .16, 1.55, M["dark"], 0, .03)
+    elif job == 3:
+        for s in (-1, 1): rod((0, s * .42, 1.5), (.42, s * .12 - .2, 1.6), .1, suit, 10); ball(.44, s * .1 - .2, 1.62, .09, M["skin"])
+        rod((-.85, -.3, 1.85), (.95, -.3, 1.85), .13, M["olive"], 14); rod((-.95, -.3, 1.85), (-.80, -.3, 1.85), .19, M["dark"], 14); cone((.95, -.3, 1.85), (1.38, -.3, 1.85), .19, M["red"]); _box(.2, -.44, 1.92, .22, .08, .14, M["dark"], 0, .02)
+    else:
+        for s in (-1, 1): rod((0, s * .42, 1.5), (.48, s * .16, 1.3), .1, suit, 10); ball(.5, s * .15, 1.3, .09, M["skin"])
+        if job == 0: rod((.1, -.16, 1.32), (1.15, .06, 1.32), .055, M["gun"], 8); _box(.42, -.08, 1.2, .1, .1, .22, M["dark"], .2, .02); rod((-.1, -.2, 1.32), (.12, -.15, 1.32), .08, M["wood"] if "wood" in M else M["rust"], 8)
+        else: _box(.62, 0, 1.05, .3, .42, .26, M["white"], 0, .05); cross(.62, 0, 1.32, .13, paint_green)
+def rider(x, y, z, lean=.35, gun=False):
+    suit, dark = M["enemy"], M["enemy2"]
+    for s in (-1, 1): rod((x - .1, y + s * .2, z), (x + .45, y + s * .34, z - .15), .16, dark, 10); rod((x + .45, y + s * .34, z - .15), (x + .25, y + s * .36, z - .6), .13, dark, 10)
+    ball(x + .05, y, z + .35, .36, suit, 1.15, 1.05, 1); _box(x - .2, y, z + .2, .34, .52, .5, M["canvas"], .1, .08)
+    for s in (-1, 1): ball(x + .12, y + s * .36, z + .5, .15, dark); rod((x + .12, y + s * .38, z + .5), (x + .72, y + s * .42, z + .3), .1, suit, 10); ball(x + .74, y + s * .42, z + .3, .1, M["dark"])
+    _box(x + .1, y, z + .12, .5, .60, .44, M["steel"], 0, .1)
+    for s in (-1, 1): ball(x + .08, y + s * .40, z + .56, .21, M["steel"], 1.2, 1, .8)   # plates over chest and shoulders
+    ball(x + lean, y, z + .8, .26, dark, 1.1, 1, 1); _box(x + lean + .16, y, z + .8, .13, .34, .14, M["glass"], 0, .03); _box(x + lean - .02, y, z + 1.04, .3, .07, .04, M["red"], 0, 0)
+def bike(y=0):
+    for x in (-1.25, 1.25): wheel(x, y, .62, .26); _box(x, y, 1.18, .85, .34, .07, M["enemy"], 0, .03)
+    _box(-.1, y, .5, 1.5, .42, .55, M["gun"], 0, .08); ball(.35, y, 1.2, .42, M["enemy"], 1.35, .72, .6); _box(-.55, y, 1.15, 1.05, .42, .16, M["dark"], 0, .07)
+    for s in (-1, 1):
+        rod((1.25, y + s * .2, .65), (.88, y + s * .2, 1.45), .06, M["chrome"], 8); rod((.86, y, 1.5), (.72, y + s * .55, 1.5), .06, M["gun"], 8); rod((-.2, y + s * .3, .5), (-1.75, y + s * .32, .62), .09, M["chrome"], 10); _box(-1.15, y + s * .42, .85, .75, .3, .5, M["canvas"], 0, .08); rod((0, y + s * .2, .75), (0, y + s * .52, .75), .16, M["steel"], 12)
+    rod((1.2, y, 1.42), (1.42, y, 1.42), .2, M["brass"], 14); rod((1.42, y, 1.42), (1.44, y, 1.42), .16, M["white"], 14); _box(-1.62, y, 1.25, .1, .3, .12, M["red"], 0, .02)
+def moto(): bike(); rider(-.35, 0, 1.35)
+def sidecar():   # a gunner rides beside the driver
+    bike(.55); rider(-.35, .55, 1.35); wheel(-.35, -1.45, .55, .24); _box(-.35, -1.45, 1.05, .8, .32, .07, M["enemy"], 0, .03); rod((-.3, .3, .6), (-.3, -1.4, .6), .08, M["gun"], 8); rod((.7, .3, .7), (.6, -.6, .7), .07, M["gun"], 8)
+    ball(.35, -.72, .85, .62, M["enemy"], 1.7, .82, .75); _box(-.35, -.72, .5, 1.5, .98, .7, M["enemy"], 0, .2); _box(-.3, -.72, 1.18, .85, .66, .06, M["dark"], 0, .04); _box(-1.2, -.72, .8, .4, .8, .5, M["canvas"], 0, .08)
+    ball(-.3, -.72, 1.45, .32, M["enemy2"]); ball(-.2, -.72, 1.85, .25, M["enemy2"]); _box(-.05, -.72, 1.85, .1, .3, .12, M["glass"], 0, .02); rod((.1, -.72, 1.62), (1.75, -.72, 1.6), .075, M["gun"], 10); _box(.35, -.72, 1.45, .5, .24, .26, M["dark"], 0, .04); _box(.3, -.98, 1.4, .3, .24, .22, M["olive"], 0, .03)
 
 def cross(x, y, z, r, m):
     box(x, y, z, r * 2, r * .62, .04, m, 0, 0); box(x, y, z + .01, r * .62, r * 2, .04, m, 0, 0)
@@ -532,10 +619,15 @@ VARIANTS = [(0, 0), (1, 0), (2, 1), (3, 1), (2, 2), (3, 2), (2, 3), (3, 3)]   # 
 for i in range(4): JOBS[f"base{i}"] = (10, 256, lambda i=i: base(i))
 for k in KINDS:
     for v, (lv, br) in enumerate(VARIANTS): JOBS[f"{k}{v}"] = (10.4, 256, lambda k=k, lv=lv, br=br: THIRD[k](lv) if br == 3 and k in THIRD else globals()[k](lv, br))
+for lv in (2, 3, 4):
+    for br in (1, 2, 3): JOBS[f"base{lv}b{br}"] = (10.8, 256, lambda lv=lv, br=br: base(lv, br))
 JOBS["buggy"] = (6, 192, buggy); JOBS["tank"] = (10, 256, tank)
 for k, win, px, f in (("heli", 10.4, 288, heli), ("repair", 8.4, 240, repair), ("guard", 8.2, 240, guard), ("mastodon", 14.4, 448, mastodon), ("bastion", 14, 448, bastion), ("gunship", 16.5, 560, gunship), ("drone", 6.2, 160, drone), ("jammer", 8.4, 240, jammer), ("carrier", 8.2, 240, carrier), ("ghost", 8.8, 240, ghost), ("speedboat", 8.0, 208, speedboat), ("submarine", 13.4, 288, submarine), ("destroyer", 16.4, 400, destroyer), ("flattop", 24.4, 640, flattop)): JOBS[k] = (win, px, f)
 for i in range(3): JOBS[f"craft{i}"] = (5.6, 128, lambda i=i: craft(i))
 for f in range(6): JOBS[f"soldier{f}"] = (2.8, 80, lambda f=f: soldier(f))
+for n, j in (("shieldman", 1), ("medic", 2), ("launcher", 3), ("armored", 4)):
+    for f in range(6): JOBS[f"{n}{f}"] = (2.9, 80, lambda f=f, j=j: soldier(f, j))
+JOBS["moto"] = (4.6, 128, moto); JOBS["sidecar"] = (4.6, 128, sidecar)
 setup(48)
 world((.75, .82, 1), .75)
 NM = normal_material()

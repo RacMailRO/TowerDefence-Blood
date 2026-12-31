@@ -32,7 +32,7 @@ late = ["heli", "repair", "guard", "mastodon", "bastion", "gunship"]; load = lam
 x, y, r = grid(288); a = np.arctan2(y, x); blade = np.zeros_like(r)
 for q in range(4): d = (a - q * np.pi / 2 + np.pi) % (2 * np.pi) - np.pi; blade = np.maximum(blade, np.where(d < 0, np.exp(d / .3) * .5, 0) + (np.abs(d) * r < .035) * 1.0)   # each blade drags a blur behind it
 rotor = img(1, np.clip(blade * (r > .05) + .13, 0, 1) * (1 - ss(.94, .98, r)))
-ES = load(extra); newer = ["drone", "jammer", "carrier", "ghost"]; heads = [f"flak{v}" for v in range(6)] + [f"{k}{v}" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak") for v in (6, 7)] + [f"{k}{v}" for k in ("radar", "rail", "generator", "miner", "hangar") for v in range(8)] + [f"craft{i}" for i in range(3)]; navy = ["speedboat", "submarine", "destroyer", "flattop"]; allv = S + fx + ES + [arrow] + load(late) + [rotor] + load(newer + heads + navy); bumps = dict(enumerate(NR[:len(S)])) | {len(S) + len(fx) + i: n for i, n in enumerate(NR[len(S):])} | {len(S) + len(fx) + len(ES) + 1 + i: n for i, n in enumerate(load(late, "_n"))} | {len(S) + len(fx) + len(ES) + 2 + len(late) + i: n for i, n in enumerate(load(newer + heads + navy, "_n"))}
+ES = load(extra); newer = ["drone", "jammer", "carrier", "ghost"]; heads = [f"flak{v}" for v in range(6)] + [f"{k}{v}" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak") for v in (6, 7)] + [f"{k}{v}" for k in ("radar", "rail", "generator", "miner", "hangar") for v in range(8)] + [f"craft{i}" for i in range(3)]; navy = ["speedboat", "submarine", "destroyer", "flattop"]; ways3 = [f"base{l}b{b}" for l in (2, 3, 4) for b in (1, 2, 3)]; squad = [f"{n}{f}" for n in ("shieldman", "medic", "launcher") for f in range(6)]; motos = ["moto", "sidecar"]; last = navy + ways3 + squad + motos + [f"armored{f}" for f in range(6)]; allv = S + fx + ES + [arrow] + load(late) + [rotor] + load(newer + heads + last); bumps = dict(enumerate(NR[:len(S)])) | {len(S) + len(fx) + i: n for i, n in enumerate(NR[len(S):])} | {len(S) + len(fx) + len(ES) + 1 + i: n for i, n in enumerate(load(late, "_n"))} | {len(S) + len(fx) + len(ES) + 2 + len(late) + i: n for i, n in enumerate(load(newer + heads + last, "_n"))}
 W, H, PAD = 4096, 4096, 8; col = Image.new("RGBA", (W, H)); nor = Image.new("RGB", (W, H), (128, 128, 255)); uv = [None] * len(allv)
 x = y = rowh = 0
 for i in sorted(range(len(allv)), key=lambda i: -allv[i].height):
@@ -57,10 +57,10 @@ def dye(im, n):
     m = (ss(.25, .5, 1 - b / top) * ss(.5, .6, k) * (1 - ss(1.02, 1.12, k)))[..., None]; a[..., :3] = a[..., :3] * (1 - m) + top[..., None] * np.array(DYE[n]) * 1.05 * m; return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
 for n in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail", "generator", "miner", "hangar"):   # every variant, for the guide
     for v in range(14):
-        m = v if v < 8 else 3 + (v - 8) // 2 * 2; b = Image.open(f"{SP}/base{m if m < 2 else 2 + m % 2}.png").convert("RGBA"); t = Image.open(f"{SP}/{n}{m}.png").convert("RGBA").rotate(90, 3); b.alpha_composite(t)
+        m = v if v < 8 else 3 + (v - 8) // 2 * 2; b = Image.open(f"{SP}/base{m if m < 2 else 4 if v >= 8 else 2 + m % 2}{chr(98) + str(m // 2) if m > 1 else str()}.png").convert("RGBA"); t = Image.open(f"{SP}/{n}{m}.png").convert("RGBA").rotate(90, 3); b = b.resize((274, 274), 1).crop((9, 9, 265, 265)) if m > 1 else b; b.alpha_composite(t)
         if v >= 8: b = dye(b, 1 + v % 2)
         b.crop((8, 8, 248, 248)).resize((144, 144), 1).save(f"{OUT}/arma-{n}{v}.webp", quality=88)
-for k, n in enumerate(["soldier0", "buggy", "tank"] + late + newer + navy):   # pictures for the list of what the next wave brings
+for k, n in enumerate(["soldier0", "buggy", "tank"] + late + newer + navy + ["shieldman0", "medic0", "launcher0"] + motos + ["armored0"]):   # pictures for the list of what the next wave brings
     b = load([n])[0]
     if n in ("heli", "gunship", "drone"):
         for hx, hy, d in ([(.5 + .9 / 10.4, .5, 88 / 104)] if n == "heli" else [(.5 + .25 * a_, .5 + .25 * b_, .4) for a_ in (-1, 1) for b_ in (-1, 1)] if n == "drone" else [(.5 + .6 / 16.5, .5 + s * 4.27 / 16.5, 96 / 220) for s in (-1, 1)]):

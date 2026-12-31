@@ -2,6 +2,14 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.28.0 (2026-12-31)
+
+- Cinci feluri noi de luptători pe jos și pe roți: scutieri, sanitari, lansatori de rachete, soldați în armură grea și motocicliști, mai rari, cu și fără ataș
+- Sanitarii îi vindecă pe cei din jur, lansatorii scot din luptă pentru o clipă cea mai apropiată turelă, iar din ataș scapă un soldat pe jos
+- De la nivelul 3, fiecare direcție a unei arme are altă platformă: stea cu lame, fort pătrat sau trei rezervoare
+- Modele mai detaliate pentru arme și inamici: camuflaj, plăci, șuruburi, culori de nivel mai puțin țipătoare
+- Ghidul are pagini și note pentru inamicii noi
+
 ## 0.27.1 (2026-12-31)
 
 - Fundalul barelor din joc este transparent 35%, nu 80%, ca butoanele și textul să se vadă bine pe orice hartă
