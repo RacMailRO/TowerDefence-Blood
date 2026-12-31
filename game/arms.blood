@@ -61,7 +61,7 @@ fn pick(w: World, x: f32, y: f32, near: f32, range: f32, mode: u32, air: bool, l
         let e = w.enemies[i]
         let d = std.f32.hypot(e.x - x, e.y - y)
         if d > range || d < near || e.hp <= 0.0 || e.under || e.veiled || (if flies(w, e) { !air } else { !land }) { continue }
-        let on = if roams(w, e) { 20000.0 - left_to_go(w, e) } else { e.dist + w.ways[e.route.to_u64()].lead }
+        let on = if roams(w, e) { let v = w.ways[e.route.to_u64()].path.length + w.ways[e.route.to_u64()].lead - left_to_go(w, e); if v > 1.0 { v } else { 1.0 / (2.0 - v) } } else { e.dist + w.ways[e.route.to_u64()].lead }
         let worth = if mode == STRONGEST { e.hp * 10000.0 + e.dist } else if mode == NEAREST { 100000.0 - d } else if mode == WEAKEST { 1000000.0 / (1.0 + std.f32.max(e.hp, 0.0) + e.shield) } else if mode == SKY && flies(w, e) { on + 100000.0 } else { on }
         if worth <= top { continue }
         let taken = false

@@ -166,7 +166,7 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
   if (back && from.from) game.td_regroup(handle, 20); game.td_trail(handle, trail ? 1 : 0); setFree(!!back && from.free); told = "";
   aimStrike(false); pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
   if (from && !back) forget();
-  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : LEVEL.open ? "Aici nu e drum. Inamicii ocolesc ce pui, iar săgețile arată pe unde vin." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
+  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : LEVEL.open ? "Aici nu e drum. Inamicii ocolesc ce pui, iar săgețile arată pe unde vin. Cercul roșu e pe ce vor să spargă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
@@ -305,7 +305,7 @@ function build(at, keep) {
   const wall = placing === FENCE.at, r = game.td_build(handle, placed().at, ...at);
   if (r === 0) { if (!keep) { aim = null; pick(-1); } }
   else if (wall) deny(r === 1 ? "Baricada se pune pe drum, nu lângă intrare, bază, tunel sau altă baricadă." : r === 5 ? "Ai deja toate baricadele. Demontează una sau întărește-le." : "Nu ai destui bani pentru baricadă.");
-  else deny(r === 1 ? "Aici nu încape. Alege teren liber, lângă drum." : "Nu ai destui bani pentru turela asta.");
+  else deny(r === 1 ? (LEVEL.open ? "Aici nu încape. Alege teren liber, departe de intrări și de bază." : "Aici nu încape. Alege teren liber, lângă drum.") : "Nu ai destui bani pentru turela asta.");
 }
 $("drop").onclick = () => { if (aim && playing && !over) build(aim, false); }; $("cancel").onclick = () => { aim = null; pick(-1); };
 view.onpointerdown = e => {

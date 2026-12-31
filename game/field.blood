@@ -12,7 +12,12 @@ const OWNER: u32 = 2
 const BARRICADE_HALF: f32 = 62.0
 pub const FIELD_WALLS: u64 = 16
 
+/// A weapon or barricade that marchers from entrance `route` mean to break: all of them, or only the heavy ones.
+@derive(Copy)
+pub struct Breach { pub x: f32, pub y: f32, pub route: u64, pub heavy: bool }
+
 pub struct Field {
+    pub breaches: Vec<Breach>,
     pub cols: u64, pub rows: u64,
     pub who: Vec<u32>,
     /// Pixels to the base from each cell, for what walks round things and for what would rather break them.
@@ -23,12 +28,12 @@ pub struct Field {
     pub age: f32
 }
 
-pub fn no_field() -> Field { Field { cols: 0, rows: 0, who: [], light: [], heavy: [], stale: false, worn: false, age: 0.0 } }
+pub fn no_field() -> Field { Field { breaches: [], cols: 0, rows: 0, who: [], light: [], heavy: [], stale: false, worn: false, age: 0.0 } }
 
 /// Strength of a weapon: each level is far tougher than the one before.
 pub fn tower_hp(level: u32) -> f32 { if level == 0 { 600.0 } else if level == 1 { 1050.0 } else if level == 2 { 1800.0 } else if level == 3 { 3000.0 } else if level == 4 { 4800.0 } else { 7500.0 } }
 
-fn is_heavy(kind: u32) -> bool { kind == 2 || kind == 12 || kind == 11 || kind == 6 || kind == 7 || kind == 8 }
+pub fn is_heavy(kind: u32) -> bool { kind == 2 || kind == 12 || kind == 11 || kind == 6 || kind == 7 || kind == 8 }
 
 fn cell_at(f: Field, x: f32, y: f32) -> u64 {
     let c = std.f32.clamp(x / CELL, 0.0, f.cols.to_f32() - 1.0).to_u64()
@@ -58,7 +63,7 @@ pub fn open_field(w: World) -> Field {
         }
     }
     let n = cols * rows
-    Field { cols, rows, who: move who, light: Vec.filled<f32>(n, 0.0), heavy: Vec.filled<f32>(n, 0.0), stale: true, worn: false, age: 0.0 }
+    Field { breaches: [], cols, rows, who: move who, light: Vec.filled<f32>(n, 0.0), heavy: Vec.filled<f32>(n, 0.0), stale: true, worn: false, age: 0.0 }
 }
 
 fn stamp(mut w: World, mut light: Vec<f32>, mut heavy: Vec<f32>, id: u32, x: f32, y: f32, rot: f32, a: f32, b: f32, hp: f32) {
@@ -75,7 +80,7 @@ fn stamp(mut w: World, mut light: Vec<f32>, mut heavy: Vec<f32>, id: u32, x: f32
             let far = if a == b { std.f32.hypot(dx, dy) - a } else { box_distance(dx, dy, rot, a, b) }
             if far >= ROOM { continue }
             w.field.who[i] = id + OWNER
-            light[i] = 1.0 + (200.0 + hp * 1.4) / deep   // what lightly armed men would rather walk than break
+            light[i] = 1.0 + (8000.0 + hp * 1.4) / deep   // as long as there is a way round, however long, the light ones take it
             heavy[i] = 1.0 + (60.0 + hp * 0.3) / deep
         }
     }
@@ -126,6 +131,7 @@ pub fn survey_field(mut w: World) {
     w.field.worn = false
     w.field.age = 0.0
     let longest: f32 = 0.0
+    w.field.breaches.clear()
     for r in 0..w.ways.len() {
         if !on_roads(w.ways[r]) { longest = std.f32.max(longest, w.ways[r].path.length); continue }
         let px: Vec<f32> = [w.level.routes[r].px[0]]
@@ -145,8 +151,30 @@ pub fn survey_field(mut w: World) {
         w.ways[r].entry = find_entry(path, w.level.w, w.level.h)
         longest = std.f32.max(longest, path.length)
         w.ways[r].path = move path
+        find_breaches(mut w, r, false)
+        find_breaches(mut w, r, true)
     }
     for r in 0..w.ways.len() { w.ways[r].lead = longest - w.ways[r].path.length }
+}
+
+/// Follows the way from entrance `r` and notes every weapon and barricade on it.
+fn find_breaches(mut w: World, r: u64, heavy: bool) {
+    let (bx, by) = base_of(w)
+    let x = w.level.routes[r].px[0]
+    let y = w.level.routes[r].py[0]
+    let last: u32 = FREE
+    for _k in 0..900u32 {
+        let (dx, dy) = if heavy { downhill(w.field, w.field.heavy, x, y) } else { downhill(w.field, w.field.light, x, y) }
+        x += dx * 12.0
+        y += dy * 12.0
+        if std.f32.hypot(bx - x, by - y) < 40.0 { return }
+        let who = w.field.who[cell_at(w.field, x, y)]
+        if who < OWNER || who == last { continue }
+        last = who
+        let known = false
+        for i in 0..w.towers.len() { if w.towers[i].id + OWNER == who { w.field.breaches.push(Breach { x: w.towers[i].x, y: w.towers[i].y, route: r, heavy }); known = true } }
+        if !known { for i in 0..w.walls.len() { if w.walls[i].id + OWNER == who { w.field.breaches.push(Breach { x: w.walls[i].x, y: w.walls[i].y, route: r, heavy }) } } }
+    }
 }
 
 pub fn base_of(w: World) -> (f32, f32) {
