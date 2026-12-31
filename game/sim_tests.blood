@@ -1095,3 +1095,19 @@ test "light ones take any way round, however long, and only the heavy ones break
     assert men == 0 && tanks > 0
     assert w.ways[0].path.length > 1300.0
 }
+
+test "a wave splits between breaking through and the long way round" {
+    let w = meadow(0, 6)
+    for k in 1..7u64 { assert build(mut w, RADAR, 400.0, 47.0 + k.to_f32() * 84.0) == 0 }
+    for k in 0..6u64 { assert build(mut w, RADAR, 600.0, 47.0 + k.to_f32() * 84.0) == 0 }
+    survey_field(mut w)
+    assert w.field.thrusts[0].len() > 0
+    let _ = next_wave(mut w)
+    let broke = false
+    let round_ = false
+    for _i in 0..900u32 {
+        step(mut w)
+        for i in 0..w.enemies.len() { let e = w.enemies[i]; if e.held { broke = true }; if e.x > 440.0 && w.towers.len() == 12 { round_ = true } }
+    }
+    assert broke && round_
+}

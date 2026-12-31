@@ -166,7 +166,7 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
   if (back && from.from) game.td_regroup(handle, 20); game.td_trail(handle, trail ? 1 : 0); setFree(!!back && from.free); told = "";
   aimStrike(false); pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
   if (from && !back) forget();
-  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : LEVEL.open ? "Aici nu e drum. Inamicii ocolesc ce pui, iar săgețile arată pe unde vin. Cercul roșu e pe ce vor să spargă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
+  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : LEVEL.open ? "Aici nu e drum. Inamicii ocolesc ce pui, iar săgețile arată pe unde vin. Cei cu săgeți roșii vor să spargă ce e încercuit." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
@@ -483,7 +483,7 @@ function hud() {
     text($("p-name"), now.name); text($("p-way"), `${way ? `${now.ways[way - 1][0]}, ` : ""}nivel ${level + 1}`);
     const f = (n, d = 0) => num(n, d), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
     const tough = game.td_strength(handle, smallPtr, 5) ? [...floats(smallPtr, 5)] : null, fix = tough?.[3] ?? 0;   // on open maps weapons can be shot to pieces
-    $("mend").hidden = !fix; if (fix) { text($("mend"), `Repară ${fix}`); $("mend").disabled = !free && money < fix; $("mend").title = "Tasta X"; }
+    $("mend").hidden = !tough; if (tough) { text($("mend"), fix ? `Repară ${fix}` : tough[2] ? "Se repară" : "Fără avarii"); $("mend").disabled = !fix || (!free && money < fix); $("mend").title = "Tasta X"; }
     const shown = [...(tough ? [["Rezistență", `${f(tough[0])} din ${f(tough[1])}${tough[4] ? ` \u2192 ${f(tough[4])}` : ""}`]] : []), ...list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b])], key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
     const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`), ...(sky && game.td_air(handle, smallPtr, 3) ? bearing(sky, [...floats(smallPtr, 3)]) : [])].filter(Boolean).join("\n");
