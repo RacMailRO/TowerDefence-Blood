@@ -364,7 +364,8 @@ pub fn Fx.blast(mut f: Fx, x: f32, y: f32, k: f32) {
 
 pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32, afloat: bool) {
     if afloat { f.sink(x, y, if kind == 13 { 0.7 } else if kind == 16 { 2.2 } else { 1.2 }); return }
-    if kind == 0 {
+    if kind == 0 || kind >= 17 && kind <= 19 || kind == 22 {
+        if kind == 19 { f.blast(x, y, 0.3) }   // his own rockets
         for _i in 0..5u32 { f.puff(P_DUST, x, y, 30.0, 0.7, 9.0, 26.0, 0.42, 0.55) }
         f.mark(x, y, 20.0, 0.45)
     } else if kind == 9 { f.blast(x, y, 0.4); f.shatter(kind, x, y, 3, 50.0, 0.7) } else if kind >= 6 && kind <= 8 {   // a boss goes up in a string of blasts
@@ -377,7 +378,7 @@ pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32, afloat: bool) {
         f.ring(x, y, 200.0, 1.0, 0.7, 0.3)
         if kind == 8 { f.shatter(kind, x, y, 16, 90.0, 1.5) }
     } else if kind != 2 {
-        f.blast(x, y, 0.85)
+        f.blast(x, y, if kind > 19 { 0.5 } else { 0.85 })
         if kind == 3 { f.shatter(kind, x, y, 9, 70.0, 1.0) }
     } else {
         f.blast(x, y, 1.35)

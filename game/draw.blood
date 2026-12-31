@@ -27,6 +27,10 @@ const S_FLAK: u32 = 83
 const S_THIRD: u32 = 89  // third directions, two heads for each of the first nine weapons
 const S_LATE: u32 = 107   // the radar and the weapons after it, eight heads each
 const S_NAVY: u32 = 150   // the boat, the submarine, the destroyer and the aircraft carrier
+const S_BASE_WAY: u32 = 154   // from level 3 on every direction has its own platform: levels 3, 4 and the two highest, three directions each
+const S_SQUAD: u32 = 163   // men with a shield, medics, men with a rocket launcher: six steps each
+const S_MOTO: u32 = 181   // the motorcycle and the one with a sidecar
+const S_ARMORED: u32 = 183   // men in plate, six steps
 const S_CRAFT: u32 = 147  // the drones of a hangar: plain, bomber, interceptor
 
 const PLAIN: f32 = 0.0
@@ -72,7 +76,7 @@ fn Pen.dyed(mut p: Pen, mut out: [f32], sprite: u32, x: f32, y: f32, size: f32, 
     p.put(mut out, sprite, x, y, size, size, rot, ink, 0.0, LIT + REPAINT * dye.to_f32())
 }
 
-fn base_sprite(level: u32) -> u32 { if level == 0 { S_BASE } else { S_BASE_UP + std.num.min(level, 3) - 1 } }
+fn base_sprite(level: u32, branch: u32) -> u32 { if level == 0 { S_BASE } else if level > 1 && branch > 0 { S_BASE_WAY + (std.num.min(level, 4) - 2) * 3 + branch - 1 } else { S_BASE_UP + std.num.min(level, 3) - 1 } }
 
 /// Levels 5 and 6 wear the level 4 model, repainted and a little larger.
 fn dye_of(level: u32) -> u32 { if level > 3 { level - 3 } else { 0 } }
@@ -91,24 +95,27 @@ fn head_sprite(kind: u32, v: u64) -> u32 {
     (if kind == FLAK { S_FLAK } else { S_HEAD + kind * 6 }) + m
 }
 
-fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else if kind == 12 { 88.0 } else if kind == 13 { 76.0 } else if kind == 14 { 112.0 } else if kind == 15 { 156.0 } else { 250.0 } }
+fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else if kind == 12 { 88.0 } else if kind == 13 { 76.0 } else if kind == 14 { 112.0 } else if kind == 15 { 156.0 } else if kind == 16 { 250.0 } else if kind == 22 { 39.0 } else if on_foot(kind) { 35.5 } else if kind == 20 { 52.0 } else { 56.0 } }
+
+/// Men are the only ones with a walk; everything else is one model.
+fn on_foot(kind: u32) -> bool { kind == 0 || kind >= 17 && kind <= 19 || kind == 22 }
 
 /// The length of a life bar says how much life it stands for.
 fn bar_size(w: World, kind: u32) -> f32 { std.f32.clamp(6.0 + 1.85 * std.f32.sqrt(w.level.enemies[kind.to_u64()].hp), 16.0, 124.0) }
 
 /// The model of every kind but the men, who have several.
-fn body_sprite(kind: u32) -> u32 { if kind == 1 { S_BUGGY } else if kind == 2 { S_TANK } else if kind < 9 { S_HELI + kind - 3 } else if kind < 13 { S_NEW + kind - 9 } else { S_NAVY + kind - 13 } }
+fn body_sprite(kind: u32) -> u32 { if kind == 1 { S_BUGGY } else if kind == 2 { S_TANK } else if kind < 9 { S_HELI + kind - 3 } else if kind < 13 { S_NEW + kind - 9 } else if kind < 17 { S_NAVY + kind - 13 } else { S_MOTO + std.num.max(kind, 20) - 20 } }
 
 fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
     let cold = if e.stun > 0.0 && e.slow < 1.0 { Ink { r: 0.75, g: 1.25, b: 1.7, a: 1.0 } } else if e.slow < 1.0 { Ink { r: 0.62, g: 0.86, b: 1.25, a: 1.0 } } else { WHITE }
-    let lift: f32 = if e.kind == 0 { 1.45 } else { 1.0 }   // men are tiny: lift them off the asphalt
+    let lift: f32 = if on_foot(e.kind) { 1.45 } else { 1.0 }   // men are tiny: lift them off the asphalt
     let ink = Ink { r: cold.r * lift + e.hit * 0.5, g: cold.g * lift + e.hit * 0.35, b: cold.b * lift + e.hit * 0.2, a: if e.veiled { 0.22 } else { 1.0 } }
-    if e.kind > 12 { wake(mut p, mut out, w, e) }
-    let sprite = if e.kind == 0 { S_SOLDIER + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else { body_sprite(e.kind) }
+    if e.kind > 12 && e.kind < 17 { wake(mut p, mut out, w, e) }
+    let sprite = if on_foot(e.kind) { (if e.kind == 0 { S_SOLDIER } else if e.kind == 22 { S_ARMORED } else { S_SQUAD + (e.kind - 17) * 6 }) + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else { body_sprite(e.kind) }
     let size = enemy_size(e.kind)
     let air = w.level.enemies[e.kind.to_u64()].fly == 1
     // a shadow far from the body is what says "in the air"
-    p.model(mut out, sprite, e.x, e.y, size, e.angle, if air { 46.0 } else if e.kind == 0 { 4.0 } else { 6.0 }, ink)
+    p.model(mut out, sprite, e.x, e.y, size, e.angle, if air { 46.0 } else if on_foot(e.kind) { 4.0 } else { 6.0 }, ink)
     lights(mut p, mut out, e, size, air)
     if !air { return }
     let (s, c) = std.f32.sin_cos(e.angle)
@@ -123,7 +130,7 @@ fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
 
 /// Headlights for what drives, floats or flies. Men, drones and the ghost tank come in the dark.
 fn lights(mut p: Pen, mut out: [f32], e: Enemy, size: f32, air: bool) {
-    if e.veiled || e.under || e.stun > 0.0 || e.kind == 0 || e.kind == 9 || e.kind == 12 { return }
+    if e.veiled || e.under || e.stun > 0.0 || on_foot(e.kind) || e.kind == 9 || e.kind == 12 { return }
     let (s, c) = std.f32.sin_cos(e.angle)
     let far: f32 = if air { 210.0 } else { 120.0 + size * 0.9 }
     let from = size * (if air { 0.1 } else { 0.36 })
@@ -175,7 +182,7 @@ fn bases(mut p: Pen, mut out: [f32], w: World, high: bool) {
             p.put(mut out, S_GLOW, t.x, t.y, 190.0, 190.0, 0.0, Ink { r: ink.r, g: ink.g, b: ink.b, a: 0.34 + 0.06 * std.f32.sin(w.time * 2.0 + t.x) }, 0.7, PLAIN)
         }
         p.put(mut out, S_GLOW, t.x, t.y, 250.0, 250.0, 0.0, Ink { r: 0.8, g: 0.86, b: 0.95, a: if t.jam > 0.0 { 0.15 } else { 0.75 } }, 0.0, LAMP)   // a work light, so that it can be found in the dark
-        p.dyed(mut out, base_sprite(t.level), t.x, t.y, 98.0 * swell(t.level), 0.0, 5.0, WHITE, dye_of(t.level))
+        p.dyed(mut out, base_sprite(t.level, t.branch), t.x, t.y, (if t.level > 1 && t.branch > 0 { 105.0 } else { 98.0 }) * swell(t.level), 0.0, 5.0, WHITE, dye_of(t.level))
     }
 }
 

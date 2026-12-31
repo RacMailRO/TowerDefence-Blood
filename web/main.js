@@ -40,6 +40,12 @@ const ENEMIES = [
   { name: "Submarin", tip: "Coboară și iese din nou la suprafață. Sub apă îl vede doar radarul, dar minele și exploziile îl lovesc." },
   { name: "Distrugător", tip: "Blindat. Tunul lui scoate din luptă, pentru câteva secunde, cea mai apropiată turelă." },
   { name: "Portavionul", tip: "Boss pe apă. Lansează drone. Pune și antiaeriene lângă mal." },
+  { name: "Scutieri", tip: "Scutul de oțel oprește gloanțele mici. Tunurile, flăcările și Tesla trec de el." },
+  { name: "Sanitari", tip: "Îi vindecă pe cei din jur. Merită loviți primii." },
+  { name: "Lansatori de rachete", tip: "Din când în când scot din luptă, pentru o clipă, cea mai apropiată turelă." },
+  { name: "Motocicliști", tip: "Rari și foarte rapizi. Încetinește-i cu criogenul." },
+  { name: "Motocicletă cu ataș", tip: "Rapidă și mai rezistentă. Când e distrusă, un soldat scapă pe jos." },
+  { name: "Soldați în armură", tip: "Lenți, dar plini de oțel. Lovește-i cu artilerie, mine sau tunul magnetic." },
 ];
 const isBoss = k => k >= 6 && k <= 8 || k === 16, INSANE = 3;
 const HITS = ["terestru și naval", "terestru și naval", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru și naval", "terestru și naval", "aerian", "nimic", "terestru, naval și aerian", "nimic", "terestru și naval", "terestru, naval și aerian"], AIRBORNE = [3, 8, 9], AFLOAT = [13, 14, 15, 16];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly and which swim

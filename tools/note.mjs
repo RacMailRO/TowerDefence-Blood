@@ -3,7 +3,7 @@
 // usage: node tools/note.mjs            all, in four processes
 import fs from "node:fs"; import { spawn } from "node:child_process"; import { fileURLToPath } from "node:url"; import { levelJson } from "./level.mjs";
 const WEAPONS = [0, 1, 3, 4, 5, 6, 7, 8, 10, 12, 13], BUDGET = 3000, L = levelJson("harta1");   // cryo, radar and generator do no damage of their own
-const CROWD = [[120, .2], [50, .5], [14, 2], [12, 2], [10, 2.5], [12, 2], [2, 12], [2, 12], [2, 12], [60, .35], [8, 3], [10, 3], [10, 2.5], [30, .8], [10, 2.5], [5, 5], [2, 12]];
+const CROWD = [[120, .2], [50, .5], [14, 2], [12, 2], [10, 2.5], [12, 2], [2, 12], [2, 12], [2, 12], [60, .35], [8, 3], [10, 3], [10, 2.5], [30, .8], [10, 2.5], [5, 5], [2, 12], [60, .4], [50, .4], [50, .4], [30, .6], [14, 1.5], [30, .8]];
 const SPOTS = [[800, 300], [560, 560], [1000, 330], [1180, 590], [760, 830], [420, 420], [1300, 620], [1000, 660], [620, 300], [1560, 480], [900, 420], [1480, 760], [350, 800], [1200, 310], [1650, 700], [180, 330], [500, 830], [1400, 340], [140, 620], [1700, 330], [880, 760], [700, 580], [450, 540], [1100, 700]];
 const total = (t, way) => t.cost[0] + t.cost[1] + t.cost[2 * way] + t.cost[2 * way + 1];   // up to level 4 of a direction
 async function holds(mod, kind, way, foe, tough) {

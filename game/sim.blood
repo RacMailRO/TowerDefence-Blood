@@ -44,6 +44,12 @@ const E_BOAT: u32 = 13
 const E_SUB: u32 = 14
 const E_DESTROYER: u32 = 15
 const E_FLATTOP: u32 = 16
+const E_SHIELDMAN: u32 = 17
+const E_MEDIC: u32 = 18
+const E_LAUNCHER: u32 = 19
+const E_MOTO: u32 = 20   // then the one with a sidecar
+const E_SIDECAR: u32 = 21
+const E_ARMORED: u32 = 22
 
 // What an enemy moves on, and what a way is made of: `fly` in EnemyDef and `air` in Route.
 const ON_LAND: u32 = 0
@@ -599,11 +605,11 @@ pub fn wave_plan(w: World, n: u32) -> Vec<Group> {
     let past = from - own.to_u32()
     let more = 1.0 + 0.09 * (if w.endless { past } else { std.num.max(n, 10) - 9 }).to_f32()   // before the last wave of a long map the crowds are already large
     let mix = past % 6
-    if mix == 1 { crowd(mut out, E_SOLDIER, 45, 0.3, 0.0, more); crowd(mut out, E_GUARD, 4, 2.4, 4.0, more); crowd(mut out, E_APC, 3, 3.0, 8.0, more) }
-    else if mix == 2 { crowd(mut out, E_BUGGY, 22, 0.55, 0.0, more); crowd(mut out, E_APC, 3, 3.0, 5.0, more) }
+    if mix == 1 { crowd(mut out, E_SOLDIER, 45, 0.3, 0.0, more); crowd(mut out, E_GUARD, 4, 2.4, 4.0, more); crowd(mut out, E_APC, 3, 3.0, 8.0, more); crowd(mut out, E_SHIELDMAN, 10, 0.9, 1.0, more); crowd(mut out, E_MEDIC, 4, 2.6, 3.0, more); crowd(mut out, E_ARMORED, 6, 1.6, 4.0, more) }
+    else if mix == 2 { crowd(mut out, E_BUGGY, 22, 0.55, 0.0, more); crowd(mut out, E_APC, 3, 3.0, 5.0, more); crowd(mut out, E_MOTO, 7, 1.1, 2.0, more); crowd(mut out, E_SIDECAR, 3, 2.6, 3.0, more) }
     else if mix == 3 { crowd(mut out, E_TANK, 7, 2.2, 0.0, more); crowd(mut out, E_REPAIR, 3, 4.0, 2.0, more); crowd(mut out, E_JAMMER, 2, 6.0, 4.0, more) }
     else if mix == 4 { crowd(mut out, E_HELI, 9, 1.5, 0.0, more); crowd(mut out, E_DRONE, 26, 0.35, 4.0, more) }
-    else if mix == 5 { crowd(mut out, E_GHOST, 6, 2.0, 0.0, more); crowd(mut out, E_GUARD, 6, 2.0, 4.0, more); crowd(mut out, E_DRONE, 24, 0.3, 8.0, more) }
+    else if mix == 5 { crowd(mut out, E_GHOST, 6, 2.0, 0.0, more); crowd(mut out, E_GUARD, 6, 2.0, 4.0, more); crowd(mut out, E_DRONE, 24, 0.3, 8.0, more); crowd(mut out, E_LAUNCHER, 6, 1.4, 2.0, more) }
     else {   // every sixth wave: one boss, later two and three at a time
         let round = past / 6
         for b in 0..(if round > 6 { 6 } else { round }) { out.push(Group { kind: E_MASTODON + (round + b) % 3, count: 1, gap: 1.0, start: 9.0 * b.to_f32() }) }
@@ -749,7 +755,7 @@ fn move_enemies(mut w: World) {
             // from the exact spot, so that one stretch ends where the next begins
             let past = e.dist % TRACK_STEP + TRACK_STEP * 0.5
             let (s, c) = std.f32.sin_cos(e.angle)
-            w.fx.track(e.x - c * past, e.y - s * past, e.angle, if e.kind >= E_MASTODON && e.kind < E_DRONE { 56.0 } else if heavy { 30.0 } else { 20.0 }, if heavy { 9.0 } else { 5.0 })
+            w.fx.track(e.x - c * past, e.y - s * past, e.angle, if e.kind >= E_MASTODON && e.kind < E_DRONE { 56.0 } else if heavy { 30.0 } else if e.kind == E_MOTO { 0.0 } else { 20.0 }, if heavy { 9.0 } else if e.kind >= E_MOTO { 2.5 } else { 5.0 })
         }
         w.enemies[i] = e
         if e.dist >= w.ways[r].path.length {
@@ -766,7 +772,7 @@ fn move_enemies(mut w: World) {
 pub const TRACK_STEP: f32 = 26.0
 
 /// True for what has wheels or tracks: it leaves marks behind and a wreck where it ends.
-fn rolls(kind: u32) -> bool { kind == E_BUGGY || kind == E_TANK || kind >= E_REPAIR && kind < E_MASTODON + 2 || kind >= E_JAMMER && kind <= E_GHOST }
+fn rolls(kind: u32) -> bool { kind == E_BUGGY || kind == E_TANK || kind >= E_REPAIR && kind < E_MASTODON + 2 || kind >= E_JAMMER && kind <= E_GHOST || kind == E_MOTO || kind == E_SIDECAR }
 
 /// True where one that dives is under water. What hides some other way is always hidden.
 fn below(d: EnemyDef, dist: f32) -> bool { d.dive <= 0.0 || dist % d.dive_every > d.dive_every - d.dive }
@@ -832,7 +838,7 @@ fn jam(mut w: World, i: u64) {
     hear(mut w, SND_JAM, e.x, e.y)
 }
 
-/// A ship's gun knocks out the closest turret for a while.
+/// A ship's gun or a man's rocket knocks out the closest turret for a while.
 fn shell_turret(mut w: World, e: Enemy) {
     let k = e.kind.to_u64()
     let near = w.level.enemies[k].reach
@@ -847,7 +853,8 @@ fn shell_turret(mut w: World, e: Enemy) {
     t.heat = 0.0
     w.towers[hit] = t
     let (s, c) = std.f32.sin_cos(std.f32.atan2(t.y - e.y, t.x - e.x))
-    w.fx.muzzle(e.x + c * 40.0, e.y + s * 40.0, std.f32.atan2(t.y - e.y, t.x - e.x))
+    let ahead: f32 = if e.kind == E_LAUNCHER { 14.0 } else { 40.0 }
+    w.fx.muzzle(e.x + c * ahead, e.y + s * ahead, std.f32.atan2(t.y - e.y, t.x - e.x))
     w.fx.blast(t.x, t.y, 0.55)
     hear(mut w, SND_BOOM, t.x, t.y)
 }
@@ -949,7 +956,7 @@ fn bury_dead(mut w: World) {
             let (s, c) = std.f32.sin_cos(e.angle)
             w.fx.wreck(e.kind, e.x, e.y, e.angle, -s, c, w.level.road_half, e.lane)
         }
-        if e.kind > 0 { hear(mut w, if e.kind == 1 { SND_HIT } else { SND_BOOM }, e.x, e.y) }
+        if e.kind > 0 && (e.kind < E_SHIELDMAN || e.kind > E_MEDIC) && e.kind != E_ARMORED { hear(mut w, if e.kind == 1 || e.kind >= E_LAUNCHER { SND_HIT } else { SND_BOOM }, e.x, e.y) }
         drop_enemy(mut w, i)
         let k = e.kind.to_u64()
         for m in 0..w.level.enemies[k].cargo_count { spawn(mut w, w.level.enemies[k].cargo, e.route, std.f32.max(e.dist + 24.0 - 14.0 * m.to_f32(), 0.0), true) }

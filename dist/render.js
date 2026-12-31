@@ -116,7 +116,7 @@ void main(){
 }`;
 const SPRITE_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
-uniform vec4 rects[160]; uniform vec2 world; uniform vec4 view;
+uniform vec4 rects[200]; uniform vec2 world; uniform vec4 view;
 out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; flat out float part; out vec2 ground, sc, local;
 void main(){
   if(c.w>2.5){ gl_Position=vec4(2.,2.,2.,1.); return; }           // only light: see GLOW_VS
@@ -152,7 +152,7 @@ void main(){
   }
   if(how.y>1.05){                                 // levels 5 and 6: the gold of level 4 turns violet or red
     float top=max(c.r,max(c.g,c.b))+1e-4, k=c.g/(c.r+1e-4), m=smoothstep(.25,.5,1.-c.b/top)*smoothstep(.5,.6,k)*(1.-smoothstep(1.02,1.12,k));
-    c=mix(c,top*1.05*(how.y<1.15?vec3(.62,.24,1.):vec3(1.,.13,.09)),m);
+    c=mix(c,top*1.05*(how.y<1.15?vec3(.44,.23,.72):vec3(.70,.13,.10))+pow(top,3.)*.22,m);
   }
   c*=ink.rgb;
   if(how.y>.5){
