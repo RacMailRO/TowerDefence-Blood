@@ -79,6 +79,8 @@ pub struct Tunnel { pub x: f32, pub y: f32, pub tx: f32, pub ty: f32 }
 
 @derive(std.Json)
 pub struct Level {
+    /// No road to keep to: weapons can stand anywhere, block the way and be shot to pieces.
+    @std.Json(default) pub open: bool
     pub w: f32
     pub h: f32
     pub seed: u32

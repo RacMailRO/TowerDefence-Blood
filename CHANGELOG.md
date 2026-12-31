@@ -2,6 +2,12 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.33.0 (2026-12-31)
+
+- Hartă de probă nouă, „Câmp deschis”, fără drum: inamicii de pe sol își caută singuri calea și ocolesc armele
+- Pe câmpul deschis armele au rezistență, mai mare la fiecare îmbunătățire. Pot fi distruse și se repară pe bani (tasta X)
+- Dacă drumul e închis de tot, inamicii sparg ce le stă în față
+
 ## 0.32.0 (2026-12-31)
 
 - Copacii se leagănă în vânt, mai tare pe furtună

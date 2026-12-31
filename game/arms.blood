@@ -61,7 +61,7 @@ fn pick(w: World, x: f32, y: f32, near: f32, range: f32, mode: u32, air: bool, l
         let e = w.enemies[i]
         let d = std.f32.hypot(e.x - x, e.y - y)
         if d > range || d < near || e.hp <= 0.0 || e.under || e.veiled || (if flies(w, e) { !air } else { !land }) { continue }
-        let on = e.dist + w.ways[e.route.to_u64()].lead
+        let on = if roams(w, e) { 20000.0 - left_to_go(w, e) } else { e.dist + w.ways[e.route.to_u64()].lead }
         let worth = if mode == STRONGEST { e.hp * 10000.0 + e.dist } else if mode == NEAREST { 100000.0 - d } else if mode == WEAKEST { 1000000.0 / (1.0 + std.f32.max(e.hp, 0.0) + e.shield) } else if mode == SKY && flies(w, e) { on + 100000.0 } else { on }
         if worth <= top { continue }
         let taken = false
@@ -170,7 +170,7 @@ fn pulse(mut w: World, t: Tower, a: Arm, target: u64) {
     if a.b == 3 && target != std.u64.MAX && w.patches.len() < MAX_PATCHES {   // ice on the road, just ahead of the first one
         let e = w.enemies[target]
         if !flies(w, e) {
-            let p = pose(w.ways[e.route.to_u64()].path, e.dist + 40.0)
+            let p = ahead(w, e, 40.0)
             w.patches.push(Patch { kind: ICE, x: p.x, y: p.y, left: a.power, force: a.slow, size: a.splash, pierce: 0.0, stun: 0.0, owner: 0, by: 0 })
         }
     }
@@ -382,14 +382,14 @@ fn fire(mut w: World, mut t: Tower, a: Arm, target: u64) {
         // aim ahead: the shell needs time to come down
         let far = std.f32.hypot(e.x - t.x, e.y - t.y)
         let k = e.kind.to_u64()
-        let later = pose(w.ways[e.route.to_u64()].path, e.dist + (if e.held { 0.0 } else { w.level.enemies[k].speed * w.rules.speed * pace_in(weather_now(w), flies(w, e)) * e.slow * far / 430.0 }))
+        let later = ahead(w, e, (if e.held { 0.0 } else { w.level.enemies[k].speed * w.rules.speed * pace_in(weather_now(w), flies(w, e)) * e.slow * far / 430.0 }))
         for n in 0..a.power.to_u32() {
             let q = launch(w, t, a, mx, my, e, 0.14 * n.to_f32())
             let loose: f32 = if a.power > 1.0 { 46.0 } else { 6.0 }
             q.tx = later.x + (w.rng.next() * 2.0 - 1.0) * loose
             q.ty = later.y + (w.rng.next() * 2.0 - 1.0) * loose
             if q.mine {   // on the road, some way in front of them
-                let at = pose(w.ways[e.route.to_u64()].path, e.dist + 130.0 + w.rng.next() * 150.0)
+                let at = ahead(w, e, 130.0 + w.rng.next() * 150.0)
                 q.tx = at.x + (w.rng.next() - 0.5) * 36.0
                 q.ty = at.y + (w.rng.next() - 0.5) * 36.0
             }

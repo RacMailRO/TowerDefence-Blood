@@ -223,11 +223,22 @@ fn wall_bars(mut p: Pen, mut out: [f32], w: World) {
         if t.hp >= full && !chosen { continue }
         let left = std.f32.clamp(t.hp / full, 0.0, 1.0)
         let soon = std.f32.min(left + t.due / full, 1.0)
-        let y = t.y - 46.0
-        p.put(mut out, S_WHITE, t.x, y, 88.0, 10.0, 0.0, Ink { r: 0.02, g: 0.02, b: 0.02, a: 0.8 }, 0.0, PLAIN)
-        p.put(mut out, S_WHITE, t.x - 42.0 * (1.0 - soon), y, 84.0 * soon, 6.0, 0.0, Ink { r: 0.35, g: 0.42, b: 0.5, a: 0.9 }, 0.0, PLAIN)
-        p.put(mut out, S_WHITE, t.x - 42.0 * (1.0 - left), y, 84.0 * left, 6.0, 0.0, Ink { r: 0.95 - 0.55 * left, g: 0.3 + 0.55 * left, b: 0.22, a: 1.0 }, 0.0, PLAIN)
+        strength_bar(mut p, mut out, t.x, t.y - 46.0, left, soon)
     }
+    if !w.level.open { return }
+    for i in 0..w.towers.len() {
+        let t = w.towers[i]
+        let full = tower_hp(t.level)
+        if t.hp >= full { continue }
+        let left = std.f32.clamp(t.hp / full, 0.0, 1.0)
+        strength_bar(mut p, mut out, t.x, t.y + 52.0, left, std.f32.min(left + t.due / full, 1.0))
+    }
+}
+
+fn strength_bar(mut p: Pen, mut out: [f32], x: f32, y: f32, left: f32, soon: f32) {
+    p.put(mut out, S_WHITE, x, y, 88.0, 10.0, 0.0, Ink { r: 0.02, g: 0.02, b: 0.02, a: 0.8 }, 0.0, PLAIN)
+    p.put(mut out, S_WHITE, x - 42.0 * (1.0 - soon), y, 84.0 * soon, 6.0, 0.0, Ink { r: 0.35, g: 0.42, b: 0.5, a: 0.9 }, 0.0, PLAIN)
+    p.put(mut out, S_WHITE, x - 42.0 * (1.0 - left), y, 84.0 * left, 6.0, 0.0, Ink { r: 0.95 - 0.55 * left, g: 0.3 + 0.55 * left, b: 0.22, a: 1.0 }, 0.0, PLAIN)
 }
 
 /// Fills `out` and returns (sprites under the tree tops, all sprites).

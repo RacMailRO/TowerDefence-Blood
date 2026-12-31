@@ -119,7 +119,7 @@ fn arena(move waves: Vec<Vec<Group>>) -> World {
     boss.brood_count = 2
     boss.brood_every = 3.0
     new_world(Level {
-        w: 1000.0, h: 600.0, seed: 1, money: 1000, lives: 5, road_half: 50.0, top: 0.0, bottom: 600.0, hp_growth: 0.0, armor_growth: 0.0, pace: 1.0, tunnels: [], ground: 0, par: 60.0, silver: 3,
+        open: false, w: 1000.0, h: 600.0, seed: 1, money: 1000, lives: 5, road_half: 50.0, top: 0.0, bottom: 600.0, hp_growth: 0.0, armor_growth: 0.0, pace: 1.0, tunnels: [], ground: 0, par: 60.0, silver: 3,
         routes: [Route { wave: 1, air: 0, px: [0.0, 500.0, 1000.0], py: [300.0, 300.0, 300.0] }], circles: [Circle { x: 800.0, y: 100.0, r: 40.0 }], rects: [], cell: 20.0, cols: 50, blocked: hill(),
         waves: move waves, weather: [], towers: [move gun, move cannon, move cryo, move laser, move rocket, move tesla, move flame, move arty, move flak, move radar, move rail, move generator, move miner, move hangar], enemies: [move man, move tank, move flyer, move medic, move guard, move boss],
     }, NORMAL)
@@ -1031,4 +1031,55 @@ test "a barricade holds the enemy until it breaks or is taken away" {
     assert w.walls.is_empty() && w.fallen == 1
     run(mut w, 8)
     assert w.enemies.is_empty() || w.enemies[0].dist > gate
+}
+
+fn meadow(kind: u32, count: u32) -> World {
+    let w = arena(one(kind, count))
+    w.level.open = true
+    w.money = 100000
+    w.lives = 50
+    w.field = open_field(w)
+    survey_field(mut w)
+    w
+}
+
+test "on open ground marchers walk round a weapon in their way" {
+    let w = meadow(0, 3)
+    let direct = w.ways[0].path.length
+    assert (direct - 1000.0).abs() < 40.0
+    assert build(mut w, RADAR, 500.0, 300.0) == 0
+    let _ = next_wave(mut w)
+    run(mut w, 5)
+    assert w.enemies.len() == 3
+    let off: f32 = 0.0
+    for _i in 0..240u32 { step(mut w); for i in 0..w.enemies.len() { let e = w.enemies[i]; if (e.x - 500.0).abs() < 20.0 { off = std.f32.max(off, (e.y - 300.0).abs()) }; assert std.f32.hypot(e.x - 500.0, e.y - 300.0) > TOWER_R - 12.0 } }
+    assert off > TOWER_R - 8.0 && w.towers[0].hp == tower_hp(0)
+    run(mut w, 6)
+    assert w.lives == 47
+}
+
+test "a sealed field is broken through, and repairs cost money" {
+    let w = meadow(1, 4)
+    for k in 0..7u64 { assert build(mut w, RADAR, 500.0, 47.0 + k.to_f32() * 84.0) == 0 }
+    let _ = next_wave(mut w)
+    let hurt_at: u64 = 99
+    for _i in 0..3000u32 { step(mut w); for i in 0..w.towers.len() { if hurt_at == 99 && w.towers[i].hp < tower_hp(0) * 0.8 { hurt_at = i } }; if hurt_at != 99 { break } }
+    assert hurt_at != 99 && w.enemies.len() == 4
+    let money = w.money
+    let cost = mend_cost(w.towers[hurt_at])
+    assert cost > 0 && mend_tower(mut w, hurt_at) == 0 && w.money == money - cost && mend_tower(mut w, hurt_at) == 1
+    let copy = meadow(1, 4)
+    assert restore(mut copy, std.bytes.of_str(save(w))) && copy.towers[hurt_at].due > 0.0
+    for i in 0..w.towers.len() { w.towers[i].hp = 5.0; w.towers[i].due = 0.0 }
+    run(mut w, 30)
+    assert w.lost > 0 && w.towers.len() < 7 && w.lives < 50
+}
+
+test "each upgrade makes a weapon tougher" {
+    let w = meadow(0, 1)
+    assert build(mut w, MG, 400.0, 200.0) == 0
+    w.towers[0].hp -= 100.0
+    assert upgrade(mut w, 0, 0) == 0
+    run(mut w, 3)
+    assert w.towers[0].level == 1 && w.towers[0].hp == tower_hp(1) - 100.0
 }

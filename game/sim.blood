@@ -175,6 +175,9 @@ pub struct Tower {
     pub high: bool
     /// Whom to shoot at first: 0 leaves it to the weapon, else a mode of `pick` plus 1.
     @std.Json(default) pub order: u32
+    /// Only on open maps: strength left, and strength still to come from repairs.
+    @std.Json(default) pub hp: f32
+    @std.Json(default) pub due: f32
 }
 
 /// 0 and 1 are the first two levels, then levels 3 and 4 of each direction, then levels 5 and 6 of each.
@@ -277,6 +280,9 @@ pub struct World {
     /// The selected barricade, and how many have been shot down so far.
     pub wall: u32
     pub fallen: u32
+    /// Open maps: which way the base is from anywhere, and how many weapons were shot to pieces.
+    pub field: Field
+    pub lost: u32
     pub planes: Vec<Plane>
     pub tally: Vec<Tally>
     /// Whose damage `hurt` counts right now.
@@ -349,11 +355,12 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let fx = new_fx(level.ground)
     let forks = find_forks(ways)
     let w = World {
-        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], walls: [], gates: [], forks: move forks, wall: NONE, fallen: 0, planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: move fx, sounds: [],
+        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], walls: [], gates: [], forks: move forks, wall: NONE, fallen: 0, field: no_field(), lost: 0, planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: move fx, sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, rest: 0.0, mark: "", trail: true, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
     survey(mut w)
+    if w.level.open { w.field = open_field(w); survey_field(mut w) }
     w
 }
 
@@ -431,8 +438,8 @@ fn on_mountain(w: World, x: f32, y: f32) -> bool {
 pub fn site_free(w: World, x: f32, y: f32) -> bool {
     let r = TOWER_R
     if x < r + 4.0 || x > w.level.w - r - 4.0 || y < w.level.top + r || y > w.level.bottom - r { return false }
-    if blocked_ground(w, x, y) { return false }
-    for i in 0..w.ways.len() { if !w.ways[i].air && open_distance(w.ways[i], x, y) < w.level.road_half + r - 4.0 { return false } }
+    if blocked_ground(w, x, y) || (w.level.open && crowded(w, x, y, r)) { return false }
+    for i in 0..w.ways.len() { if !w.ways[i].air && !(w.level.open && on_roads(w.ways[i])) && open_distance(w.ways[i], x, y) < w.level.road_half + r - 4.0 { return false } }
     for i in 0..w.level.circles.len() {
         let dx = w.level.circles[i].x - x
         let dy = w.level.circles[i].y - y
@@ -466,7 +473,8 @@ pub fn build(mut w: World, kind: u32, x: f32, y: f32) -> u32 {
     let raising = w.state != READY
     let work = if raising { w.level.towers[kind.to_u64()].work[0] } else { 0.0 }
     w.next_id += 1
-    w.towers.push(Tower { id: w.next_id, kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y), order: 0 })
+    w.towers.push(Tower { id: w.next_id, kind, level: 0, x, y, angle: -1.57, cooldown: 0.0, recoil: 0.0, spent, side: 0, work, raising, branch: 0, mark: NONE, heat: 0.0, shots: 0, jam: 0.0, high: on_mountain(w, x, y), order: 0, hp: tower_hp(0), due: 0.0 })
+    w.field.stale = true
     let id = w.next_id
     enlist(mut w, id, kind)
     w.fx.dust(x, y)
@@ -523,7 +531,7 @@ pub fn step_work(mut w: World, i: u64) -> bool {
     if (before / 1.6).to_u32() != (std.f32.max(t.work, 0.0) / 1.6).to_u32() && t.work > 0.8 { hear(mut w, SND_WORK, t.x, t.y) }
     if t.work <= 0.0 {
         t.work = 0.0
-        if t.raising { t.raising = false } else { t.level += 1 }
+        if t.raising { t.raising = false } else { t.hp += tower_hp(t.level + 1) - tower_hp(t.level); t.level += 1; w.field.stale = true }
         t.cooldown = 0.2
         w.fx.ring(t.x, t.y, 70.0, 1.0, 0.75, 0.3)
         hear(mut w, SND_READY, t.x, t.y)
@@ -539,6 +547,7 @@ pub fn sell(mut w: World, i: u64) -> u32 {
     let t = w.towers[i]
     w.money += sell_value(t)
     settle(mut w, t, true)
+    w.field.stale = true
     let left: Vec<Tower> = []
     for k in 0..w.towers.len() { if k != i { left.push(w.towers[k]) } }
     w.towers = move left
@@ -697,7 +706,7 @@ fn step_waves(mut w: World) {
         if w.spawned[g] < q.count && w.wave_time >= q.start + q.gap * w.spawned[g].to_f32() {
             let route = way_for(w, w.wave, g.to_u32(), w.spawned[g], w.level.enemies[q.kind.to_u64()].fly)
             w.spawned[g] += 1
-            let way = entrance_for(w, q.kind, route)
+            let way = if w.level.open { route } else { entrance_for(w, q.kind, route) }
             spawn(mut w, q.kind, way, 0.0, false)
         }
     }
@@ -750,18 +759,22 @@ fn move_enemies(mut w: World) {
         let pace: f32 = if e.stun > 0.0 { 0.0 } else { e.slow }
         e.stun = std.f32.max(e.stun - DT, 0.0)
         let before = e.dist
-        e.dist += w.level.enemies[k].speed * w.rules.speed * pace_in(sky, w.level.enemies[k].fly == IN_AIR) * pace * DT
+        let by = w.level.enemies[k].speed * w.rules.speed * pace_in(sky, w.level.enemies[k].fly == IN_AIR) * pace * DT
+        let free = roams(w, e)
         e.held = false
-        if !w.walls.is_empty() && w.level.enemies[k].fly == ON_LAND {
+        let home = if free { roam(mut w, mut e, by) } else { e.dist += by; false }
+        if !free && !w.walls.is_empty() && w.level.enemies[k].fly == ON_LAND {
             turn_off(w, mut e, before)
             if e.route.to_u64() == r { e.held = held_up(mut w, mut e, before) }
             r = e.route.to_u64()
         }
-        let p = pose(w.ways[r].path, e.dist)
-        e.x = p.x - p.dy * e.lane
-        e.y = p.y + p.dx * e.lane
-        e.angle = std.f32.atan2(p.dy, p.dx)
-        e.under = w.level.enemies[k].fly == ON_LAND && covered(w, r, e.dist)
+        if !free {
+            let p = pose(w.ways[r].path, e.dist)
+            e.x = p.x - p.dy * e.lane
+            e.y = p.y + p.dx * e.lane
+            e.angle = std.f32.atan2(p.dy, p.dx)
+        }
+        e.under = !free && w.level.enemies[k].fly == ON_LAND && covered(w, r, e.dist)
         if w.level.enemies[k].stealth > 0.0 {
             e.seen = std.f32.max(e.seen - DT, 0.0)
             if e.hit > 0.0 || e.slow < 1.0 || e.burn_left > 0.0 || spotted(w, e, w.level.enemies[k].stealth) { e.seen = 1.5 }
@@ -775,7 +788,7 @@ fn move_enemies(mut w: World) {
             w.fx.track(e.x - c * past, e.y - s * past, e.angle, if e.kind >= E_MASTODON && e.kind < E_DRONE { 56.0 } else if heavy { 30.0 } else if e.kind == E_MOTO { 0.0 } else { 20.0 }, if heavy { 9.0 } else if e.kind >= E_MOTO { 2.5 } else { 5.0 })
         }
         w.enemies[i] = e
-        if e.dist >= w.ways[r].path.length {
+        if home || (!free && e.dist >= w.ways[r].path.length) {
             let cost = w.level.enemies[k].lives
             w.lives = if w.lives > cost { w.lives - cost } else { 0 }
             drop_enemy(mut w, i)
@@ -830,7 +843,7 @@ fn step_powers(mut w: World) {
         if w.level.enemies[k].jam > 0.0 && !e.under { jam(mut w, i) }
         if w.level.enemies[k].heal > 0.0 { repair(mut w, i) }
         if w.level.enemies[k].brood_count > 0 && e.dist > w.ways[e.route.to_u64()].entry + 60.0 {
-            for m in 0..w.level.enemies[k].brood_count { spawn(mut w, w.level.enemies[k].brood, e.route, std.f32.max(e.dist - 50.0 - 22.0 * m.to_f32(), 0.0), true) }
+            for m in 0..w.level.enemies[k].brood_count { spawn(mut w, w.level.enemies[k].brood, e.route, std.f32.max(e.dist - 50.0 - 22.0 * m.to_f32(), 0.0), true); if roams(w, e) { let n = w.enemies.len() - 1; let q = w.enemies[n]; q.x = e.x; q.y = e.y + (m.to_f32() - 1.0) * 14.0; w.enemies[n] = q } }
         }
     }
 }
@@ -869,6 +882,7 @@ fn shell_turret(mut w: World, e: Enemy) {
     let t = w.towers[hit]
     t.jam = w.level.enemies[k].jam
     t.heat = 0.0
+    if w.level.open { t.hp -= 110.0 * bite_now(w, e.kind) / bite(e.kind) }
     w.towers[hit] = t
     let (s, c) = std.f32.sin_cos(std.f32.atan2(t.y - e.y, t.x - e.x))
     let ahead: f32 = if e.kind == E_LAUNCHER { 14.0 } else { 40.0 }
@@ -977,7 +991,7 @@ fn bury_dead(mut w: World) {
         if e.kind > 0 && (e.kind < E_SHIELDMAN || e.kind > E_MEDIC) && e.kind != E_ARMORED { hear(mut w, if e.kind == 1 || e.kind >= E_LAUNCHER { SND_HIT } else { SND_BOOM }, e.x, e.y) }
         drop_enemy(mut w, i)
         let k = e.kind.to_u64()
-        for m in 0..w.level.enemies[k].cargo_count { spawn(mut w, w.level.enemies[k].cargo, e.route, std.f32.max(e.dist + 24.0 - 14.0 * m.to_f32(), 0.0), true) }
+        for m in 0..w.level.enemies[k].cargo_count { spawn(mut w, w.level.enemies[k].cargo, e.route, std.f32.max(e.dist + 24.0 - 14.0 * m.to_f32(), 0.0), true); if roams(w, e) { let n = w.enemies.len() - 1; let q = w.enemies[n]; q.x = e.x + (m % 2).to_f32() * 12.0; q.y = e.y + (m.to_f32() - 1.5) * 12.0; w.enemies[n] = q } }
     }
 }
 
@@ -992,6 +1006,7 @@ pub fn step(mut w: World) {
     move_enemies(mut w)
     if w.state == LOST { return }
     step_walls(mut w)
+    step_field(mut w)
     step_powers(mut w)
     step_towers(mut w)
     step_crafts(mut w)

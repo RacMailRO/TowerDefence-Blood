@@ -50,7 +50,7 @@ const ENEMIES = [
 const isBoss = k => k >= 6 && k <= 8 || k === 16, INSANE = 3;
 const HITS = ["terestru și naval", "terestru și naval", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru și naval", "terestru și naval", "aerian", "nimic", "terestru, naval și aerian", "nimic", "terestru și naval", "terestru, naval și aerian"], AIRBORNE = [3, 8, 9], AFLOAT = [13, 14, 15, 16];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly and which swim
 const KEYS = "123456789qergy", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
-const FENCE = { at: 100, name: "Baricadă", hint: "Se pune pe drum. Inamicii o ocolesc dacă au pe unde, altfel se opresc și trag în ea. Nu oprește aeronave și nave." }, FENCES = ["Saci și bușteni", "Beton și sârmă ghimpată", "Plăci de oțel", "Zid fortificat"], placed = () => placing === FENCE.at ? FENCE : TURRETS[placing];
+const FENCE = { at: 100, name: "Baricadă", get hint() { return LEVEL?.open ? "Se pune oriunde, de-a curmezișul drumului pe care vin. Inamicii o ocolesc sau o sparg, după ce e mai scurt." : "Se pune pe drum. Inamicii o ocolesc dacă au pe unde, altfel se opresc și trag în ea. Nu oprește aeronave și nave."; } }, FENCES = ["Saci și bușteni", "Beton și sârmă ghimpată", "Plăci de oțel", "Zid fortificat"], placed = () => placing === FENCE.at ? FENCE : TURRETS[placing];
 const weapon = at => TURRETS.find(t => t.at === at);
 const HUD = 48, SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -108,7 +108,7 @@ function record(id, m) {
   try { localStorage.setItem(KEY, JSON.stringify(results)); } catch { /* this match only */ }
   return news;
 }
-const campaign = createCampaign(MAPS, results);
+const campaign = createCampaign(MAPS.filter(m => !m.probe), results);
 const rows = (el, list) => el.replaceChildren(...list.flatMap(([a, b, hot]) => { const t = document.createElement("dt"), d = document.createElement("dd"); t.textContent = a; d.textContent = b; if (hot) d.className = "new"; return [t, d]; }));
 
 // ---- the match under way, kept in this browser so it can go on after the page was closed ----
@@ -166,7 +166,7 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
   if (back && from.from) game.td_regroup(handle, 20); game.td_trail(handle, trail ? 1 : 0); setFree(!!back && from.free); told = "";
   aimStrike(false); pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
   if (from && !back) forget();
-  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
+  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : LEVEL.open ? "Aici nu e drum. Inamicii ocolesc ce pui, iar săgețile arată pe unde vin." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
@@ -174,7 +174,8 @@ function showResults() {
     const card = $("list").children[i], el = card.lastChild, o = results[(mode === "campanie" ? "c:" : "") + slot(l.id, hard)], open = campaign.open(i);
     text(card.querySelector(".about"), `${l.about}. ${hard === INSANE ? `${l.waves} valuri, apoi fără sfârșit` : `${lab.td_waves(l.waves, hard)} valuri`}`);
     card.disabled = !open;
-    if (!open) el.textContent = `Câștigă „${MAPS[i - 1].name}” ca să se deschidă`;
+    if (l.probe && mode === "campanie") el.textContent = "Mereu deschisă, nu dă stele";
+    else if (!open) el.textContent = `Câștigă „${MAPS[i - 1].name}” ca să se deschidă`;
     else if (mode === "campanie") el.replaceChildren(stars(campaign.medal(l.id, hard)), ` ${HARD[hard]}, ${campaign.mapStars(l.id)} din 12 pe hartă`);
     else if (!o) el.textContent = hard === INSANE ? "Nejucată. Valuri fără sfârșit" : "Nejucată";
     else if (hard === INSANE) el.replaceChildren(...(o.medal ? [disc(o.medal), " "] : []), `Ai rezistat ${o.wave} valuri, record ${count(o.score)} puncte`);
@@ -253,17 +254,19 @@ const fences = () => { game.td_wall(handle, smallPtr, 16); return [...floats(sma
 $("fence").onclick = () => { if (playing && !over) pick(placing === FENCE.at ? -1 : FENCE.at); };
 /** 0 = repair, 1 = strengthen, 2 = take away. */
 const fence = what => { if (game.td_wall_work(handle, what) === 2) deny(`Nu ai destui bani pentru ${what ? "întărire" : "reparație"}.`); };
-$("mend").onclick = () => fence(0);
+/** Repairs what is selected: a barricade, or on an open map a weapon. */
+const mend = () => { if (fences()[0] >= 0) return fence(0); if (game.td_mend(handle) === 2) deny("Nu ai destui bani pentru reparație."); };
+$("mend").onclick = mend;
 let fallen = 0;
 /** The button with its price, the warning when one falls, and the panel of the selected one. */
 function showFences(f, money) {
   const b = $("fence"), note = `${f[11]}/${f[12]}`; b.classList.toggle("ready", f[11] < f[12] && (free || money >= f[14])); if (b.dataset.left !== note) { b.dataset.left = note; b.title = `${FENCE.name}, ${f[14]} bani. ${FENCE.hint} Cel mult ${f[12]} deodată. Tasta C`; b.setAttribute("aria-label", FENCE.name); }
-  if (f[13] > fallen) say("O baricadă a căzut."); fallen = f[13];
+  if (f[13] > fallen) say(LEVEL.open ? "O armă sau o baricadă a fost distrusă." : "O baricadă a căzut."); fallen = f[13];
   if (f[0] < 0) return false;
   const [level, hp, full, due, mend, up, back, , , round, more] = f, n = x => num(x, 0);
   text($("p-name"), FENCE.name); text($("p-way"), `${FENCES[level]}, nivel ${level + 1}`);
   const shown = [["Rezistență", `${n(Math.max(hp, 0))} din ${n(full)}${more ? ` \u2192 ${n(more)}` : ""}`]], key = JSON.stringify(shown); if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
-  text($("p-help"), due ? "Se lucrează la ea." : round ? "Se poate ocoli: cei mai mulți vor lua celălalt drum." : "Nu are ocol: inamicii se opresc și trag în ea."); $("p-help").hidden = false; $("p-aim").hidden = $("ways").hidden = true;
+  text($("p-help"), due ? "Se lucrează la ea." : LEVEL.open ? "Săgețile arată pe unde o ocolesc." : round ? "Se poate ocoli: cei mai mulți vor lua celălalt drum." : "Nu are ocol: inamicii se opresc și trag în ea."); $("p-help").hidden = false; $("p-aim").hidden = $("ways").hidden = true;
   $("mend").hidden = !mend; text($("mend"), `Repară ${mend}`); $("mend").disabled = !free && money < mend; $("mend").title = "Tasta X";
   $("upgrade").hidden = false; $("upgrade").disabled = !up || (!free && money < up); $("upgrade").style.setProperty("--done", "0%"); text($("upgrade"), up ? `Întărește ${up}` : "Nivel maxim"); $("upgrade").title = "Tasta U"; text($("sell"), `Demontează ${back}`);
   return true;
@@ -397,7 +400,7 @@ addEventListener("keydown", e => {
   if (k === "-") return camera.zoomBy(1 / 1.2);
   if (e.repeat) return;
   if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "i") showStats(); else if (k === "p") options(); else if (k === "b") $("mini-show").click();
-  else if (k === "x" && !$("panel").hidden && !$("mend").hidden) fence(0); else if (k === "c" && ($("panel").hidden || $("ways").hidden)) $("fence").click();
+  else if (k === "x" && !$("panel").hidden && !$("mend").hidden) mend(); else if (k === "c" && ($("panel").hidden || $("ways").hidden)) $("fence").click();
   else if (i >= 0) pick(placing === i ? -1 : i);
   else if ("jkl".includes(k)) power("jkl".indexOf(k));
   else if (k === "escape") { aimStrike(false); pick(-1); game.td_select(handle, -999, -999); }
@@ -474,12 +477,14 @@ function hud() {
   const [least, most] = camera.limits(); $("out").disabled = least; $("in").disabled = most;
   const f = fences(), fenced = showFences(f, money);
   let [kind, level, up, back, x, y, dmg, range, gap, slow, work, total] = s.slice(10), raising = s[26] > 0;
-  $("panel").hidden = (kind < 0 && !fenced) || state >= 2; if (fenced) { x = f[7]; y = f[8]; } else $("mend").hidden = true;
+  $("panel").hidden = (kind < 0 && !fenced) || state >= 2; if (fenced) { x = f[7]; y = f[8]; }
   if (!$("panel").hidden && !fenced) {
     const def = LEVEL.towers[kind], now = weapon(kind), v = s[22], way = s[31], choose = level === 1, next = level === TOP || choose ? -1 : nextOf(level, way);
     text($("p-name"), now.name); text($("p-way"), `${way ? `${now.ways[way - 1][0]}, ` : ""}nivel ${level + 1}`);
     const f = (n, d = 0) => num(n, d), list = facts(kind, def, v, f), then = next < 0 ? list : facts(kind, def, next, f);
-    const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
+    const tough = game.td_strength(handle, smallPtr, 5) ? [...floats(smallPtr, 5)] : null, fix = tough?.[3] ?? 0;   // on open maps weapons can be shot to pieces
+    $("mend").hidden = !fix; if (fix) { text($("mend"), `Repară ${fix}`); $("mend").disabled = !free && money < fix; $("mend").title = "Tasta X"; }
+    const shown = [...(tough ? [["Rezistență", `${f(tough[0])} din ${f(tough[1])}${tough[4] ? ` \u2192 ${f(tough[4])}` : ""}`]] : []), ...list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b])], key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
     const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`), ...(sky && game.td_air(handle, smallPtr, 3) ? bearing(sky, [...floats(smallPtr, 3)]) : [])].filter(Boolean).join("\n");
     text($("p-help"), help); $("p-help").hidden = !help; orders();
@@ -545,7 +550,7 @@ function drawMini(now) {
   if (box.hidden || mini.hidden || now - miniAt < 90) return; miniAt = now;
   const k = mini.width / LEVEL.w; pen.globalAlpha = 1; if (thumb.complete && thumb.naturalWidth) pen.drawImage(thumb, 0, 0, mini.width, mini.height); pen.fillStyle = "#0005"; pen.fillRect(0, 0, mini.width, mini.height);
   using.map((what, i) => [what, i]).sort((a, b) => a[0] - b[0]).forEach(([what, i]) => {   // the roads and lanes of the coming wave, a boss on top
-    if (!what) return; const { px, py, air } = LEVEL.routes[i]; pen.beginPath(); px.forEach((x, j) => pen.lineTo(x * k, py[j] * k)); pen.lineJoin = "round";
+    if (!what) return; let { px, py, air } = LEVEL.routes[i]; if (LEVEL.open && !air) { const n = game.td_way(handle, i, radarPtr, RADAR), at = [...floats(radarPtr, n * 2)]; px = at.filter((_, j) => j % 2 === 0); py = at.filter((_, j) => j % 2); } pen.beginPath(); px.forEach((x, j) => pen.lineTo(x * k, py[j] * k)); pen.lineJoin = "round";
     pen.setLineDash(air === 1 ? [10, 7] : []); pen.strokeStyle = "#000a"; pen.lineWidth = 7; pen.stroke(); pen.strokeStyle = WAYS[what]; pen.lineWidth = 4; pen.stroke();
   }); pen.setLineDash([]);
   const n = game.td_radar(handle, radarPtr, RADAR), dots = floats(radarPtr, n * 3);

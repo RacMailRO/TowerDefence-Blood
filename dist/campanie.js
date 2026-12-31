@@ -28,7 +28,7 @@ export function createCampaign(maps, results) {
     spent: () => WORKSHOP.reduce((n, u) => n + u.cost.slice(0, c.level(u.id)).reduce((a, b) => a + b, 0), 0),
     left: () => c.stars() - c.spent(),
     /** Open: the first map, the ones after a won map, and the ones already played. */
-    open: i => all || i === 0 || c.mapStars(maps[i - 1].id) > 0 || LEVELS.some(h => results[`${maps[i].id}:${h}`] || results[`c:${maps[i].id}:${h}`]),
+    open: i => all || !maps[i] || i === 0 || c.mapStars(maps[i - 1].id) > 0 || LEVELS.some(h => results[`${maps[i].id}:${h}`] || results[`c:${maps[i].id}:${h}`]),
     buy(u) { const n = c.level(u.id); if (n >= u.cost.length || u.cost[n] > c.left()) return false; owned[u.id] = n + 1; save(); return true; },
     reset() { owned = {}; save(); },
     /** A copy of the level with everything that was bought. */
