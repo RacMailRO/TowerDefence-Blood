@@ -194,6 +194,19 @@ function help(kind = -1, variant = 0) { guide ??= createGuide($("guide"), { turr
 $("help").onclick = () => { const s = playing ? floats(hudPtr, HUD) : []; placing >= 0 ? help(TURRETS[placing].at) : help(s[10] ?? -1, s[22]); }; $("to-guide").onclick = () => help(); $("guide-close").onclick = () => $("guide").close();
 $("guide").onclose = () => { if (ran) setPaused(false); ran = false; };
 $("version").textContent = `Versiunea ${DATA.version}`;
+// ---- what every version changed; tools/build.mjs takes it from CHANGELOG.md ----
+$("version").onclick = async () => {
+  const body = $("news-body"); $("news").showModal(); if (body.childElementCount) return;
+  try {
+    const day = new Intl.DateTimeFormat("ro", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    for (const v of await load("date/noutati.json").then(r => r.json())) {
+      const h = document.createElement("h2"), t = document.createElement("time"), ul = document.createElement("ul"); t.dateTime = v.date; t.textContent = day.format(new Date(v.date)); h.append(v.version, t);
+      ul.append(...v.changes.map(c => { const li = document.createElement("li"); li.textContent = c; return li; })); body.append(h, ul);
+    }
+    body.focus();
+  } catch { body.textContent = "Lista nu s-a încărcat. Verifică dacă serverul mai rulează, apoi încearcă din nou."; }
+};
+$("news-close").onclick = () => $("news").close();
 function menu() { showResults(); if (playing && !over) setPaused(true); $("back").hidden = !playing || over; const k = $("back").hidden ? kept() : null; $("resume").hidden = !k; if (k) { const m = MAPS.findIndex(x => x.id === k.map); text($("resume-what"), `${MAPS[m].name}, ${HARD[k.hard]}, valul ${k.wave}${k.hard === INSANE ? "" : ` din ${MAPS[m].waves}`}`); $("resume").onclick = () => choose(m, k.hard, k.tour, k); } if (!$("menu").open) $("menu").showModal(); (k ? $("resume") : $("hard").querySelector(":checked")).focus({ focusVisible: false }); }
 $("maps").onclick = menu; $("back").onclick = () => { $("menu").close(); setPaused(false); };
 $("menu").oncancel = e => { if ($("back").hidden) e.preventDefault(); else setPaused(false); };

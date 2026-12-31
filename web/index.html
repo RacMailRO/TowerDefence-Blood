@@ -105,7 +105,7 @@
 
   <dialog id="menu">
     <h1>Alege harta</h1>
-    <span id="version"></span>
+    <button id="version" type="button" title="Ce s-a schimbat în fiecare versiune"></button>
     <div id="menu-top">
       <fieldset id="mode" class="pick"><legend>Joc</legend><label><input type="radio" name="mode" value="campanie">Campanie</label><label><input type="radio" name="mode" value="liber">Joc liber</label></fieldset>
       <div id="purse"><span id="stars"></span><button id="to-shop">Atelier</button></div>
@@ -118,6 +118,11 @@
     <p id="keys"><span class="wide">Rotița mărește și micșorează. Trage cu mouse-ul sau folosește săgețile ca să te deplasezi.</span><span class="tiny">Deplasezi harta cu un deget și o mărești cu două. Alegi turela, o tragi la locul ei, apoi apeși Construiește.</span></p>
     <button id="install" class="quiet" hidden>Instalează jocul</button>
     <button id="back" class="quiet" hidden>Înapoi la partidă</button>
+  </dialog>
+
+  <dialog id="news" aria-labelledby="news-title">
+    <div id="news-top"><h1 id="news-title">Noutăți</h1><button id="news-close">Închide</button></div>
+    <div id="news-body" tabindex="0"></div>
   </dialog>
 
   <dialog id="options" aria-labelledby="options-title">
