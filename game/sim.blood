@@ -69,6 +69,21 @@ pub fn rules_for(difficulty: u32) -> Rules {
     else { Rules { hp: 1.0, speed: 1.0, money: 1.0, rest: 1.0 } }
 }
 
+/// How many waves a map with `own` waves of its own has: a quarter more on NORMAL, half as many again on HARD. INSANE goes on past `own` without end.
+pub fn waves_on(own: u32, difficulty: u32) -> u32 {
+    if difficulty == NORMAL { own + own / 4 } else if difficulty == HARD { own + own / 2 } else { own }
+}
+
+/// The wave that wins the match.
+pub fn last_wave(w: World) -> u32 { waves_on(w.level.waves.len().to_u32(), w.difficulty) }
+
+/// Where wave `n` comes from: the number of a wave of the level, or, over that, how far past them a made-up one is. The level's last wave stays the last of the match.
+pub fn source_of(w: World, n: u32) -> u32 {
+    let own = w.level.waves.len().to_u32()
+    let last = last_wave(w)
+    if last == own || n < own { n } else if n == last { own } else { n + 1 }
+}
+
 const REPAIR_GAP: f32 = 0.25
 /// Lightning does this many times its damage to a shield.
 pub const SHOCK: f32 = 3.0
@@ -330,7 +345,7 @@ fn survey(mut w: World) {
     let n = w.ways.len()
     w.all_use = Vec.filled<u32>(n, IDLE)
     w.first_use = Vec.filled<u32>(n, 0)
-    let last = w.level.waves.len().to_u32() + (if w.endless { 6 } else { 0 })
+    let last = last_wave(w) + (if w.endless { 6 } else { 0 })
     for k in 1..last + 1 {
         let using = way_use(w, k)
         for r in 0..n {
@@ -531,7 +546,7 @@ pub fn early_bonus(w: World) -> u32 {
 }
 
 pub fn can_call(w: World) -> bool {
-    w.state < WON && (w.endless || w.wave.to_u64() < w.level.waves.len()) && !arriving(w)
+    w.state < WON && (w.endless || w.wave < last_wave(w)) && !arriving(w)
 }
 
 pub fn next_wave(mut w: World) -> bool {
@@ -552,9 +567,10 @@ pub fn next_wave(mut w: World) -> bool {
     true
 }
 
-/// How many times stronger enemies are in wave `n`. Past the level's own waves it also compounds, so no defence holds forever.
+/// How many times stronger enemies are in wave `n`. In the endless mode, past the level's own waves, it also compounds, so no defence holds forever.
 pub fn strength(w: World, n: u32) -> f32 {
     let k = 1.0 + w.level.hp_growth * (n - 1).to_f32()
+    if !w.endless { return k }
     for _i in w.level.waves.len()..std.num.max(n.to_u64(), w.level.waves.len()) { k *= 1.06 }
     k
 }
@@ -568,18 +584,19 @@ pub fn armor_in(w: World, k: u64, n: u32) -> f32 {
 /// Full health of enemy kind `k` in wave `n`.
 pub fn health_in(w: World, k: u64, n: u32) -> f32 { w.level.enemies[k].hp * w.rules.hp * strength(w, std.num.max(n, 1)) }
 
-/// The groups of wave `n`, counted from 1. The level lists the first ones; the endless mode makes up the rest, always the same.
+/// The groups of wave `n`, counted from 1. The level lists its own; the harder difficulties add some before the last one and the endless mode goes on after it, always the same.
 pub fn wave_plan(w: World, n: u32) -> Vec<Group> {
     let out: Vec<Group> = []
     let own = w.level.waves.len()
     if n == 0 { return move out }
-    if n.to_u64() <= own {
-        for g in 0..w.level.waves[n.to_u64() - 1].len() { out.push(w.level.waves[n.to_u64() - 1][g]) }
+    if !w.endless && n > last_wave(w) { return move out }
+    let from = source_of(w, n)
+    if from.to_u64() <= own {
+        for g in 0..w.level.waves[from.to_u64() - 1].len() { out.push(w.level.waves[from.to_u64() - 1][g]) }
         return move out
     }
-    if !w.endless { return move out }
-    let past = n - own.to_u32()
-    let more = 1.0 + 0.09 * past.to_f32()
+    let past = from - own.to_u32()
+    let more = 1.0 + 0.09 * (if w.endless { past } else { std.num.max(n, 10) - 9 }).to_f32()   // before the last wave of a long map the crowds are already large
     let mix = past % 6
     if mix == 1 { crowd(mut out, E_SOLDIER, 45, 0.3, 0.0, more); crowd(mut out, E_GUARD, 4, 2.4, 4.0, more); crowd(mut out, E_APC, 3, 3.0, 8.0, more) }
     else if mix == 2 { crowd(mut out, E_BUGGY, 22, 0.55, 0.0, more); crowd(mut out, E_APC, 3, 3.0, 5.0, more) }
@@ -667,7 +684,7 @@ fn step_waves(mut w: World) {
         }
     }
     if arriving(w) { return }
-    if !w.endless && w.wave.to_u64() == w.level.waves.len() {
+    if !w.endless && w.wave == last_wave(w) {
         if w.enemies.is_empty() && w.lives > 0 { w.state = WON; hear(mut w, SND_WON, 0.0, 0.0) }
         return
     }
@@ -695,7 +712,7 @@ pub fn medal(w: World) -> u32 {
 /// Enemies and early waves always count. A win adds 200 for each life left and 10 for each second under par.
 pub fn score(w: World) -> u32 {
     if w.state != WON { return w.points }
-    w.points + (w.lives - std.num.min(w.mended, w.lives)) * 200 + (std.f32.max(w.level.par - w.clock, 0.0) * 10.0).to_u32()
+    w.points + (w.lives - std.num.min(w.mended, w.lives)) * 200 + (std.f32.max(w.level.par * last_wave(w).to_f32() / w.level.waves.len().to_f32() - w.clock, 0.0) * 10.0).to_u32()
 }
 
 // ---- combat ----

@@ -29,6 +29,10 @@ pub fn td_draw(h: u64, mut out: [f32]) -> u32 {
     under | (all << 16)
 }
 
+/// How many waves a map with `own` waves has on a difficulty.
+@export("td_waves")
+pub fn td_waves(own: u32, difficulty: u32) -> u32 { waves_on(own, difficulty) }
+
 /// Numbers for the interface, in the order that web/main.js reads them.
 @export("td_hud")
 pub fn td_hud(h: u64, mut out: [f32]) -> bool {
@@ -38,7 +42,7 @@ pub fn td_hud(h: u64, mut out: [f32]) -> bool {
     out[0] = w.money.to_f32()
     out[1] = w.lives.to_f32()
     out[2] = w.wave.to_f32()
-    out[3] = if w.endless { 0.0 } else { w.level.waves.len().to_f32() }
+    out[3] = if w.endless { 0.0 } else { last_wave(w).to_f32() }
     out[4] = w.state.to_f32()
     out[5] = w.countdown
     out[6] = w.enemies.len().to_f32()

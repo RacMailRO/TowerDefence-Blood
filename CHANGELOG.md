@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.21.0 (2026-12-31)
+
+- Numărul de valuri crește cu dificultatea: pe Normal cu un sfert față de Ușor, pe Greu cu jumătate
+- Valurile în plus vin înaintea valului final al hărții, cu inamici tot mai mulți și cu vremea hărții
+- Meniul arată câte valuri are fiecare hartă la dificultatea aleasă
+- Bonusul de timp se calculează după noul număr de valuri
+
 ## 0.20.0 (2026-12-31)
 
 - Vremea schimbă lupta: ceață, ploaie, furtună de nisip, viscol și ploaie de cenușă, pe valuri anume de pe fiecare hartă
