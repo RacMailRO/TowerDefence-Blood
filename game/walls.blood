@@ -1,0 +1,289 @@
+/// Barricades across a road. What marches stops in front of one and shoots at it, unless a detour is quicker than breaking it.
+/// Aircraft and ships don't care.
+namespace td
+
+/// What the page calls a barricade where it would name a weapon.
+pub const WALL: u32 = 100
+pub const WALL_TOP: u32 = 3
+pub const WALLS_MAX: u64 = 4
+/// Half its depth along the road.
+const WALL_HALF: f32 = 20.0
+/// How much of its strength comes back in a second while it is being built or repaired.
+const WALL_WORK: f32 = 0.25
+/// Barricades keep this far from each other, along the ground.
+const WALL_GAP: f32 = 130.0
+
+@derive(std.Json, Copy)
+pub struct Wall {
+    pub id: u32, pub x: f32, pub y: f32, pub angle: f32, pub level: u32, pub hp: f32,
+    /// Strength still to come from the work under way.
+    pub due: f32,
+    pub spent: u32,
+    /// 1 when hit, then fades.
+    pub hit: f32
+}
+
+/// Where the ways `from` and `to` part: at `at` along the first, at `there` along the second.
+@derive(Copy)
+pub struct Fork { pub from: u32, pub to: u32, pub at: f32, pub there: f32 }
+
+pub struct WallSite { pub code: u32, pub x: f32, pub y: f32, pub angle: f32 }
+
+pub fn wall_hp(level: u32) -> f32 { if level == 0 { 1000.0 } else if level == 1 { 2300.0 } else if level == 2 { 4800.0 } else { 9000.0 } }
+/// Price of reaching a level from the one before it.
+pub fn wall_cost(level: u32) -> u32 { if level == 0 { 70 } else if level == 1 { 90 } else if level == 2 { 150 } else { 260 } }
+
+fn wall_worth(level: u32) -> u32 {
+    let sum: u32 = 0
+    for l in 0..level + 1 { sum += wall_cost(l) }
+    sum
+}
+
+/// Damage a second to a barricade in wave 1.
+fn bite(kind: u32) -> f32 {
+    if kind == 1 { 8.0 } else if kind == 2 { 34.0 } else if kind == 4 || kind == 18 { 2.0 } else if kind == 5 || kind == 10 { 6.0 } else if kind == 6 || kind == 7 { 170.0 } else if kind == 11 { 14.0 } else if kind == 12 { 42.0 }
+    else if kind == 19 { 26.0 } else if kind == 20 { 4.0 } else if kind == 21 { 12.0 } else if kind == 22 { 14.0 } else { 5.0 }
+}
+
+/// How far from a barricade the last of a kind stop.
+fn arm_length(kind: u32) -> f32 { if kind == 2 || kind == 12 { 80.0 } else if kind == 6 || kind == 7 { 50.0 } else if kind == 19 { 130.0 } else if kind == 17 { 25.0 } else { 60.0 } }
+
+/// Enemies grow stronger from wave to wave, their guns half as fast as their lives.
+fn bite_now(w: World, kind: u32) -> f32 { bite(kind) * (0.5 + 0.5 * health_in(w, kind.to_u64(), w.wave) / w.level.enemies[kind.to_u64()].hp) }
+
+fn on_roads(v: Way) -> bool { !v.air && !v.water }
+
+/// Looks for the places where one road leaves another.
+pub fn find_forks(ways: [Way]) -> Vec<Fork> {
+    let out: Vec<Fork> = []
+    for r in 0..ways.len() {
+        for q in 0..ways.len() {
+            if r == q || !on_roads(ways[r]) || !on_roads(ways[q]) { continue }
+            let d = ways[r].entry
+            let last: f32 = -1.0   // on `q`, while the two run together
+            while d < ways[r].path.length - 60.0 {
+                let there = together(ways[r].path, d, ways[q].path)
+                if there < 0.0 && last >= 0.0 {
+                    let s: f32 = 0.0   // from the last place they shared, step by step
+                    while s < 40.0 {
+                        let a = pose(ways[r].path, d - 40.0 + s)
+                        let b = pose(ways[q].path, last + s)
+                        if std.f32.hypot(a.x - b.x, a.y - b.y) > 5.0 { break }
+                        s += 4.0
+                    }
+                    let back = std.f32.max(s - 4.0, 0.0)
+                    out.push(Fork { from: r.to_u32(), to: q.to_u32(), at: d - 40.0 + back, there: last + back })
+                }
+                last = there
+                d += 40.0
+            }
+        }
+    }
+    move out
+}
+
+/// Where on `q` the road `p` runs at distance `d`, or less than 0 if it is not the same road there.
+fn together(p: Path, d: f32, q: Path) -> f32 {
+    let a = pose(p, d)
+    let there = nearest(q, a.x, a.y)
+    let b = pose(q, there)
+    if std.f32.hypot(a.x - b.x, a.y - b.y) < 9.0 && a.dx * b.dx + a.dy * b.dy > 0.96 { there } else { -1.0 }
+}
+
+/// Where the barricade stands along a way, or less than 0 if the way goes elsewhere.
+fn gate_on(v: Way, x: f32, y: f32) -> f32 {
+    if !on_roads(v) || road_distance(v.path, x, y) > 26.0 { return -1.0 }
+    nearest(v.path, x, y)
+}
+
+/// Works out again where every barricade stands on every way.
+pub fn set_gates(mut w: World) {
+    let gates: Vec<f32> = []
+    for i in 0..w.walls.len() { for r in 0..w.ways.len() { gates.push(gate_on(w.ways[r], w.walls[i].x, w.walls[i].y)) } }
+    w.gates = move gates
+}
+
+/// The place on a road closest to a point. 0 = free, 1 = no road or no room there, 5 = there are enough barricades.
+pub fn wall_site(w: World, x: f32, y: f32) -> WallSite {
+    let site = WallSite { code: 1, x, y, angle: 0.0 }
+    let near = w.level.road_half + 40.0
+    for r in 0..w.ways.len() {
+        if !on_roads(w.ways[r]) { continue }
+        let far = road_distance(w.ways[r].path, x, y)
+        if far >= near { continue }
+        near = far
+        let d = nearest(w.ways[r].path, x, y)
+        let p = pose(w.ways[r].path, d)
+        site.x = p.x
+        site.y = p.y
+        site.angle = std.f32.atan2(p.dy, p.dx)
+        let inside = false
+        for i in 0..w.ways[r].tunnels.len() { if d > w.ways[r].tunnels[i].from - 70.0 && d < w.ways[r].tunnels[i].to + 70.0 { inside = true } }
+        site.code = if inside || d < w.ways[r].entry + 260.0 || d > w.ways[r].path.length - 200.0 || p.y < w.level.top + 20.0 || p.y > w.level.bottom - 20.0 { 1 } else { 0 }
+    }
+    for i in 0..w.walls.len() { if std.f32.hypot(w.walls[i].x - site.x, w.walls[i].y - site.y) < WALL_GAP { site.code = 1 } }
+    if site.code == 0 && w.walls.len() >= WALLS_MAX { site.code = 5 }
+    site
+}
+
+/// 0 = built, 1 = not here, 2 = not enough money, 3 = the match is over, 5 = there are enough already.
+pub fn build_wall(mut w: World, x: f32, y: f32) -> u32 {
+    if w.state >= WON { return 3 }
+    let site = wall_site(w, x, y)
+    if site.code != 0 { return site.code }
+    if !affords(w, wall_cost(0)) { return 2 }
+    let spent = pay(mut w, wall_cost(0))
+    w.next_id += 1
+    let full = wall_hp(0)
+    let at_once = w.state == READY
+    w.walls.push(Wall { id: w.next_id, x: site.x, y: site.y, angle: site.angle, level: 0, hp: if at_once { full } else { full * 0.25 }, due: if at_once { 0.0 } else { full * 0.75 }, spent, hit: 0.0 })
+    set_gates(mut w)
+    w.fx.dust(site.x, site.y)
+    hear(mut w, SND_BUILD, site.x, site.y)
+    0
+}
+
+pub fn wall_repair_cost(t: Wall) -> u32 {
+    let gone = 1.0 - (t.hp + t.due) / wall_hp(t.level)
+    if gone < 0.005 { 0 } else { (wall_worth(t.level).to_f32() * gone * 0.5 + 0.99).to_u32() }
+}
+
+pub fn wall_value(t: Wall) -> u32 { (t.spent.to_f32() * 0.5 * t.hp / wall_hp(t.level)).to_u32() }
+
+/// `what`: 0 = repair, 1 = strengthen, 2 = take away. 0 = done, 1 = nothing to do, 2 = not enough money.
+pub fn work_wall(mut w: World, i: u64, what: u32) -> u32 {
+    if w.state >= WON || i >= w.walls.len() { return 1 }
+    let t = w.walls[i]
+    if what == 2 {
+        w.money += wall_value(t)
+        w.fx.dust(t.x, t.y)
+        hear(mut w, SND_SELL, t.x, t.y)
+        drop_wall(mut w, i)
+        return 0
+    }
+    if what == 1 && t.level >= WALL_TOP { return 1 }
+    let cost = if what == 0 { wall_repair_cost(t) } else { wall_cost(t.level + 1) }
+    if cost == 0 { return 1 }
+    if !affords(w, cost) { return 2 }
+    let paid = pay(mut w, cost)
+    if what == 0 { t.due = wall_hp(t.level) - t.hp } else {   // the damage stays, the new strength comes on top
+        t.due += wall_hp(t.level + 1) - wall_hp(t.level)
+        t.level += 1
+        t.spent += paid
+    }
+    if w.state == READY { t.hp += t.due; t.due = 0.0 }
+    w.walls[i] = t
+    hear(mut w, SND_WORK, t.x, t.y)
+    0
+}
+
+fn drop_wall(mut w: World, i: u64) {
+    let left: Vec<Wall> = []
+    for k in 0..w.walls.len() { if k != i { left.push(w.walls[k]) } }
+    w.walls = move left
+    w.wall = if w.wall == NONE || w.wall.to_u64() == i { NONE } else if w.wall.to_u64() > i { w.wall - 1 } else { w.wall }
+    set_gates(mut w)
+}
+
+/// Seconds a kind needs from `d` along a way to the base, with the barricades it would have to break.
+fn toll(w: World, kind: u32, r: u64, d: f32) -> f32 {
+    let sum = (w.ways[r].path.length - d) / std.f32.max(w.level.enemies[kind.to_u64()].speed * w.rules.speed, 1.0)
+    let crowd: f32 = if w.level.enemies[kind.to_u64()].boss == 1 { 1.0 } else if kind == 2 || kind == 12 { 2.0 } else { 5.0 }   // nobody breaks one alone
+    let n = w.ways.len()
+    for i in 0..w.walls.len() { if w.gates[i * n + r] > d { sum += (w.walls[i].hp + w.walls[i].due) / (bite_now(w, kind) * crowd) } }
+    sum
+}
+
+fn barred(w: World, r: u64, d: f32) -> bool {
+    let n = w.ways.len()
+    for i in 0..w.walls.len() { if w.gates[i * n + r] > d { return true } }
+    false
+}
+
+/// The way an enemy about to come in on `r` really takes. Only what is fast picks another entrance when that is quicker; the rest keep to the announced one and turn off at forks.
+pub fn entrance_for(w: World, kind: u32, r: u32) -> u32 {
+    if w.walls.is_empty() || w.level.enemies[kind.to_u64()].fly != ON_LAND || !barred(w, r.to_u64(), 0.0) { return r }
+    if kind != 1 && kind != 20 && kind != 21 { return r }
+    let best = r
+    let least = toll(w, kind, r.to_u64(), 0.0)
+    for q in 0..w.ways.len() {
+        if !on_roads(w.ways[q]) || w.ways[q].wave > w.wave { continue }
+        let t = toll(w, kind, q, 0.0)
+        if t < least - 1.0 { least = t; best = q.to_u32() }
+    }
+    best
+}
+
+/// At a fork passed between `before` and now, turns off if the road ahead is barred and the other one is quicker.
+pub fn turn_off(w: World, mut e: Enemy, before: f32) {
+    let from = e.route
+    for i in 0..w.forks.len() {
+        let f = w.forks[i]
+        if f.from != from || f.at <= before || f.at > e.dist { continue }
+        if !barred(w, e.route.to_u64(), e.dist) { return }
+        let there = f.there + e.dist - f.at
+        if toll(w, e.kind, f.to.to_u64(), there) < toll(w, e.kind, e.route.to_u64(), e.dist) - 1.0 { e.route = f.to; e.dist = there; return }
+    }
+}
+
+/// True if there is a way round the barricade: a fork before it.
+pub fn has_detour(w: World, i: u64) -> bool {
+    let n = w.ways.len()
+    for k in 0..w.forks.len() {
+        let f = w.forks[k]
+        let gate = w.gates[i * n + f.from.to_u64()]
+        if gate > f.at && w.gates[i * n + f.to.to_u64()] < f.there { return true }
+    }
+    false
+}
+
+/// Keeps an enemy that has walked from `before` in front of the next barricade and lets it shoot. True while it stands.
+pub fn held_up(mut w: World, mut e: Enemy, before: f32) -> bool {
+    let n = w.ways.len()
+    let r = e.route.to_u64()
+    for i in 0..w.walls.len() {
+        let gate = w.gates[i * n + r]
+        if gate < 0.0 || before >= gate - WALL_HALF { continue }
+        // a crowd spreads out: each of them has a place of its own
+        let own = (e.id.to_f32() * 0.618) % 1.0
+        let stop = gate - WALL_HALF - w.level.enemies[e.kind.to_u64()].radius - arm_length(e.kind) * own
+        if e.dist < stop { continue }
+        e.dist = std.f32.max(before, std.f32.min(stop, e.dist))
+        if e.stun > 0.0 { return true }
+        let t = w.walls[i]
+        t.hp -= bite_now(w, e.kind) * DT
+        let beat = w.time * (if bite(e.kind) > 20.0 { 0.45 } else { 0.9 }) + own * 7.0
+        if beat.floor() != (beat - DT * (if bite(e.kind) > 20.0 { 0.45 } else { 0.9 })).floor() {
+            let (s, c) = std.f32.sin_cos(e.angle)
+            let ahead = w.level.enemies[e.kind.to_u64()].radius * 1.3
+            t.hit = 1.0
+            w.fx.muzzle(e.x + c * ahead, e.y + s * ahead, e.angle)
+            let side = (own - 0.5) * 80.0
+            if bite(e.kind) > 20.0 { w.fx.blast(t.x - s * side - c * 14.0, t.y + c * side - s * 14.0, 0.2); hear(mut w, SND_HIT, t.x, t.y) } else { w.fx.ember(t.x - s * side - c * 14.0, t.y + c * side - s * 14.0) }
+        }
+        w.walls[i] = t
+        return true
+    }
+    false
+}
+
+pub fn step_walls(mut w: World) {
+    let i: u64 = 0
+    while i < w.walls.len() {
+        let t = w.walls[i]
+        t.hit = std.f32.max(t.hit - DT * 5.0, 0.0)
+        if t.due > 0.0 {
+            let now = std.f32.min(t.due, wall_hp(t.level) * WALL_WORK * DT)
+            t.due -= now
+            t.hp += now
+        }
+        w.walls[i] = t
+        if t.hp > 0.0 { i += 1; continue }
+        w.fx.shatter(WALL + t.level, t.x, t.y, 12, 0.0, 1.1)
+        w.fx.blast(t.x, t.y, 0.7)
+        w.fx.dust(t.x, t.y)
+        hear(mut w, SND_BOOM, t.x, t.y)
+        w.fallen += 1
+        drop_wall(mut w, i)
+    }
+}

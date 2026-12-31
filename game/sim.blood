@@ -143,6 +143,8 @@ pub struct Enemy {
     /// Who set it alight and who hit it last: a turret's id, `STRIKER` or 0.
     @std.Json(default) pub lit_by: u32
     @std.Json(default) pub hit_by: u32
+    /// Stands in front of a barricade.
+    @std.Json(default) pub held: bool
 }
 
 @derive(std.Json, Copy)
@@ -268,6 +270,13 @@ pub struct World {
     pub rays: Vec<Ray>
     pub patches: Vec<Patch>
     pub crafts: Vec<Craft>
+    pub walls: Vec<Wall>
+    /// Where each barricade stands along each way, ways within barricades; less than 0 = not on it.
+    pub gates: Vec<f32>
+    pub forks: Vec<Fork>
+    /// The selected barricade, and how many have been shot down so far.
+    pub wall: u32
+    pub fallen: u32
     pub planes: Vec<Plane>
     pub tally: Vec<Tally>
     /// Whose damage `hurt` counts right now.
@@ -338,8 +347,9 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let lives = level.lives
     let seed = level.seed
     let fx = new_fx(level.ground)
+    let forks = find_forks(ways)
     let w = World {
-        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: move fx, sounds: [],
+        level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], walls: [], gates: [], forks: move forks, wall: NONE, fallen: 0, planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: move fx, sounds: [],
         money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, rest: 0.0, mark: "", trail: true, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
@@ -387,7 +397,7 @@ pub fn set_free(mut w: World, on: bool) {
 pub fn affords(w: World, cost: u32) -> bool { w.free || w.money >= cost }
 
 /// Takes the money and returns what was really paid.
-fn pay(mut w: World, cost: u32) -> u32 {
+pub fn pay(mut w: World, cost: u32) -> u32 {
     if w.free { return 0 }
     w.money -= cost
     cost
@@ -676,7 +686,7 @@ fn spawn(mut w: World, kind: u32, route: u32, dist: f32, poor: bool) {
     let shield = w.level.enemies[k].shield * hp / w.level.enemies[k].hp
     let timer = if w.level.enemies[k].brood_count > 0 { w.level.enemies[k].brood_every } else { w.level.enemies[k].jam_every * 0.5 }
     if w.level.enemies[k].boss == 1 { hear(mut w, SND_BOSS, 0.0, 0.0) }
-    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, armor: armor_in(w, k, w.wave), melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false, lit_by: 0, hit_by: 0 })
+    w.enemies.push(Enemy { id: w.next_id, kind, dist, lane, hp, max_hp: hp, slow: 1.0, slow_left: 0.0, x: -500.0, y: -500.0, angle: 3.14, hit: 0.0, stun: 0.0, steady: 0.0, burn: 0.0, burn_left: 0.0, brittle: 1.0, brittle_left: 0.0, armor: armor_in(w, k, w.wave), melt: 0.0, shield, max_shield: shield, mend: 0.0, flare: 0.0, timer, mended: -9.0, poor, under: false, route, seen: 0.0, veiled: false, lit_by: 0, hit_by: 0, held: false })
 }
 
 fn step_waves(mut w: World) {
@@ -687,7 +697,8 @@ fn step_waves(mut w: World) {
         if w.spawned[g] < q.count && w.wave_time >= q.start + q.gap * w.spawned[g].to_f32() {
             let route = way_for(w, w.wave, g.to_u32(), w.spawned[g], w.level.enemies[q.kind.to_u64()].fly)
             w.spawned[g] += 1
-            spawn(mut w, q.kind, route, 0.0, false)
+            let way = entrance_for(w, q.kind, route)
+            spawn(mut w, q.kind, way, 0.0, false)
         }
     }
     if arriving(w) { return }
@@ -740,6 +751,12 @@ fn move_enemies(mut w: World) {
         e.stun = std.f32.max(e.stun - DT, 0.0)
         let before = e.dist
         e.dist += w.level.enemies[k].speed * w.rules.speed * pace_in(sky, w.level.enemies[k].fly == IN_AIR) * pace * DT
+        e.held = false
+        if !w.walls.is_empty() && w.level.enemies[k].fly == ON_LAND {
+            turn_off(w, mut e, before)
+            if e.route.to_u64() == r { e.held = held_up(mut w, mut e, before) }
+            r = e.route.to_u64()
+        }
         let p = pose(w.ways[r].path, e.dist)
         e.x = p.x - p.dy * e.lane
         e.y = p.y + p.dx * e.lane
@@ -802,7 +819,8 @@ fn step_powers(mut w: World) {
         if e.max_shield > 0.0 && e.shield < e.max_shield {
             if e.mend > 0.0 { e.mend -= DT } else { e.shield = std.f32.min(e.shield + e.max_shield * 0.3 * DT, e.max_shield) }
         }
-        if e.stun <= 0.0 && (w.level.enemies[k].heal > 0.0 || w.level.enemies[k].brood_count > 0 || w.level.enemies[k].jam > 0.0) { e.timer -= DT }
+        let busy = e.held && (w.level.enemies[k].brood_count > 0 || w.level.enemies[k].gun == 1)   // it has a barricade to deal with
+        if e.stun <= 0.0 && !busy && (w.level.enemies[k].heal > 0.0 || w.level.enemies[k].brood_count > 0 || w.level.enemies[k].jam > 0.0) { e.timer -= DT }
         let due = e.timer <= 0.0
         if due && w.level.enemies[k].heal > 0.0 { e.timer = REPAIR_GAP }
         if due && w.level.enemies[k].brood_count > 0 { e.timer = w.level.enemies[k].brood_every }
@@ -973,6 +991,7 @@ pub fn step(mut w: World) {
     step_waves(mut w)
     move_enemies(mut w)
     if w.state == LOST { return }
+    step_walls(mut w)
     step_powers(mut w)
     step_towers(mut w)
     step_crafts(mut w)

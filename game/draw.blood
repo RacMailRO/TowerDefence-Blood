@@ -31,6 +31,7 @@ const S_BASE_WAY: u32 = 154   // from level 3 on every direction has its own pla
 const S_SQUAD: u32 = 163   // men with a shield, medics, men with a rocket launcher: six steps each
 const S_MOTO: u32 = 181   // the motorcycle and the one with a sidecar
 const S_ARMORED: u32 = 183   // men in plate, six steps
+const S_WALL: u32 = 189   // barricades, four levels
 const S_CRAFT: u32 = 147  // the drones of a hangar: plain, bomber, interceptor
 
 const PLAIN: f32 = 0.0
@@ -95,7 +96,7 @@ fn head_sprite(kind: u32, v: u64) -> u32 {
     (if kind == FLAK { S_FLAK } else { S_HEAD + kind * 6 }) + m
 }
 
-fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else if kind == 12 { 88.0 } else if kind == 13 { 76.0 } else if kind == 14 { 112.0 } else if kind == 15 { 156.0 } else if kind == 16 { 250.0 } else if kind == 22 { 39.0 } else if on_foot(kind) { 35.5 } else if kind == 20 { 52.0 } else { 56.0 } }
+fn enemy_size(kind: u32) -> f32 { if kind >= WALL { 128.0 } else if kind == 0 { 34.0 } else if kind == 1 { 62.0 } else if kind == 2 { 92.0 } else if kind == 3 { 104.0 } else if kind == 4 { 80.0 } else if kind == 5 { 84.0 } else if kind == 8 { 220.0 } else if kind < 9 { 168.0 } else if kind == 9 { 48.0 } else if kind == 10 { 84.0 } else if kind == 11 { 86.0 } else if kind == 12 { 88.0 } else if kind == 13 { 76.0 } else if kind == 14 { 112.0 } else if kind == 15 { 156.0 } else if kind == 16 { 250.0 } else if kind == 22 { 39.0 } else if on_foot(kind) { 35.5 } else if kind == 20 { 52.0 } else { 56.0 } }
 
 /// Men are the only ones with a walk; everything else is one model.
 fn on_foot(kind: u32) -> bool { kind == 0 || kind >= 17 && kind <= 19 || kind == 22 }
@@ -104,7 +105,7 @@ fn on_foot(kind: u32) -> bool { kind == 0 || kind >= 17 && kind <= 19 || kind ==
 fn bar_size(w: World, kind: u32) -> f32 { std.f32.clamp(6.0 + 1.85 * std.f32.sqrt(w.level.enemies[kind.to_u64()].hp), 16.0, 124.0) }
 
 /// The model of every kind but the men, who have several.
-fn body_sprite(kind: u32) -> u32 { if kind == 1 { S_BUGGY } else if kind == 2 { S_TANK } else if kind < 9 { S_HELI + kind - 3 } else if kind < 13 { S_NEW + kind - 9 } else if kind < 17 { S_NAVY + kind - 13 } else { S_MOTO + std.num.max(kind, 20) - 20 } }
+fn body_sprite(kind: u32) -> u32 { if kind >= WALL { S_WALL + kind - WALL } else if kind == 1 { S_BUGGY } else if kind == 2 { S_TANK } else if kind < 9 { S_HELI + kind - 3 } else if kind < 13 { S_NEW + kind - 9 } else if kind < 17 { S_NAVY + kind - 13 } else { S_MOTO + std.num.max(kind, 20) - 20 } }
 
 fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
     let cold = if e.stun > 0.0 && e.slow < 1.0 { Ink { r: 0.75, g: 1.25, b: 1.7, a: 1.0 } } else if e.slow < 1.0 { Ink { r: 0.62, g: 0.86, b: 1.25, a: 1.0 } } else { WHITE }
@@ -200,6 +201,35 @@ fn heads(mut p: Pen, mut out: [f32], w: World, high: bool) {
     }
 }
 
+/// The barricades: charred holes show once a third of the strength is gone.
+fn barricades(mut p: Pen, mut out: [f32], w: World) {
+    for i in 0..w.walls.len() {
+        let t = w.walls[i]
+        let left = std.f32.clamp(t.hp / wall_hp(t.level), 0.0, 1.0)
+        let part = if left + t.due / wall_hp(t.level) < 0.66 { PART * (31 + t.id % 5) } else { 0 }
+        let shade = 0.55 + 0.45 * left
+        if t.level == WALL_TOP { p.put(mut out, S_GLOW, t.x, t.y, 210.0, 210.0, 0.0, Ink { r: 1.0, g: 0.62, b: 0.12, a: 0.22 }, 0.7, PLAIN) }
+        p.model(mut out, S_WALL + t.level + part, t.x, t.y, 128.0, t.angle, 8.0, Ink { r: shade + t.hit * 0.35, g: shade + t.hit * 0.22, b: shade + t.hit * 0.12, a: 1.0 })
+    }
+}
+
+/// How much of it still stands, above each barricade that is damaged, worked on or selected.
+fn wall_bars(mut p: Pen, mut out: [f32], w: World) {
+    for i in 0..w.walls.len() {
+        let t = w.walls[i]
+        let full = wall_hp(t.level)
+        let chosen = w.wall == i.to_u32()
+        if chosen { range_ring(mut p, mut out, t.x, t.y, 74.0, true) }
+        if t.hp >= full && !chosen { continue }
+        let left = std.f32.clamp(t.hp / full, 0.0, 1.0)
+        let soon = std.f32.min(left + t.due / full, 1.0)
+        let y = t.y - 46.0
+        p.put(mut out, S_WHITE, t.x, y, 88.0, 10.0, 0.0, Ink { r: 0.02, g: 0.02, b: 0.02, a: 0.8 }, 0.0, PLAIN)
+        p.put(mut out, S_WHITE, t.x - 42.0 * (1.0 - soon), y, 84.0 * soon, 6.0, 0.0, Ink { r: 0.35, g: 0.42, b: 0.5, a: 0.9 }, 0.0, PLAIN)
+        p.put(mut out, S_WHITE, t.x - 42.0 * (1.0 - left), y, 84.0 * left, 6.0, 0.0, Ink { r: 0.95 - 0.55 * left, g: 0.3 + 0.55 * left, b: 0.22, a: 1.0 }, 0.0, PLAIN)
+    }
+}
+
 /// Fills `out` and returns (sprites under the tree tops, all sprites).
 pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     let p = Pen { n: 0 }
@@ -218,6 +248,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     debris(mut p, mut out, w, false)
     for i in 0..w.patches.len() { patch(mut p, mut out, w.patches[i], w.time) }
     route(mut p, mut out, w, false)
+    barricades(mut p, mut out, w)
     bases(mut p, mut out, w, false)
     for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly != 1 { enemy(mut p, mut out, w, w.enemies[i]) } }
     debris(mut p, mut out, w, true)
@@ -229,7 +260,11 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     let under = p.n.to_u32()
     bases(mut p, mut out, w, true)
     heads(mut p, mut out, w, true)
-    if w.ghost != NONE {
+    if w.ghost == WALL {
+        let site = wall_site(w, w.ghost_x, w.ghost_y)
+        let ink = if site.code == 0 && affords(w, wall_cost(0)) { Ink { r: 0.75, g: 1.0, b: 0.6, a: 0.85 } } else { Ink { r: 1.0, g: 0.35, b: 0.28, a: 0.7 } }
+        p.put(mut out, S_WALL, site.x, site.y, 128.0, 128.0, site.angle, ink, 0.0, PLAIN)
+    } else if w.ghost != NONE {
         let ok = site_free(w, w.ghost_x, w.ghost_y) && affords(w, w.level.towers[w.ghost.to_u64()].cost[0])
         let ink = if ok { Ink { r: 0.75, g: 1.0, b: 0.6, a: 0.8 } } else { Ink { r: 1.0, g: 0.35, b: 0.28, a: 0.7 } }
         p.put(mut out, S_BASE, w.ghost_x, w.ghost_y, 98.0, 98.0, 0.0, ink, 0.0, PLAIN)
@@ -258,6 +293,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     }
     for i in 0..w.planes.len() { p.model(mut out, S_CRAFT + 2, w.planes[i].x, w.planes[i].y, 190.0, w.planes[i].angle, 90.0, Ink { r: 0.42, g: 0.45, b: 0.4, a: 1.0 }) }
     for i in 0..w.rays.len() { ray(mut p, mut out, w.rays[i], w.time) }
+    wall_bars(mut p, mut out, w)
     bonds(mut p, mut out, w)
     entrance(mut p, mut out, w)
     for i in 0..w.enemies.len() {
@@ -296,7 +332,7 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
             p.put(mut out, S_WHITE, x, t.y + 45.0, 7.0, 4.0, 0.0, rank_ink(t.level), 0.0, PLAIN)
         }
     }
-    if w.ghost != NONE {
+    if w.ghost != NONE && w.ghost != WALL {
         let ok = site_free(w, w.ghost_x, w.ghost_y)
         range_ring(mut p, mut out, w.ghost_x, w.ghost_y, w.level.towers[w.ghost.to_u64()].range[0] * air_for(weather_now(w), w.ghost, false).range, ok)
     } else if w.selected.to_u64() < w.towers.len() {

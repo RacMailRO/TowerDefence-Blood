@@ -2,6 +2,14 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.29.0 (2026-12-31)
+
+- Baricade: se pun pe drum (tasta C), cel mult patru deodată, și au patru niveluri, de la saci și bușteni la zid fortificat
+- Inamicii de la sol ocolesc baricada pe altă ramură a drumului, dacă ocolul e mai scurt decât spargerea ei. Altfel se opresc și trag în ea
+- Tancurile, lansatorii de rachete și boșii sparg baricadele mult mai repede decât soldații, iar motocicliștii și mașinile aleg chiar și altă intrare
+- Baricadele se repară (X) și se întăresc (U) pe bani
+- Ghidul explică baricadele
+
 ## 0.28.0 (2026-12-31)
 
 - Cinci feluri noi de luptători pe jos și pe roți: scutieri, sanitari, lansatori de rachete, soldați în armură grea și motocicliști, mai rari, cu și fără ataș

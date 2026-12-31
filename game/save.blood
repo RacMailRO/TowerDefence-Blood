@@ -28,13 +28,15 @@ struct Save {
     @std.Json(default) shells: Vec<Shell>
     @std.Json(default) patches: Vec<Patch>
     @std.Json(default) crafts: Vec<Craft>
+    @std.Json(default) walls: Vec<Wall>
+    @std.Json(default) fallen: u32
 }
 
 pub fn save(w: World) -> str {
     std.json.encode<Save>(Save {
         difficulty: w.difficulty, tested: w.tested, money: w.money, lives: w.lives, state: w.state, wave: w.wave, wave_time: w.wave_time, spawned: w.spawned.clone(), countdown: w.countdown,
         kills: w.kills, clock: w.clock, points: w.points, time: w.time, next_id: w.next_id, seed: w.rng.s, charge: w.charge.clone(), mended: w.mended, tally: w.tally.clone(),
-        enemies: w.enemies.clone(), towers: w.towers.clone(), shells: w.shells.clone(), patches: w.patches.clone(), crafts: w.crafts.clone(),
+        enemies: w.enemies.clone(), towers: w.towers.clone(), shells: w.shells.clone(), patches: w.patches.clone(), crafts: w.crafts.clone(), walls: w.walls.clone(), fallen: w.fallen,
     })
 }
 
@@ -50,6 +52,7 @@ pub fn restore(mut w: World, data: [u8]) -> bool {
         if t.kind.to_u64() >= w.level.towers.len() || t.level > MAX_LEVEL || t.branch > BRANCHES || (t.level > 1 && t.branch == 0) { return false }
     }
     for i in 0..s.shells.len() { if s.shells[i].kind.to_u64() >= w.level.towers.len() { return false } }
+    for i in 0..s.walls.len() { if s.walls[i].level > WALL_TOP { return false } }
     w.tested = s.tested
     w.money = s.money
     w.lives = s.lives
@@ -70,6 +73,10 @@ pub fn restore(mut w: World, data: [u8]) -> bool {
     w.shells = s.shells.clone()
     w.patches = s.patches.clone()
     w.crafts = s.crafts.clone()
+    w.walls = s.walls.clone()
+    w.fallen = s.fallen
+    w.wall = NONE
+    set_gates(mut w)
     w.mended = s.mended
     w.tally = s.tally.clone()
     if s.tally.is_empty() { for i in 0..s.towers.len() { enlist(mut w, s.towers[i].id, s.towers[i].kind) } }   // from before turrets were counted

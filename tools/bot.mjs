@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import { levelJson } from "./level.mjs"; import { WORKSHOP } from "../web/campanie.js";
 const powers = +(process.env.ABILITATI ?? 0);   // ABILITATI=1: uses the powers as soon as they help
+const fences = +(process.env.BARICADE ?? 0);   // BARICADE=2: keeps that many barricades in front of its first turrets
 const bought = +(process.env.ATELIER ?? 0);   // ATELIER=3: with every campaign upgrade at step 3
 const mod = await WebAssembly.compile(fs.readFileSync("dist/td.wasm"));
 const maps = process.argv[2] ? [process.argv[2]] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => "harta" + i), hard = +(process.argv[3] ?? 1);
@@ -22,7 +23,7 @@ async function play(name, plan, map) {
   const spots = watch(wet ? dry : R), shore = wet ? watch(wet) : spots;
   // the anti-aircraft guns stand where they see the most of both lanes
   const high = []; for (let x = 60; x < L.w; x += 40) for (let y = 60; y < L.h; y += 40) { const n = A.filter(q => Math.hypot(q[0] - x, q[1] - y) < 280).length; if (n > 0) high.push([x, y, n]); } high.sort((a, b) => b[2] - a[2]);
-  const built = []; let i = 0, ticks = 0, slow = 0, sprites = 0, prev = 0; const lives = [];
+  let onWalls = 0; const posts = [], bad = new Set(), built = []; let i = 0, ticks = 0, slow = 0, sprites = 0, prev = 0; const lives = [];
   while (ticks < 60 * 3600) {
     let s = hud(); if (s[4] >= 2) break;
     if (ticks % 30 === 0 && i < plan.length) {
@@ -30,6 +31,14 @@ async function play(name, plan, map) {
       if (act === "b") { const from = k === 8 ? high : turn++ % 2 ? shore : spots; let r = 1; while (r === 1 && from.length) { r = e.td_build(h, k, from[0][0], from[0][1]); if (r === 0) built.push(from.shift()); else if (r === 1) from.shift(); } if (r === 0 || !from.length) i++; }
       else if (!built[k]) i++;
       else { e.td_select(h, built[k][0], built[k][1]); const r = e.td_upgrade(h, way); if (r < 2) i++; }
+    }
+    if (fences && ticks % 60 === 0 && s[4] < 2 && built.length > 3) {   // repairs before it strengthens, and spends about a sixth of its money on them
+      const wp = rp, look = () => { e.td_wall(h, wp, 16); return [...new Float32Array(e.memory.buffer, wp, 16)]; };
+      for (const [n, at] of posts.entries()) { e.td_select(h, ...at); const f = look(), money = Math.min(hud()[0], i * 20 - onWalls); if (f[0] >= 0) { if (f[4] && f[1] < f[2] * .5 && money >= f[4]) { e.td_wall_work(h, 0); onWalls += f[4]; } else if (f[5] && !f[3] && money > f[5]) { e.td_wall_work(h, 1); onWalls += f[5]; } } else if (n < fences && f[11] < fences && money > 70 && e.td_build(h, 100, ...at) === 0) onWalls += 70; }
+      if (posts.length < fences && Math.min(hud()[0], i * 20 - onWalls) >= 70) {   // where most of its turrets reach, 300 apart
+        const free = dry.filter(q => !bad.has(q) && posts.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > 300)), seen = q => built.filter(t => Math.hypot(t[0] - q[0], t[1] - q[1]) < 190).length;
+        if (free.length) { const at = free.reduce((a, q) => seen(q) > seen(a) ? q : a), r = e.td_build(h, 100, ...at); e.td_select(h, ...at); if (r === 0 && look()[9]) { e.td_wall_work(h, 2); bad.add(at); } else if (r === 0) { posts.push([at[0], at[1]]); onWalls += 70; } else if (r === 1) dry.filter(q => Math.hypot(q[0] - at[0], q[1] - at[1]) < 60).forEach(q => bad.add(q)); }
+      }
     }
     if (ticks === 120) e.td_next_wave(h);
     if (powers && ticks % 30 === 0 && s[4] === 1) {
@@ -44,7 +53,7 @@ async function play(name, plan, map) {
     s = hud(); if (s[2] !== prev) { lives.push(s[1]); prev = s[2]; }
   }
   const s = hud();
-  console.log(map, "UNGI"[hard], name.padEnd(23), ["?", "?", "WON ", "LOST"][s[4]], `wave ${s[2]}/${s[3]} lives ${s[1]} medal ${s[24]} score ${s[23]} clock ${s[25].toFixed(0)} money ${s[0]} ${(ticks / 60).toFixed(0)}s built ${built.length} plan ${i}/${plan.length}${powers ? ` powers ${used}` : ""} | ${lives.join(",")} | step ${slow.toFixed(1)}ms sprites ${sprites}`);
+  console.log(map, "UNGI"[hard], name.padEnd(23), ["?", "?", "WON ", "LOST"][s[4]], `wave ${s[2]}/${s[3]} lives ${s[1]} medal ${s[24]} score ${s[23]} clock ${s[25].toFixed(0)} money ${s[0]} ${(ticks / 60).toFixed(0)}s built ${built.length} walls ${(e.td_wall(h, rp, 16), new Float32Array(e.memory.buffer, rp, 16)[11])}+${new Float32Array(e.memory.buffer, rp, 16)[13]} plan ${i}/${plan.length}${powers ? ` powers ${used}` : ""} | ${lives.join(",")} | step ${slow.toFixed(1)}ms sprites ${sprites}`);
 }
 const b = k => ["b", k], u = (n, way = 1) => ["u", n, way], all = (n, k) => [...Array(n)].map(() => b(k));
 /** Places `kinds` (weapon, direction) in groups of four and takes each group to the top before the next. */

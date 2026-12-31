@@ -67,7 +67,7 @@ button:disabled { cursor: default; }
 
 /* The turret panel: as small and see-through as the statistics, because it stands on the battlefield. */
 #panel { width: 17.5em; font-size: .8em; line-height: 1.25; display: flex; flex-wrap: wrap; align-items: baseline; gap: .35em .5em; border-radius: .4em; padding: .45em .6em .55em; background: #15170e8c; text-shadow: 0 0 .25em #000, 0 0 .1em #000; }
-#panel > * { flex: 1 0 100%; margin: 0; } #panel > h2, #panel > #p-way { flex: 0 1 auto; } #panel > #upgrade { flex: 1 1 0; } #panel > #sell { flex: 1 0 auto; } #panel:has(#ways:not([hidden])) > #sell { flex: 1 0 100%; }
+#panel > * { flex: 1 0 100%; margin: 0; } #panel > h2, #panel > #p-way { flex: 0 1 auto; } #panel > #upgrade { flex: 1 1 0; } #panel > #sell { flex: 1 0 auto; } #mend { background: #5f7a3a; color: #fff; } #mend:hover:not(:disabled) { background: #6f8d45; } #mend:disabled { background: #1b1e11b0; color: #b9b083; } #mend[hidden] { display: none; } #panel:has(#ways:not([hidden])) > #sell { flex: 1 0 100%; }
 #panel[hidden] { display: none; }
 #panel h2 { font: 400 1.15em/1.1 "Saira Stencil One", sans-serif; }
 #p-way { color: var(--amber); font-weight: 700; }
@@ -242,7 +242,7 @@ button, label { touch-action: manipulation; }
   #dock { bottom: calc(130px + var(--b)); } #place { bottom: calc(134px + var(--b)); } #toast { top: calc(11em + var(--t)); max-width: 90vw; }
   #boss { top: calc(7em + var(--t)); } #stage:has(#boss:not([hidden])) #toast { top: calc(14em + var(--t)); }
   #panel, #panel.right { left: 8px; right: 8px; width: auto; bottom: auto; top: calc(6.4em + var(--t)); max-height: 45%; } #panel.low { top: auto; bottom: calc(130px + var(--b)); } #panel dl { grid-template-columns: 1fr auto 1fr auto; column-gap: 1em; }
-  #powers { right: auto; left: 5px; top: auto; bottom: calc(72px + var(--b)); gap: 4px; }
+  #powers { right: auto; left: 5px; top: auto; bottom: calc(72px + var(--b)); gap: 4px; grid-auto-flow: row; grid-template-columns: repeat(2, 44px); }
   #list button { width: 100%; } .versus { grid-template-columns: repeat(7, 1fr); }
   .matrix { grid-template-columns: repeat(14, 1fr); } .matrix > span:not([class]), .matrix > .read.head { display: none; } .matrix .name { grid-column: 1 / 9; padding-top: .3em; } .matrix .read { grid-column: 9 / 15; } .matrix .name, .matrix .read { align-self: end; }
 }

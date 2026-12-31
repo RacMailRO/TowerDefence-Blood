@@ -306,6 +306,37 @@ def sidecar():   # a gunner rides beside the driver
     ball(.35, -.72, .85, .62, M["enemy"], 1.7, .82, .75); _box(-.35, -.72, .5, 1.5, .98, .7, M["enemy"], 0, .2); _box(-.3, -.72, 1.18, .85, .66, .06, M["dark"], 0, .04); _box(-1.2, -.72, .8, .4, .8, .5, M["canvas"], 0, .08)
     ball(-.3, -.72, 1.45, .32, M["enemy2"]); ball(-.2, -.72, 1.85, .25, M["enemy2"]); _box(-.05, -.72, 1.85, .1, .3, .12, M["glass"], 0, .02); rod((.1, -.72, 1.62), (1.75, -.72, 1.6), .075, M["gun"], 10); _box(.35, -.72, 1.45, .5, .24, .26, M["dark"], 0, .04); _box(.3, -.98, 1.4, .3, .24, .22, M["olive"], 0, .03)
 
+def wall(lv):
+    """A barricade across the road (along y); what marches comes from -x. Sandbags and logs, concrete, steel plates, a fortified wall."""
+    wood = M["wood"] if "wood" in M else M["rust"]
+    if lv == 0:
+        for row in range(3):
+            for k in range(8 - row % 2): ball(-.1 + .12 * math.sin(k * 5 + row), -2.95 + (k + .5 * (row % 2)) * .84, row * .42 + .25, .44, M["canvas"], .95, 1.08, .62)
+        for s in (-1, 1):
+            rod((.55, s * 2.9, .3), (.55, s * .1, 1.35), .15, wood, 10)
+            for v in (2.6, 1.0): rod((-.62, s * v, .15), (-1.25, s * v, .9), .10, wood, 8)
+        _box(.62, 0, .9, .16, 5.9, .24, wood, 0, .03)
+    elif lv == 1:
+        for k in range(3):
+            y = (k - 1) * 2.02; _box(0, y, 0, 1.25, 1.92, .5, M["conc"], 0, .12); _box(0, y, .45, .62, 1.90, .85, M["conc"], 0, .1); _box(-.33, y, .75, .05, 1.3, .22, M["hazard"], 0, 0); _box(0, y, 1.3, .3, .5, .06, M["dark"], 0, 0)
+        for k in range(16): torus(0, -3.0 + k * .4, 1.52, .26, .03, M["steel"], 14, 5)
+        for s in (-1, 1):
+            for v in (2.4, 1.5): ball(-.9, s * v, .25, .4, M["canvas"], 1, 1.3, .6)
+    else:
+        for k in range(4):
+            y = (k - 1.5) * 1.55; _box(.05, y, 0, .75 + .3 * (lv == 3), 1.48, 1.5, M["steel"], 0, .1); _box(.05, y, 1.5, .42, 1.1, .1, M["dark"] if lv == 2 else BODY[3], 0, .03)
+            for v in (-.5, .5): cyl(-.28, y + v, 1.52, .07, .06, M["chrome"], 6, 0); cyl(.38, y + v, 1.52, .07, .06, M["chrome"], 6, 0)
+            rod((.4, y, 1.1), (1.35, y, .1), .11, M["gun"], 8)
+        for k in range(4 if lv == 2 else 5):   # hedgehogs or ram spikes towards the enemy
+            y = (k - (1.5 if lv == 2 else 2)) * (1.55 if lv == 2 else 1.3)
+            if lv == 2:
+                for a in (0, 2.09, 4.19): rod((-1.05 - .5 * math.cos(a), y - .5 * math.sin(a), .08), (-1.05 + .5 * math.cos(a), y + .5 * math.sin(a), .85), .09, M["rust"], 6)
+            else: cone((-.5, y, .7), (-1.75, y, .5), .24, M["chrome"]); _box(-.62, y, .4, .3, .6, .6, M["dark"], 0, .05)
+        _box(-.40 if lv == 2 else -.52, 0, 1.0, .06, 5.9, .3, M["hazard"], 0, 0)
+        if lv == 3:
+            for s in (-1, 1): cyl(.05, s * 2.95, 0, .72, 1.9, M["conc"], 20, .1); cyl(.05, s * 2.95, 1.9, .5, .16, BODY[3], 20, .04); cyl(.05, s * 2.95, 2.05, .2, .1, TRIM[3], 14, 0)
+            _box(.05, 0, 1.62, .1, 4.6, .06, TRIM[3], 0, 0)
+
 def cross(x, y, z, r, m):
     box(x, y, z, r * 2, r * .62, .04, m, 0, 0); box(x, y, z + .01, r * .62, r * 2, .04, m, 0, 0)
 
@@ -627,6 +658,7 @@ for i in range(3): JOBS[f"craft{i}"] = (5.6, 128, lambda i=i: craft(i))
 for f in range(6): JOBS[f"soldier{f}"] = (2.8, 80, lambda f=f: soldier(f))
 for n, j in (("shieldman", 1), ("medic", 2), ("launcher", 3), ("armored", 4)):
     for f in range(6): JOBS[f"{n}{f}"] = (2.9, 80, lambda f=f, j=j: soldier(f, j))
+for i in range(4): JOBS[f"wall{i}"] = (7.4, 256, lambda i=i: wall(i))
 JOBS["moto"] = (4.6, 128, moto); JOBS["sidecar"] = (4.6, 128, sidecar)
 setup(48)
 world((.75, .82, 1), .75)
