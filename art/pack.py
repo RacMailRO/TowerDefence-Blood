@@ -1,7 +1,7 @@
 """Packs sprites and drawn particles into one atlas and compresses the map. usage: pack.py sprites_dir dist_dir name=map_dir..."""
 import sys, json, os
 import numpy as np
-from PIL import Image, ImageEnhance
+from PIL import Image
 from scipy.ndimage import gaussian_filter
 Image.MAX_IMAGE_PIXELS = None
 SP, DIST = sys.argv[1:3]; OUT, MAPS = f"{DIST}/art", f"{DIST}/harti"; os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(4)
@@ -47,16 +47,7 @@ for n in ("atlas", "normals"): i_ = Image.open(f"{OUT}/{n}.webp"); i_.resize((W 
 icon = Image.new("RGB", (512, 512), (61, 66, 41)); b = Image.open(f"{SP}/base3.png").convert("RGBA"); b.alpha_composite(Image.open(f"{SP}/cannon3.png").convert("RGBA").rotate(45, 3)); b = b.crop(b.getbbox()); b.thumbnail((400, 400), 1); b = b.resize((400, 400 * b.height // b.width), 1); icon.paste(b, ((512 - b.width) // 2, (512 - b.height) // 2), b)
 for q in (192, 512): icon.resize((q, q), 1).save(f"{OUT}/icon-{q}.png", optimize=True)
 json.dump({"w": W, "h": used, "uv": uv}, open(f"{OUT}/atlas.json", "w"))
-def grade(im):
-    a = np.asarray(im.convert("RGB")).astype(np.float32) / 255; a = a + (a * a * (3 - 2 * a) - a) * .45; return ImageEnhance.Color(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))).enhance(1.14)
-def small(D):
-    """The phone's copies: about one picture pixel per map unit, at most 3840 wide."""
-    for n in ("map", "canopy"): i = Image.open(f"{D}/{n}.webp"); w = min(i.width * 3 // 4, 3840); i.resize((w, w * i.height // i.width), 1).save(f"{D}/{n}-mic.webp", quality=80, method=6)
-for name, MP in (a.split("=") for a in sys.argv[3:]):
-    D = f"{MAPS}/{name}"; os.makedirs(D, exist_ok=True); m = grade(Image.open(f"{MP}/map.png")); m.save(f"{D}/map.webp", quality=86, method=6); m.resize((640, 360), 1).save(f"{D}/thumb.webp", quality=82)
-    c = Image.open(f"{MP}/canopy.png").convert("RGBA"); g = grade(c); g.putalpha(c.getchannel("A")); g.save(f"{D}/canopy.webp", quality=86, method=6)
-    small(D)
-    s = np.asarray(Image.open(f"{MP}/shadow.png").convert("L")).astype(np.float32); s = np.clip(gaussian_filter(s, 1) / np.percentile(s, 90), 0, 1); Image.fromarray((s * 255).astype(np.uint8)).save(f"{D}/shadow.webp", quality=90); Image.open(f"{MP}/water.png").save(f"{D}/water.webp", quality=80)
+if sys.argv[3:]: import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "harti.py"), DIST, *sys.argv[3:]], check=True)
 for n in (k + "0" for k in ("mg", "cannon", "cryo", "laser", "rocket", "tesla", "flame", "arty", "flak", "radar", "rail", "generator", "miner", "hangar")):   # shop pictures: base + head pointing up
     b = Image.open(f"{SP}/base0.png").convert("RGBA"); t = Image.open(f"{SP}/{n}.png").convert("RGBA").rotate(90, 3); b.alpha_composite(t); b.crop(b.getbbox()).resize((160, 160), 1).save(f"{OUT}/shop-{n[:-1]}.webp", quality=90)
 DYE = [None, (.62, .24, 1.0), (1.0, .13, .09)]

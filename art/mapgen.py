@@ -82,11 +82,13 @@ if LV.get("water"):
     w = ss(-3, 2, shore); depth = ss(4, LV["water"].get("deep", 150), shore + (mid - .5) * 40); wc = np.array(T["shallow"], np.float32) * (1 - depth[..., None]) + np.array(T["deep"], np.float32) * depth[..., None]
     if T.get("snow"):   # frozen over
         ice, _ = worley(110, 21, 60); ic2, _ = worley(420, 22, 40); wc = mixc(wc, (.70, .78, .84), (1 - ss(0, 3.2, ice)) * .85); wc = mixc(wc, (.55, .66, .74), (1 - ss(0, 1.8, ic2)) * .5); wc = mixc(wc, soil[1], ss(.52, .68, big * .4 + mid * .6) * .85); wave = ss(.5, .7, mid) * .5
+    elif T.get("lava"):   # dark plates drifting on what glows between them, hottest in the middle
+        pl, _ = worley(520, 21, 60); p2, _ = worley(2600, 22, 30); hot = 1 - ss(1, 13 + 10 * mid, pl); wc = mixc(wc, (.035, .022, .02), ss(3, 12, pl) * (1 - depth * .55) * .93); wc = mixc(wc, (1, .33, .03), (1 - ss(0, 5, p2)) * .35 + hot * .5); wc = mixc(wc, (1, .62, .13), hot ** 3 * (.35 + .5 * depth)); wave = ss(3, 12, pl) * .8
     else:
         wx = (xx * .35 + yy * .94 + (fbm(14, 3) - .5) * 120) / 24; wave = (.5 + .5 * np.sin(wx * math.tau)) * .35 + fbm(60, 3) * .65; wc = wc * (.86 + .3 * wave[..., None]); caust, _ = worley(1500, 23, 40); wc = mixc(wc, np.array(T["shallow"]) * 1.7, (1 - ss(0, 6, caust)) * (1 - depth) * .30)
         sea = 1 if T.get("beach") else .35
         for at, wide, much in ((3, 5, .85), (20, 4, .5), (42, 3.5, .28)): wc = mixc(wc, (.72, .76, .76), np.exp(-((shore + (fbm(24, 3) - .5) * 26 - at) / wide) ** 2) * much * sea * ss(.25, .6, fine * .5 + mid * .5))
-    wet = ss(-34, -4, shore + wob) * (1 - w); c = c * (1 - .42 * wet[..., None] * (0 if T.get("snow") else 1)); c = c * (1 - w[..., None]) + wc * w[..., None]; hgt = hgt * (1 - w) + wave * .6 * w; G = G * (1 - w)
+    wet = ss(-34, -4, shore + wob) * (1 - w); c = c * (1 - .42 * wet[..., None] * (0 if T.get("snow") else 1)); c = mixc(c, (.62, .10, .012), np.exp(-((shore + 9 + wob * .8) / 9) ** 2) * (1 - w) * .75) if T.get("lava") else c; c = c * (1 - w[..., None]) + wc * w[..., None]; hgt = hgt * (1 - w) + wave * .6 * w; G = G * (1 - w)
 
 # road
 verge = (1 - ss(R + 4, R + 26, d + wob)) * dry; road = 1 - ss(R - 5, R + 1, d + wob * (.55 if T["road"] not in ("cobble",) else .12)); ruts = np.exp(-((np.abs(lat + wob * .5) - 24) / 9) ** 2); kind = T["road"]; along = arc[np.minimum(idx, len(arc) - 1)]
@@ -122,7 +124,7 @@ tidy("colour")
 srgb = np.clip(c, 0, 1); srgb = np.where(srgb < .0031308, srgb * 12.92, 1.055 * srgb ** (1 / 2.4) - .055)
 Image.fromarray((srgb * 255).astype(np.uint8)).save(f"{OUT}/ground.png")
 Image.fromarray((np.clip(hgt * .6 + .2, 0, 1) * 65535).astype(np.uint16)).save(f"{OUT}/height.png")
-Image.fromarray((ss(-3, 3, shore) * (1 - road) * (0 if T.get("snow") else 255)).astype(np.uint8)).resize((W // 4, H // 4), 1).save(f"{OUT}/water.png")   # where the page lets waves glint
+Image.fromarray((ss(-3, 3, shore) * (1 - road) * (0 if T.get("snow") or T.get("lava") else 255)).astype(np.uint8)).resize((W // 4, H // 4), 1).save(f"{OUT}/water.png")   # where the page lets waves glint
 if "ground" in sys.argv: sys.exit()
 spent_ = {"xx", "yy", "d", "idx", "lat", "wob", "mid", "fine", "grain", "big", "hgt", "srgb", "rc", "rockc", "wc", "pc", "along", "ruts", "verge", "peb", "tone", "_pp", "_pd", "_pi", "conc", "cm", "cr", "band", "wave", "caust", "wx", "depth", "wet", "crk", "ck", "ck0", "patch", "ph", "rip", "row", "rowx", "rowy", "u", "v", "iu", "iv", "edge", "ok", "kind", "stone", "hsh", "base", "fu", "fv", "vv", "seam", "pt", "tread", "dash", "q", "m", "n", "f"}
 for k_ in spent_: globals().pop(k_, None)   # the big maps need the memory for the scene
@@ -132,6 +134,7 @@ for k_ in ("xx", "yy", "d", "idx", "lat", "wob", "over"): delattr(A, k_)
 import bpy, bmesh, kit, props
 from kit import *
 reset(); props.shared(); M = props.M
+if A.theme == "vulcan": M["snow"] = props.mat("ash", (.10, .09, .085), .97, 0, .3, scale=2)
 if A.theme == "munte": M["snow"] = props.mat("moss", (.10, .15, .05), .95, 0, .5, edge=(.20, .25, .09), scale=4)   # what lies on the roofs
 def P(x, y): return x / 10, (H - y) / 10
 def sample(a, x, y): return A.at(a, x, y)
