@@ -31,7 +31,7 @@ export function levelJson(name) {
   const l = read(`${name}.json`), b = read("balans.json");
   let land = { cell: 20, cols: 0, blocked: "" }; try { land = read(`${name}.teren.json`); } catch { /* flat map */ }
   return {
-    w: l.w, h: l.h, seed: l.seed, money: l.money, lives: l.lives, road_half: l.road_half, top: l.top, bottom: l.bottom, hp_growth: l.hp_growth, armor_growth: l.armor_growth ?? b.armor_growth, pace: l.pace ?? 1, tunnels: (l.tunnels ?? []).map(([[x, y], [tx, ty]]) => ({ x, y, tx, ty })), par: l.par, silver: l.silver,
+    w: l.w, h: l.h, seed: l.seed, money: l.money, lives: l.lives, road_half: l.road_half, top: l.top, bottom: l.bottom, hp_growth: l.hp_growth, armor_growth: l.armor_growth ?? b.armor_growth, pace: l.pace ?? 1, tunnels: (l.tunnels ?? []).map(([[x, y], [tx, ty]]) => ({ x, y, tx, ty })), ground: Math.max(0, ["", "sat", "desert", "iarna"].indexOf(l.theme)), par: l.par, silver: l.silver,
     routes: lanes(l).map(({ path, wave, air }) => ({ wave, air, px: path.map(p => p[0]), py: path.map(p => p[1]) })),
     cell: land.cell, cols: land.cols, blocked: [...land.blocked].map(Number),
     // a tree blocks its trunk area, not its whole crown

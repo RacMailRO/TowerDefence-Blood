@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.24.0 (2026-12-31)
+
+- Vehiculele terestre distruse rămân ca epave la marginea drumului: ard, fumegă și dispar după aproximativ 26 de secunde
+- Roțile și șenilele lasă urme pe drumurile de pământ, nisip și zăpadă, care se șterg în 9 secunde
+
 ## 0.23.1 (2026-12-31)
 
 - Frunzele, zăpada, praful, cenușa, ploaia, furtuna de nisip și viscolul rămân legate de hartă și își păstrează direcția la zoom și la deplasare
