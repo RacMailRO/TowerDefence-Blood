@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.23.0 (2026-12-31)
+
+- Lumina trece de la zi la noapte și înapoi în timpul partidei
+- Noaptea, drumurile au felinare din loc în loc, casele au ferestre luminate, vehiculele, navele și aeronavele au faruri, iar lava strălucește
+- Exploziile, focurile de armă, Tesla, laserul și flăcările luminează harta, turelele și inamicii din jur
+- În Opțiuni, „Lumina”: zi și noapte, mereu zi sau mereu noapte
+
 ## 0.22.0 (2026-12-31)
 
 - Fiecare partidă primește o piesă nouă, compusă atunci: acorduri, melodie, ritm, ton și tempo diferite

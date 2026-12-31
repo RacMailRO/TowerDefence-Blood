@@ -59,6 +59,7 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
 - Pe harta „Strâmtoarea” vin și nave, pe două rute pe apă. Ce lovește la sol lovește și navele, iar minele se așază și pe apă. În nivel, rutele lor stau în `naval`, lângă `air`.
 - Unele valuri vin cu vreme rea, anunțată înainte lângă lista inamicilor. Nivelul le ține în `storms`, cu numărul valului și felul vremii. Vremea hărții revine și în valurile adăugate de dificultate.
+- O rundă de zi și noapte ține nouă minute de joc. Noaptea nu schimbă regulile, doar aspectul. Din Opțiuni se poate alege mereu zi sau mereu noapte.
 - Înainte de primul val și în pauză se văd toate traseele din partidă, fiecare cu valul din care se folosește. Cele care nu s-au deschis încă sunt puțin mai șterse.
 - Înainte de fiecare val, săgețile arată tot traseul: portocaliu pe sol, albastru în aer, verde pe apă, roșu pe unde vine un boss. Harta mică arată aceleași trasee.
 - O partidă în care ai pornit banii nelimitați nu intră la recorduri și medalii.
@@ -132,7 +133,8 @@ Deasupra butonului de val apar inamicii care urmează.
 - `game/save.blood`: partida începută, scrisă ca JSON; pagina o ține în browser și o reia din meniu.
 - `web/`: pagina, interfața, sunetul, muzica (`piese.js` o compune, `music.js` o cântă) și desenarea WebGL2. Sunetele și instrumentele se calculează în `game/sound.blood` și `game/music.blood`, fără înregistrări
 - `levels/`: câte un fișier pentru fiecare hartă și `balans.json` cu prețurile și puterea armelor. `hartaN.teren.json` spune unde nu se poate construi
-- `art/`: modelele și peisajele 3D, scrise ca scripturi Blender
+- `art/`: modelele și peisajele 3D, scrise ca scripturi Blender. `art/noapte.py` pune pe hartă felinarele, ferestrele luminate și lava care strălucește (`night.webp`), după `art/harti.py`
+- `web/zi.js`: ora din zi și culoarea luminii. Luminile se adună în `web/render.js`
 - `tools/`: construirea jocului și partidele de probă
 
 ## Versiuni și modificări

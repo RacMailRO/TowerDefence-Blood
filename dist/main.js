@@ -2,7 +2,7 @@ import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide }
 import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
 import { createSound, S } from "./sound.js"; import { marks } from "./repere.js";
-import { createStats } from "./statistici.js"; import { WEATHER, bearing, createStorm } from "./vreme.js";
+import { createStats } from "./statistici.js"; import { darkness, daylight, lampsAt } from "./zi.js"; import { WEATHER, bearing, createStorm } from "./vreme.js";
 import { installed, offerInstall } from "./install.js";
 
 const $ = id => document.getElementById(id);
@@ -53,7 +53,7 @@ const touch = matchMedia("(pointer: coarse)").matches, small = matchMedia("(poin
 // ---- the Blood module and the data next to it ----
 const load = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; };
 const [module, DATA] = await Promise.all([load("td.wasm").then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)), load("date/joc.json").then(r => r.json())]);
-const MAPS = DATA.maps, HARD = ["Ușor", "Normal", "Greu", "Insane"], pictures = id => Object.fromEntries(["map", "canopy", "shadow", "water", "thumb"].map(n => [n, `harti/${id}/${n}${touch && (n === "map" || n === "canopy") ? "-mic" : ""}.webp`]));   // phones get smaller pictures
+const MAPS = DATA.maps, HARD = ["Ușor", "Normal", "Greu", "Insane"], pictures = id => Object.fromEntries(["map", "canopy", "shadow", "water", "night", "thumb"].map(n => [n, `harti/${id}/${n}${touch && (n === "map" || n === "canopy") ? "-mic" : ""}.webp`]));   // phones get smaller pictures
 let BASE, tour = false;   // BASE: the level as loaded; tour: this match belongs to the campaign
 let game, handle, listPtr, hudPtr, soundPtr, radarPtr, smallPtr, savePtr = 0, LEVEL, current = -1, hard = 1, playedAt = 1;
 const fresh = async () => { const e = (await WebAssembly.instantiate(module, {})).exports; e.__wasm_call_ctors?.(); return e; };
@@ -578,6 +578,13 @@ $("stats-open").onclick = showStats; try { if (localStorage.getItem("td-statisti
 /** On a phone: draws fewer pixels while frames come late, never more than two per CSS pixel. */
 const SHARP = [2, 1.5, 1.2, 1]; let sharp = 0, late = 0; if (touch) renderer.sharpness = SHARP[0];
 function ease(dt) { if (!touch || sharp === SHARP.length - 1) return; late = Math.max(0, late + (dt > .024 ? 1 : -1)); if (late > 90) { late = 0; renderer.sharpness = SHARP[++sharp]; } }
+/** The daylight and the lamps, from how long the match has been played. The sun moves a little even while the clock jumps, as when a match is resumed. */
+let hours = "ciclu", dark = 0, darkAt = 0; try { hours = localStorage.getItem("td-lumina") ?? hours; } catch { /* default */ }
+document.querySelectorAll("#hours input").forEach(r => { r.checked = r.value === hours; r.onchange = () => { hours = r.value; try { localStorage.setItem("td-lumina", hours); } catch { /* this visit only */ } }; });
+function light() {
+  const goal = darkness(floats(hudPtr, HUD)[25], hours), now = performance.now(), most = (now - darkAt) / 1500; dark = now - darkAt > 1000 ? goal : dark + Math.max(-most, Math.min(most, goal - dark)); darkAt = now;
+  return [daylight(dark, MAPS[current].weather === "ash"), lampsAt(dark)];
+}
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), .1); last = now;   // the first frame can be stamped before `last`
   if (playing && !lost) try {
@@ -588,7 +595,7 @@ function frame(now) {
     const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();
     hear();
     const c = game.td_draw(handle, listPtr, LIST) >>> 0;
-    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000, sky, storm.flash(now, sky, paused || over || calm.matches)); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
+    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000, sky, storm.flash(now, sky, paused || over || calm.matches), ...light()); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
     drawn = c >>> 16; stats.frame(now, moved - began, performance.now() - moved);
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
     playing = false; console.error(err); finish("Jocul s-a oprit", kept() ? "A apărut o eroare internă. Din „Alege altă hartă” poți continua de la ultima salvare." : "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
