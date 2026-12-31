@@ -364,6 +364,19 @@ pub fn td_sounds(h: u64, mut out: [f32]) -> u32 {
     n.to_u32()
 }
 
+/// The strongest blast since the last call as (strength, x, y), and forgets it.
+@export("td_jolt")
+pub fn td_jolt(h: u64, mut out: [f32]) -> bool {
+    if out.len() < 3 { return false }
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    out[0] = w.fx.jolt
+    out[1] = w.fx.jolt_x
+    out[2] = w.fx.jolt_y
+    w.fx.jolt = 0.0
+    out[0] > 0.0
+}
+
 /// Writes one sound as samples and returns how many it wrote; 0 for a kind that doesn't exist.
 @export("td_synth")
 pub fn td_synth(kind: u32, take: u32, rate: f32, mut out: [f32]) -> u32 {

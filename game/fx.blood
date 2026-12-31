@@ -59,10 +59,12 @@ pub struct Bit { pub kind: u32, pub cell: u32, pub size: f32, pub x: f32, pub y:
 @derive(Copy)
 pub struct Track { pub x: f32, pub y: f32, pub rot: f32, pub gauge: f32, pub wide: f32, pub age: f32 }
 
-pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, pub wrecks: Vec<Wreck>, pub tracks: Vec<Track>, pub bits: Vec<Bit>, ground: u32, rng: Rng, next_mark: u64, next_track: u64 }
+pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, pub wrecks: Vec<Wreck>, pub tracks: Vec<Track>, pub bits: Vec<Bit>, ground: u32, rng: Rng, next_mark: u64, next_track: u64,
+    /// The strongest blast since the page last asked, and where it went off: it shakes the picture.
+    pub jolt: f32, pub jolt_x: f32, pub jolt_y: f32 }
 
 /// `ground` is what the road is made of, as in Level.
-pub fn new_fx(ground: u32) -> Fx { Fx { parts: [], marks: [], wrecks: [], tracks: [], bits: [], ground, rng: Rng { s: 90210 }, next_mark: 0, next_track: 0 } }
+pub fn new_fx(ground: u32) -> Fx { Fx { parts: [], marks: [], wrecks: [], tracks: [], bits: [], ground, rng: Rng { s: 90210 }, next_mark: 0, next_track: 0, jolt: 0.0, jolt_x: 0.0, jolt_y: 0.0 } }
 
 fn blank(kind: u32, x: f32, y: f32, life: f32, from: f32, to: f32) -> Particle {
     Particle { kind, x, y, vx: 0.0, vy: 0.0, age: 0.0, life, from, to, rot: 0.0, spin: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
@@ -307,6 +309,7 @@ fn Fx.puff(mut f: Fx, kind: u32, x: f32, y: f32, speed: f32, life: f32, from: f3
 
 /// No two are alike: each leans its own way, some are mostly fire and some mostly smoke, and the parts of one don't go off at the same instant.
 pub fn Fx.blast(mut f: Fx, x: f32, y: f32, k: f32) {
+    if k > f.jolt { f.jolt = k; f.jolt_x = x; f.jolt_y = y }
     let size = k * f.span(0.85, 1.18)
     let lean = f.span(0.0, 6.28)
     let bias = f.span(0.0, 0.75)

@@ -41,9 +41,11 @@ ${LIT}float wave(vec2 p){ vec2 q=p*.021; float a=0.; for(int i=0;i<4;i++){ q+=ve
 void main(){
   float w=texture(water,uv).r; vec2 p=uv*world;
   vec3 l=lit(light,sc);
-  if(w<.02||time==0.){ o=vec4(texture(tex,uv).rgb*l,1.); return; }
+  vec2 at=uv; vec4 warm=texture(light,sc); float heat=smoothstep(.2,.5,warm.r-warm.b);   // the air over a fire trembles
+  if(heat>0.&&time>0.) at+=vec2(sin(p.y*.32+time*9.+sin(p.x*.11)*2.),.6*sin(p.x*.27+p.y*.21-time*11.))*heat*1.8/world;
+  if(w<.02||time==0.){ o=vec4(texture(tex,at).rgb*l,1.); return; }
   float a=wave(p), b=wave(p+vec2(5.,3.)); vec2 bend=vec2(a-b,b)*w*3.2/world;
-  o=texture(tex,uv+bend); o.rgb+=w*(vec3(.16,.20,.20)*smoothstep(.42,.95,a)-vec3(.02,.03,.03)*smoothstep(.3,-.6,a)); o.rgb*=l;
+  o=texture(tex,at+bend); o.rgb+=w*(vec3(.16,.20,.20)*smoothstep(.42,.95,a)-vec3(.02,.03,.03)*smoothstep(.3,-.6,a)); o.rgb*=l;
 }`;
 // Weather in front of everything: 1 snow, 2 dust, 3 leaves. Layers of drifting cells, one speck in each.
 const SKY_FS = `#version 300 es
