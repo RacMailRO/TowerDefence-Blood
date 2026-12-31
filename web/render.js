@@ -50,16 +50,18 @@ const SKY_FS = `#version 300 es
 precision highp float; in vec2 uv; uniform vec2 size, origin; uniform float time, zoom; uniform vec3 day; uniform int kind; out vec4 o;
 float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 void main(){
-  vec2 px=uv*size; vec3 c=vec3(0); float al=0.;
-  for(int i=0;i<3;i++){
-    float d=1.+float(i)*.55, cell=(kind==1?92.:kind==2?150.:kind==4?120.:330.)*(.7+.3*zoom)*d/1.4;
-    vec2 v=kind==1?vec2(26.,62.):kind==2?vec2(210.,26.):kind==4?vec2(30.,24.):vec2(34.,40.);
-    vec2 q=(px*(kind==1?1.:.9)+origin*zoom*(.75+.12*d)-v*time*d)/cell; q.x+=sin(time*.5+q.y*1.3+float(i)*2.)*.16; vec2 id=floor(q), f=fract(q)-.5; float r=h(id+float(i)*17.), r2=h(id+float(i)*17.+41.);
+  // The specks hang over the map: where they are depends on the map alone, so they stay on course while it is moved or scaled.
+  // Each layer has specks twice as far apart as the one before; those that get too crowded or too sparse at this zoom fade out.
+  vec3 c=vec3(0); float al=0., base=kind==1?92.:kind==2?150.:kind==4?120.:330., big=.65+.35*min(zoom,2.);
+  vec2 v=kind==1?vec2(24.,58.):kind==2?vec2(230.,28.):kind==4?vec2(33.,26.):vec2(38.,44.);
+  for(int i=0;i<4;i++){
+    float d=1.+float(i)*.18, near=zoom*(1.+.05*float(i)), wide=base*.4*exp2(float(i)), cell=wide*near, full=smoothstep(.25,.55,cell/base)*(1.-smoothstep(1.7,3.1,cell/base)); if(full<.01) continue;
+    vec2 q=(origin+(uv-.5)*size/near-v*time*d)/wide+float(i)*vec2(.37,.71); q.x+=sin(time*.5+q.y*1.3+float(i)*2.)*.16; vec2 id=floor(q), f=fract(q)-.5; float r=h(id+float(i)*17.), r2=h(id+float(i)*17.+41.);
     vec2 at=(vec2(r,r2)-.5)*.6; float a;
-    if(kind==1){ float s=(1.6+2.2*r)*d*.75/cell; a=smoothstep(s,s*.25,length(f-at))*.85; c+=vec3(1.)*a*(1.-al); }
-    else if(kind==2){ vec2 g=(f-at)*vec2(.16,1.); a=smoothstep(.012,.002,length(g))*.30*step(.45,r); c+=vec3(.93,.78,.55)*a*(1.-al); }
-    else if(kind==4){ bool hot=r2>.8; float s=(hot?1.5:1.4+2.*r)*d*.75/cell; a=smoothstep(s,s*.3,length(f-at))*(hot?.55+.45*sin(time*5.+r*40.):.5); c+=(hot?vec3(1.,.48,.10):vec3(.30,.28,.27))*a*(1.-al); }
-    else { float t=time*(1.+r*2.)+r*6.28; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*(f-at)*cell; g.y/=.35+.65*abs(sin(t*1.7)); a=smoothstep(1.15,.75,length(g/vec2(5.4,3.1)))*step(.5,r)*.95; c+=mix(vec3(.80,.32,.06),vec3(.93,.66,.12),r2)*a*(1.-al); }
+    if(kind==1){ float s=(1.4+2.*r)*d*big/cell; a=smoothstep(s,s*.25,length(f-at))*.85*full; c+=vec3(1.)*a*(1.-al); }
+    else if(kind==2){ vec2 g=(f-at)*vec2(.16,1.)*cell; a=smoothstep(1.7,.3,length(g))*.30*step(.45,r)*full; c+=vec3(.93,.78,.55)*a*(1.-al); }
+    else if(kind==4){ bool hot=r2>.8; float s=(hot?1.3:1.2+1.8*r)*d*big/cell; a=smoothstep(s,s*.3,length(f-at))*(hot?.55+.45*sin(time*5.+r*40.):.5)*full; c+=(hot?vec3(1.,.48,.10):vec3(.30,.28,.27))*a*(1.-al); }
+    else { float t=time*(1.+r*2.)+r*6.28; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*(f-at)*cell/big; g.y/=.35+.65*abs(sin(t*1.7)); a=smoothstep(1.15,.75,length(g/vec2(5.4,3.1)))*step(.5,r)*.95*full; c+=mix(vec3(.80,.32,.06),vec3(.93,.66,.12),r2)*a*(1.-al); }
     al+=a*(1.-al);
   }
   o=vec4(c*(kind==4?vec3(1.):day),al);
@@ -75,13 +77,18 @@ float streak(vec2 p, vec2 v, vec2 cell, float thick, float share){   // lines fa
   vec2 d=normalize(v), q=vec2(dot(p,vec2(d.y,-d.x)),dot(p,d)-time*length(v))/cell; float col=floor(q.x), r=h(vec2(col,3.)); q.y+=r*9.; float row=floor(q.y); vec2 f=fract(q)-.5; float on=step(1.-share,h(vec2(col,row)+11.));
   return on*smoothstep(thick,thick*.2,abs(f.x+(r-.5)*.6))*smoothstep(.5,.1,abs(f.y));
 }
+// The same lines on the map at two sizes, one fading into the other as the zoom changes, so that they neither slide nor crowd.
+float fall(vec2 p, vec2 v, vec2 cell, float thick, float share){
+  float far=-log2(zoom), n=floor(far), k=exp2(n), t=far-n;
+  return streak(p,v*k,cell*k,thick,share)*(1.-t)+(t>.01?streak(p,v*k*2.,cell*k*2.,thick,share)*t:0.);
+}
 void main(){
-  vec2 px=uv*size, at=px/zoom+origin; vec4 s=vec4(0); float scale=.55+.45*zoom;
+  vec2 at=uv*size/zoom+origin; vec4 s=vec4(0);
   if(kind==1){ float c=cloud(at/420.+vec2(time*.05,time*.016)), d=cloud(at/170.-vec2(time*.03,-time*.04)); float a=smoothstep(.22,.78,c*.72+d*.32); s=over(s,vec3(.80,.84,.86),.16+.50*a); }
-  else if(kind==2){ s=over(s,vec3(.62,.74,.86),streak(px,vec2(-190.,1050.)*scale,vec2(17.,150.)*scale,.075,.45)*.42); s=over(s,vec3(.62,.74,.86),streak(px+93.,vec2(-150.,820.)*scale,vec2(11.,95.)*scale,.09,.45)*.26); s=over(s,vec3(.035,.06,.10),.27); s=over(s,vec3(.5,.55,.6),cloud(at/500.+time*.05)*.08); }
-  else if(kind==3){ float c=cloud(vec2(at.x/520.-time*.62,at.y/170.+sin(at.x/300.+time*.4)*.25)); s=over(s,vec3(.96,.82,.58),streak(px,vec2(900.,90.)*scale,vec2(15.,130.)*scale,.09,.45)*.38); s=over(s,vec3(.74,.53,.29),.26+.46*smoothstep(.25,.75,c)); }
-  else if(kind==4){ float c=cloud(vec2(at.x/430.+time*.42,at.y/210.-time*.12)); s=over(s,vec3(1.),streak(px,vec2(-560.,330.)*scale,vec2(13.,34.)*scale,.16,.45)*.75); s=over(s,vec3(1.),streak(px+57.,vec2(-420.,300.)*scale,vec2(20.,40.)*scale,.15,.45)*.7); s=over(s,vec3(.86,.91,.96),.10+.40*smoothstep(.3,.75,c)); }
-  else { float c=cloud(at/460.+vec2(time*.03,-time*.045)); s=over(s,vec3(.62,.58,.55),streak(px,vec2(-40.,95.)*scale,vec2(26.,10.)*scale,.13,.10)*.75); s=over(s,vec3(1.,.42,.10),streak(px+31.,vec2(50.,-120.)*scale,vec2(74.,12.)*scale,.028,.05)*.95); s=over(s,vec3(.13,.085,.075),.16+.38*smoothstep(.3,.75,c)); }
+  else if(kind==2){ s=over(s,vec3(.62,.74,.86),fall(at,vec2(-190.,1050.),vec2(17.,150.),.075,.45)*.42); s=over(s,vec3(.62,.74,.86),fall(at+93.,vec2(-150.,820.),vec2(11.,95.),.09,.45)*.26); s=over(s,vec3(.035,.06,.10),.27); s=over(s,vec3(.5,.55,.6),cloud(at/500.+time*.05)*.08); }
+  else if(kind==3){ float c=cloud(vec2(at.x/520.-time*.62,at.y/170.+sin(at.x/300.+time*.4)*.25)); s=over(s,vec3(.96,.82,.58),fall(at,vec2(900.,90.),vec2(15.,130.),.09,.45)*.38); s=over(s,vec3(.74,.53,.29),.26+.46*smoothstep(.25,.75,c)); }
+  else if(kind==4){ float c=cloud(vec2(at.x/430.+time*.42,at.y/210.-time*.12)); s=over(s,vec3(1.),fall(at,vec2(-560.,330.),vec2(13.,34.),.16,.45)*.75); s=over(s,vec3(1.),fall(at+57.,vec2(-420.,300.),vec2(20.,40.),.15,.45)*.7); s=over(s,vec3(.86,.91,.96),.10+.40*smoothstep(.3,.75,c)); }
+  else { float c=cloud(at/460.+vec2(time*.03,-time*.045)); s=over(s,vec3(.62,.58,.55),fall(at,vec2(-40.,95.),vec2(26.,10.),.13,.10)*.75); s=over(s,vec3(1.,.42,.10),fall(at+31.,vec2(50.,-120.),vec2(74.,12.),.028,.05)*.95); s=over(s,vec3(.13,.085,.075),.16+.38*smoothstep(.3,.75,c)); }
   s.rgb*=day; s=mix(s,vec4(.80,.87,1.,1.),flash*.42); o=s*force;
 }`;
 const SPRITE_VS = `#version 300 es

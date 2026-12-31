@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.23.1 (2026-12-31)
+
+- Frunzele, zăpada, praful, cenușa, ploaia, furtuna de nisip și viscolul rămân legate de hartă și își păstrează direcția la zoom și la deplasare
+
 ## 0.23.0 (2026-12-31)
 
 - Lumina trece de la zi la noapte și înapoi în timpul partidei
