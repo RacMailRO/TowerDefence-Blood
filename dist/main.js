@@ -312,11 +312,12 @@ addEventListener("keydown", e => {
   else if (k === "escape") { aimStrike(false); pick(-1); game.td_select(handle, -999, -999); }
   else if (k === " ") { e.preventDefault(); document.activeElement.blur(); setPaused(!paused); }
   else if (k === "n") $("next").click(); else if (k === "f") $("speed").click();
+  else if (k === "o" && !$("panel").hidden && !$("p-aim").hidden) { order.selectedIndex = (order.selectedIndex + 1) % order.options.length; order.onchange(); }
   else if (k === "u" && !$("panel").hidden) upgrade(0); else if ("zxc".includes(k) && !$("ways").hidden) upgrade("zxc".indexOf(k) + 1); else if (k === "v" && !$("panel").hidden) $("sell").click();
 });
 document.addEventListener("visibilitychange", () => { held.clear(); fingers.clear(); drag = null; if (document.hidden && playing && !over) { setPaused(true); keep(); } });
 
-function finish(title, body, button) { over = true; $("onward").hidden = true; $("again").classList.remove("quiet"); $("end-medal").replaceChildren(); $("end-stats").replaceChildren(); text($("end-title"), title); text($("end-text"), body); text($("again"), button); if (!$("end").open) $("end").showModal(); }
+function finish(title, body, button) { over = true; $("onward").hidden = true; $("again").classList.remove("quiet"); $("end-medal").replaceChildren(); $("end-stats").replaceChildren(); $("work").hidden = true; text($("end-title"), title); text($("end-text"), body); text($("again"), button); if (!$("end").open) $("end").showModal(); }
 
 /** The numbers worth comparing for a weapon at one variant. */
 function facts(kind, d, v, f) {
@@ -340,6 +341,35 @@ function facts(kind, d, v, f) {
   return [...out, ...pierce, ["Rază", f(d.range[v])], ...(kind === 9 || kind === 11 ? [] : [["Lovește", kind === 13 && way === 2 ? "terestru" : HITS[kind]]])];
 }
 
+// ---- whom the selected turret goes for first ----
+const ORDERS = ["Primul de pe drum", "Cel mai puternic", "Cel mai apropiat", "Cel mai slab", "Aeronavele întâi"], order = $("order"); let offered = "";
+function orders() {
+  game.td_turret(handle, smallPtr, 9); const [now, own, , , ...can] = floats(smallPtr, 9), key = `${own}${can}`;
+  $("p-aim").hidden = !can.some(Boolean); if ($("p-aim").hidden) return;
+  if (key !== offered) { offered = key; order.replaceChildren(new Option(`Automat: ${ORDERS[own].toLowerCase()}`, 0), ...ORDERS.map((n, i) => new Option(n, i + 1)).filter((_, i) => can[i])); }
+  if (order.value !== String(now)) order.value = now;
+}
+order.onchange = () => { game.td_order(handle, +order.value); order.blur(); };
+
+/** At the end: every turret by the damage it did, the best six in sight and the others folded. */
+function report() {
+  const n = game.td_report(handle, radarPtr, RADAR), f = floats(radarPtr, n * 6), f1 = x => x.toLocaleString("ro-RO", { maximumFractionDigits: 1 });
+  const all = Array.from({ length: n }, (_, i) => { const [kind, level, way, spent, dealt, kills] = f.slice(i * 6, i * 6 + 6); return { kind, level, way, spent, dealt, kills }; }).sort((a, b) => b.dealt - a.dealt || b.spent - a.spent);
+  const did = all.filter(t => t.dealt >= 1), idle = all.filter(t => t.dealt < 1), sum = did.reduce((a, t) => a + t.dealt, 0), paid = did.filter(t => t.spent > 0 && t.kind >= 0), best = paid.length > 1 ? paid.reduce((a, t) => t.dealt / t.spent > a.dealt / a.spent ? t : a) : null;
+  $("work").hidden = !did.length; if (!did.length) return;
+  const row = t => {
+    const li = document.createElement("li"), img = new Image(), [name, bar, dealt, kills] = ["b", "i", "span", "span"].map(x => document.createElement(x)), w = weapon(t.kind), v = t.level < 2 ? t.level : 2 * t.way + (t.level < 4 ? t.level - 2 : t.level + 2);
+    img.alt = ""; if (w) img.src = `art/arma-${w.pic}${v}.webp`; else img.hidden = true;
+    name.textContent = w ? `${w.short ?? w.name} ${t.level + 1}` : POWERS[0][0]; bar.style.setProperty("--part", t.dealt / did[0].dealt);
+    dealt.textContent = t.dealt < 1 ? ([2, 9, 11].includes(t.kind) ? "sprijin" : "0") : count(Math.round(t.dealt)); kills.textContent = t.dealt < 1 ? "" : count(t.kills); kills.className = "kills";
+    li.title = [w ? `${w.name}${t.way ? `, ${w.ways[t.way - 1][0]}` : ""}, nivel ${t.level + 1}` : POWERS[0][0], t.dealt < 1 ? ([2, 9, 11].includes(t.kind) ? "îi ajută pe vecini" : "nu a produs daune") : `${f1(t.dealt / sum * 100)}% din toate daunele`, t.kills ? `${count(t.kills)} inamici distruși` : "", t.spent ? `a costat ${count(t.spent)}${t.dealt >= 1 ? `, adică ${f1(t.dealt / t.spent)} daune pentru fiecare ban` : ""}` : ""].filter(Boolean).join("\n");
+    if (t === best) { li.className = "best"; const s = document.createElement("em"); s.textContent = "cea mai rentabilă"; name.append(" ", s); }
+    li.append(img, name, bar, dealt, kills); return li;
+  };
+  const rest = [...did.slice(6), ...idle]; $("work-top").replaceChildren(...did.slice(0, 6).map(row)); $("work-rest").replaceChildren(...rest.map(row));
+  $("work-more").hidden = !rest.length; $("work-more").open = false; text($("work-more").firstElementChild, rest.length === 1 ? "Încă una" : `Încă ${rest.length}`);
+}
+
 function hud() {
   game.td_hud(handle, hudPtr, HUD); const s = [...floats(hudPtr, HUD)]; entry = [s[28], s[29]];
   const endless = playedAt === INSANE, [money, lives, wave, waves, state, countdown, , kills, canCall, bonus] = s;
@@ -359,7 +389,7 @@ function hud() {
     const shown = list.map(([a, b], i) => [a, then[i][1] !== b ? `${b} \u2192 ${then[i][1]}` : b]), key = JSON.stringify(shown);
     if ($("p-stats").dataset.key !== key) { $("p-stats").dataset.key = key; rows($("p-stats"), shown); }
     const pct = x => `${f(x * 100)}%`, help = [s[36] ? `Legătură cu ${s[36] > 1 ? "alte două turele" : "încă o turelă"}: +${pct(s[36] * (kind === 5 ? .25 : .2))} daune` : "", ...[[37, "rază"], [38, "daune"], [39, "viteză de tragere"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Radar: +${pct(s[i])} ${what}`), ...[[45, "viteză de tragere"], [46, "viteza lucrărilor"]].filter(([i]) => s[i] > .001).map(([i, what]) => `Generator: +${pct(s[i])} ${what}`)].filter(Boolean).join("\n");
-    text($("p-help"), help); $("p-help").hidden = !help;
+    text($("p-help"), help); $("p-help").hidden = !help; orders();
     const busy = work > 0, done = busy ? `${100 - work / total * 100}%` : "0%";
     $("ways").hidden = !choose || busy; $("upgrade").hidden = choose && !busy;
     if (choose && !busy) ways.forEach((b, i) => {
@@ -388,7 +418,7 @@ function hud() {
     const best = results[id], gain = campaign.stars() - had, fresh = MAPS.findIndex((_, i) => !wasOpen[i] && campaign.open(i)), next = current + 1 < MAPS.length && campaign.open(current + 1) && (won || medal) ? current + 1 : -1;
     $("onward").hidden = !tour || next < 0; if (next >= 0) { text($("onward"), `Mai departe: ${MAPS[next].name}`); $("onward").onclick = () => { $("end").close(); again(next); }; if (!$("onward").hidden) $("onward").focus(); }
     $("again").classList.toggle("quiet", !$("onward").hidden);
-    rows($("end-stats"), [...(gain ? [["Stele câștigate", `+${gain}`, true]] : []), ...(fresh >= 0 ? [["Hartă nouă", MAPS[fresh].name, true]] : []), ["Puncte", count(score) + (news.score ? ", record nou" : ""), news.score], ["Dificultate", HARD[playedAt]], ...(best ? [["Recordul hărții", count(best.score)]] : []), endless ? ["Cele mai multe valuri", String(best?.wave ?? held) + (news.wave ? ", record nou" : ""), news.wave] : ["Vieți rămase", `${lives} din ${LEVEL.lives}`], ["Durată", clock(time) + (news.time ? ", cel mai bun timp" : ""), news.time], ["Inamici distruși", count(kills)]]);
+    rows($("end-stats"), [...(gain ? [["Stele câștigate", `+${gain}`, true]] : []), ...(fresh >= 0 ? [["Hartă nouă", MAPS[fresh].name, true]] : []), ["Puncte", count(score) + (news.score ? ", record nou" : ""), news.score], ["Dificultate", HARD[playedAt]], ...(best ? [["Recordul hărții", count(best.score)]] : []), endless ? ["Cele mai multe valuri", String(best?.wave ?? held) + (news.wave ? ", record nou" : ""), news.wave] : ["Vieți rămase", `${lives} din ${LEVEL.lives}`], ["Durată", clock(time) + (news.time ? ", cel mai bun timp" : ""), news.time], ["Inamici distruși", count(kills)]]); report();
   }
 }
 

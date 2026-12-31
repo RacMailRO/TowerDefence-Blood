@@ -307,6 +307,55 @@ pub fn td_voice(kind: u32, rate: f32, mut out: [f32]) -> u32 {
     voice(kind, rate, mut out[0..n])
 }
 
+/// About the selected turret: its order, the mode the weapon would choose itself, damage done, enemies destroyed, then 1 or 0 for each mode it can be told to use.
+@export("td_turret")
+pub fn td_turret(h: u64, mut out: [f32]) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    if i >= w.towers.len() || out.len() < 9 { return false }
+    let t = w.towers[i]
+    out[0] = t.order.to_f32()
+    out[1] = own_mode(t).to_f32()
+    out[2] = 0.0
+    out[3] = 0.0
+    for k in 0..w.tally.len() { if w.tally[k].id == t.id { out[2] = w.tally[k].dealt; out[3] = w.tally[k].kills.to_f32() } }
+    for m in 0..ORDERS { out[4 + m.to_u64()] = if takes_order(t, m) { 1.0 } else { 0.0 } }
+    true
+}
+
+/// Tells the selected turret whom to shoot at first; 0 leaves it to the weapon.
+@export("td_order")
+pub fn td_order(h: u64, order: u32) -> bool {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return false }
+    defer { std.hot.box_put<World>(h, move w) }
+    let i = w.selected.to_u64()
+    if i >= w.towers.len() || (order > 0 && !takes_order(w.towers[i], order - 1)) { return false }
+    w.towers[i].order = order
+    w.towers[i].mark = NONE   // look again
+    for k in 0..w.crafts.len() { if w.crafts[k].home == w.towers[i].id { w.crafts[k].target = NONE } }
+    true
+}
+
+/// Every turret of the match, sold ones too, as (kind, level, direction, money, damage, enemies destroyed) rows. Kind -1 is the player's strikes.
+@export("td_report")
+pub fn td_report(h: u64, mut out: [f32]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    tally_up(mut w)
+    let n = std.num.min(w.tally.len(), out.len() / 6)
+    for i in 0..n {
+        let q = w.tally[i]
+        out[i * 6] = if q.id == STRIKER { -1.0 } else { q.kind.to_f32() }
+        out[i * 6 + 1] = q.level.to_f32()
+        out[i * 6 + 2] = q.branch.to_f32()
+        out[i * 6 + 3] = q.spent.to_f32()
+        out[i * 6 + 4] = q.dealt
+        out[i * 6 + 5] = q.kills.to_f32()
+    }
+    n.to_u32()
+}
+
 /// Uses one of the player's powers: 0 bombs at a point, 1 frost, 2 mending. See `use_power` for what comes back.
 @export("td_power")
 pub fn td_power(h: u64, which: u32, x: f32, y: f32) -> u32 {
@@ -364,6 +413,9 @@ pub fn root(flag: u32) -> u32 {
         let _ = td_power(h, 0, 0.0, 0.0)
         let _ = td_charge(h, mut f)
         td_aim(h, 0)
+        let _ = td_turret(h, mut f)
+        let _ = td_order(h, 0)
+        let _ = td_report(h, mut f)
         let _ = td_restore(h, b)
         td_scout(h, 0)
         let _ = td_survey(h, mut f)
