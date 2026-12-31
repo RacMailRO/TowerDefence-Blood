@@ -231,7 +231,7 @@ fn wall_bars(mut p: Pen, mut out: [f32], w: World) {
         let full = tower_hp(t.level)
         if t.hp >= full { continue }
         let left = std.f32.clamp(t.hp / full, 0.0, 1.0)
-        strength_bar(mut p, mut out, t.x, t.y + 52.0, left, std.f32.min(left + t.due / full, 1.0))
+        strength_bar(mut p, mut out, t.x, t.y + 24.0, left, std.f32.min(left + t.due / full, 1.0))
     }
 }
 
@@ -405,13 +405,21 @@ fn breaches(mut p: Pen, mut out: [f32], w: World) {
     let strong = mark_strength(w)
     if !w.level.open || strong <= 0.01 { return }
     let using = shown_ways(w)
-    let armed = w.scout
-    let plan = wave_plan(w, upcoming(w))
-    for g in 0..plan.len() { if is_heavy(plan[g].kind) { armed = true } }
+    for r in 0..w.field.thrusts.len() {   // red arrows along the way of those who break through, up to what they break
+        if using[r] == IDLE { continue }
+        let line = w.field.thrusts[r]
+        let k = ((w.time * 80.0) % 96.0 / 12.0).to_u64()
+        while k < line.len() {
+            let q = line[k]
+            k += 8
+            if q.x < 0.0 || road_distance(w.ways[r].path, q.x, q.y) < 34.0 { continue }   // still together with the others
+            p.put(mut out, S_ARROW, q.x, q.y, 44.0, 44.0, std.f32.atan2(q.dy, q.dx), Ink { r: 1.0, g: 0.24, b: 0.14, a: 0.95 * strong }, 0.0, PLAIN)
+        }
+    }
     let beat = 0.5 + 0.5 * std.f32.sin(w.time * 5.0)
     for i in 0..w.field.breaches.len() {
         let b = w.field.breaches[i]
-        if using[b.route] == IDLE || (b.heavy && !armed) { continue }
+        if using[b.route] == IDLE { continue }
         p.put(mut out, S_GLOW, b.x, b.y, 210.0, 210.0, 0.0, Ink { r: 1.0, g: 0.1, b: 0.05, a: (0.3 + 0.2 * beat) * strong }, 0.5, PLAIN)
         p.put(mut out, S_RING, b.x, b.y, 118.0 + 12.0 * beat, 118.0 + 12.0 * beat, 0.0, Ink { r: 1.0, g: 0.2, b: 0.12, a: 0.95 * strong }, 0.0, PLAIN)
     }

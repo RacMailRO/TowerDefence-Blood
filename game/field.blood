@@ -18,6 +18,8 @@ pub struct Breach { pub x: f32, pub y: f32, pub route: u64, pub heavy: bool }
 
 pub struct Field {
     pub breaches: Vec<Breach>,
+    /// For each way, the points of the straighter one that those who break through take, up to the last thing they break.
+    pub thrusts: Vec<Vec<Pose>>,
     pub cols: u64, pub rows: u64,
     pub who: Vec<u32>,
     /// Pixels to the base from each cell, for what walks round things and for what would rather break them.
@@ -28,12 +30,15 @@ pub struct Field {
     pub age: f32
 }
 
-pub fn no_field() -> Field { Field { breaches: [], cols: 0, rows: 0, who: [], light: [], heavy: [], stale: false, worn: false, age: 0.0 } }
+pub fn no_field() -> Field { Field { breaches: [], thrusts: [], cols: 0, rows: 0, who: [], light: [], heavy: [], stale: false, worn: false, age: 0.0 } }
 
 /// Strength of a weapon: each level is far tougher than the one before.
 pub fn tower_hp(level: u32) -> f32 { if level == 0 { 600.0 } else if level == 1 { 1050.0 } else if level == 2 { 1800.0 } else if level == 3 { 3000.0 } else if level == 4 { 4800.0 } else { 7500.0 } }
 
 pub fn is_heavy(kind: u32) -> bool { kind == 2 || kind == 12 || kind == 11 || kind == 6 || kind == 7 || kind == 8 }
+
+/// Every wave splits up: most heavy ones and every third light one would rather break through, the others go round.
+fn breaks(e: Enemy) -> bool { if is_heavy(e.kind) { e.id % 4 != 0 } else { e.id % 3 == 0 } }
 
 fn cell_at(f: Field, x: f32, y: f32) -> u64 {
     let c = std.f32.clamp(x / CELL, 0.0, f.cols.to_f32() - 1.0).to_u64()
@@ -63,7 +68,7 @@ pub fn open_field(w: World) -> Field {
         }
     }
     let n = cols * rows
-    Field { breaches: [], cols, rows, who: move who, light: Vec.filled<f32>(n, 0.0), heavy: Vec.filled<f32>(n, 0.0), stale: true, worn: false, age: 0.0 }
+    Field { breaches: [], thrusts: [], cols, rows, who: move who, light: Vec.filled<f32>(n, 0.0), heavy: Vec.filled<f32>(n, 0.0), stale: true, worn: false, age: 0.0 }
 }
 
 fn stamp(mut w: World, mut light: Vec<f32>, mut heavy: Vec<f32>, id: u32, x: f32, y: f32, rot: f32, a: f32, b: f32, hp: f32) {
@@ -132,6 +137,7 @@ pub fn survey_field(mut w: World) {
     w.field.age = 0.0
     let longest: f32 = 0.0
     w.field.breaches.clear()
+    w.field.thrusts = Vec.filled<Vec<Pose>>(w.ways.len(), [])
     for r in 0..w.ways.len() {
         if !on_roads(w.ways[r]) { longest = std.f32.max(longest, w.ways[r].path.length); continue }
         let px: Vec<f32> = [w.level.routes[r].px[0]]
@@ -163,18 +169,26 @@ fn find_breaches(mut w: World, r: u64, heavy: bool) {
     let x = w.level.routes[r].px[0]
     let y = w.level.routes[r].py[0]
     let last: u32 = FREE
+    let line: Vec<Pose> = []
+    let used: u64 = 0
     for _k in 0..900u32 {
         let (dx, dy) = if heavy { downhill(w.field, w.field.heavy, x, y) } else { downhill(w.field, w.field.light, x, y) }
         x += dx * 12.0
         y += dy * 12.0
-        if std.f32.hypot(bx - x, by - y) < 40.0 { return }
+        line.push(Pose { x, y, dx, dy })
+        if std.f32.hypot(bx - x, by - y) < 40.0 { break }
         let who = w.field.who[cell_at(w.field, x, y)]
         if who < OWNER || who == last { continue }
         last = who
+        used = line.len()
         let known = false
         for i in 0..w.towers.len() { if w.towers[i].id + OWNER == who { w.field.breaches.push(Breach { x: w.towers[i].x, y: w.towers[i].y, route: r, heavy }); known = true } }
         if !known { for i in 0..w.walls.len() { if w.walls[i].id + OWNER == who { w.field.breaches.push(Breach { x: w.walls[i].x, y: w.walls[i].y, route: r, heavy }) } } }
     }
+    if !heavy || used == 0 { return }
+    let kept: Vec<Pose> = []
+    for i in 0..used { kept.push(line[i]) }
+    w.field.thrusts[r] = move kept
 }
 
 pub fn base_of(w: World) -> (f32, f32) {
@@ -220,7 +234,7 @@ fn downhill(f: Field, t: Vec<f32>, x: f32, y: f32) -> (f32, f32) {
 }
 
 /// Pixels an enemy still has to go.
-pub fn left_to_go(w: World, e: Enemy) -> f32 { let i = cell_at(w.field, e.x, e.y); if is_heavy(e.kind) { w.field.heavy[i] } else { w.field.light[i] } }
+pub fn left_to_go(w: World, e: Enemy) -> f32 { let i = cell_at(w.field, e.x, e.y); if breaks(e) { w.field.heavy[i] } else { w.field.light[i] } }
 
 /// True for an enemy that finds its own way.
 pub fn roams(w: World, e: Enemy) -> bool { w.level.open && w.level.enemies[e.kind.to_u64()].fly == ON_LAND }
@@ -236,7 +250,7 @@ pub fn ahead(w: World, e: Enemy, by: f32) -> Pose {
     let gone: f32 = 0.0
     while gone < by {
         let step = std.f32.min(by - gone, 15.0)
-        let (nx, ny) = if is_heavy(e.kind) { downhill(w.field, w.field.heavy, x, y) } else { downhill(w.field, w.field.light, x, y) }
+        let (nx, ny) = if breaks(e) { downhill(w.field, w.field.heavy, x, y) } else { downhill(w.field, w.field.light, x, y) }
         dx = nx
         dy = ny
         x += dx * step
@@ -264,7 +278,7 @@ pub fn roam(mut w: World, mut e: Enemy, by: f32) -> bool {
     let seen: f32 = 0.0
     let block: u32 = FREE
     while seen < look + 10.0 && block < OWNER {
-        let (dx, dy) = if is_heavy(e.kind) { downhill(w.field, w.field.heavy, x, y) } else { downhill(w.field, w.field.light, x, y) }
+        let (dx, dy) = if breaks(e) { downhill(w.field, w.field.heavy, x, y) } else { downhill(w.field, w.field.light, x, y) }
         if seen == 0.0 {
             let want = std.f32.atan2(dy, dx)
             e.angle += std.f32.clamp(std.f32.rem_euclid(want - e.angle + std.f32.PI, std.f32.TAU) - std.f32.PI, -DT * 7.0, DT * 7.0)
