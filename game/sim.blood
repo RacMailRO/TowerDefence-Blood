@@ -731,6 +731,7 @@ fn move_enemies(mut w: World) {
         e.steady = std.f32.max(e.steady - DT, 0.0)
         let pace: f32 = if e.stun > 0.0 { 0.0 } else { e.slow }
         e.stun = std.f32.max(e.stun - DT, 0.0)
+        let before = e.dist
         e.dist += w.level.enemies[k].speed * w.rules.speed * pace_in(sky, w.level.enemies[k].fly == IN_AIR) * pace * DT
         let p = pose(w.ways[r].path, e.dist)
         e.x = p.x - p.dy * e.lane
@@ -742,6 +743,13 @@ fn move_enemies(mut w: World) {
             if e.hit > 0.0 || e.slow < 1.0 || e.burn_left > 0.0 || spotted(w, e, w.level.enemies[k].stealth) { e.seen = 1.5 }
             e.veiled = e.seen <= 0.0 && below(w.level.enemies[k], e.dist)
         }
+        if w.level.ground > 0 && rolls(e.kind) && !e.under && !e.veiled && (e.dist / TRACK_STEP).floor() != (before / TRACK_STEP).floor() {
+            let heavy = e.kind == E_TANK || e.kind >= E_MASTODON && e.kind < E_DRONE
+            // from the exact spot, so that one stretch ends where the next begins
+            let past = e.dist % TRACK_STEP + TRACK_STEP * 0.5
+            let (s, c) = std.f32.sin_cos(e.angle)
+            w.fx.track(e.x - c * past, e.y - s * past, e.angle, if e.kind >= E_MASTODON && e.kind < E_DRONE { 56.0 } else if heavy { 30.0 } else { 20.0 }, if heavy { 9.0 } else { 5.0 })
+        }
         w.enemies[i] = e
         if e.dist >= w.ways[r].path.length {
             let cost = w.level.enemies[k].lives
@@ -752,6 +760,12 @@ fn move_enemies(mut w: World) {
         } else { i += 1 }
     }
 }
+
+/// How long a stretch of track is.
+pub const TRACK_STEP: f32 = 26.0
+
+/// True for what has wheels or tracks: it leaves marks behind and a wreck where it ends.
+fn rolls(kind: u32) -> bool { kind == E_BUGGY || kind == E_TANK || kind >= E_REPAIR && kind < E_MASTODON + 2 || kind >= E_JAMMER && kind <= E_GHOST }
 
 /// True where one that dives is under water. What hides some other way is always hidden.
 fn below(d: EnemyDef, dist: f32) -> bool { d.dive <= 0.0 || dist % d.dive_every > d.dive_every - d.dive }
@@ -930,6 +944,11 @@ fn bury_dead(mut w: World) {
         for k in 0..w.tally.len() { if w.tally[k].id == e.hit_by { w.tally[k].kills += 1; break } }
         w.points += worth * 10
         w.fx.death(e.kind, e.x, e.y, w.level.enemies[e.kind.to_u64()].fly == ON_WATER && w.ways[e.route.to_u64()].water)
+        if rolls(e.kind) && !e.under {
+            let (s, c) = std.f32.sin_cos(e.angle)
+            let edge = w.level.road_half + 4.0
+            w.fx.wreck(e.kind, e.x, e.y, e.angle, -s, c, (if e.lane < 0.0 { -edge } else { edge }) - e.lane)
+        }
         if e.kind > 0 { hear(mut w, if e.kind == 1 { SND_HIT } else { SND_BOOM }, e.x, e.y) }
         drop_enemy(mut w, i)
         let k = e.kind.to_u64()
@@ -940,6 +959,7 @@ fn bury_dead(mut w: World) {
 pub fn step(mut w: World) {
     w.time += DT
     w.fx.step(DT)
+    w.fx.weather(DT)
     if w.state >= WON { return }
     if w.state == PLAYING { w.clock += DT }
     charge_up(mut w)

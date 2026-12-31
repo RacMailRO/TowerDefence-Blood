@@ -94,20 +94,21 @@ void main(){
 const SPRITE_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 uniform vec4 rects[160]; uniform vec2 world; uniform vec4 view;
-out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; out vec2 ground, sc;
+out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; out vec2 ground, sc, local;
 void main(){
   if(c.w>2.5){ gl_Position=vec4(2.,2.,2.,1.); return; }           // only light: see GLOW_VS
-  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec4 r=rects[int(c.x)]; uv=mix(r.xy,r.zw,q);
+  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec4 r=rects[int(c.x)]; uv=mix(r.xy,r.zw,q); local=q;
   rot=vec2(cos(a.w),sin(a.w)); vec2 d=(q-.5)*vec2(a.z,c.y); vec2 p=a.xy+vec2(d.x*rot.x-d.y*rot.y,d.x*rot.y+d.y*rot.x);
   ink=b; how=c.zw; if(c.w<.5&&c.z<.3&&(c.x==57.||c.x==58.||c.x==61.||c.x==65.||c.x==78.)) how.y=.3;   // smoke, foam and rotors take the light too
   ground=p/world; vec2 s=(ground-view.xy)/(view.zw-view.xy); sc=vec2(s.x,1.-s.y); gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0,1);
 }`;
 const SPRITE_FS = `#version 300 es
-precision highp float; in vec2 uv; in vec4 ink; flat in vec2 rot; flat in vec2 how; in vec2 ground, sc;
+precision highp float; in vec2 uv; in vec4 ink; flat in vec2 rot; flat in vec2 how; in vec2 ground, sc, local;
 uniform sampler2D atlas, normals, shade, light; out vec4 o;
 ${LIT}const vec3 SUN=vec3(-.622,-.485,.616);
 void main(){
   vec4 t=texture(atlas,uv);                       // premultiplied
+  if(how.y>.35&&how.y<.5) t*=smoothstep(0.,.7,1.-abs(local.y*2.-1.))*(.72+.28*cos(local.x*25.133));   // tracks: soft edges, a tread along them
   if(how.y>1.5){ o=vec4(0,0,0,t.a*ink.a); return; }
   vec3 c=t.rgb;
   if(how.y>1.05){                                 // levels 5 and 6: the gold of level 4 turns violet or red

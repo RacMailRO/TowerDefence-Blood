@@ -28,6 +28,26 @@ const MEDIC: u32 = 3
 const GUARD: u32 = 4
 const BOSS: u32 = 5
 
+test "a vehicle leaves a wreck and tracks, a man neither, and both go away" {
+    let w = arena(one(1, 1))
+    w.level.ground = 1
+    let _ = next_wave(mut w)
+    run(mut w, 3)
+    assert w.enemies.len() == 1 && !w.fx.tracks.is_empty() && w.fx.wrecks.is_empty()
+    w.enemies[0].hp = 0.0
+    step(mut w)
+    assert w.enemies.is_empty() && w.fx.wrecks.len() == 1
+    run(mut w, 27)
+    assert w.fx.wrecks.is_empty()
+    let m = arena(one(0, 1))
+    m.level.ground = 1
+    let _ = next_wave(mut m)
+    run(mut m, 3)
+    m.enemies[0].hp = 0.0
+    step(mut m)
+    assert m.fx.wrecks.is_empty() && m.fx.tracks.is_empty()
+}
+
 fn arena(move waves: Vec<Vec<Group>>) -> World {
     let gun = arm(100, 200.0, 10.0, 0.1)
     gun.damage = all([10.0, 20.0, 30.0, 40.0, 30.0, 40.0, 30.0, 40.0])
@@ -83,7 +103,7 @@ fn arena(move waves: Vec<Vec<Group>>) -> World {
     boss.brood_count = 2
     boss.brood_every = 3.0
     new_world(Level {
-        w: 1000.0, h: 600.0, seed: 1, money: 1000, lives: 5, road_half: 50.0, top: 0.0, bottom: 600.0, hp_growth: 0.0, armor_growth: 0.0, pace: 1.0, tunnels: [], par: 60.0, silver: 3,
+        w: 1000.0, h: 600.0, seed: 1, money: 1000, lives: 5, road_half: 50.0, top: 0.0, bottom: 600.0, hp_growth: 0.0, armor_growth: 0.0, pace: 1.0, tunnels: [], ground: 0, par: 60.0, silver: 3,
         routes: [Route { wave: 1, air: 0, px: [0.0, 500.0, 1000.0], py: [300.0, 300.0, 300.0] }], circles: [Circle { x: 800.0, y: 100.0, r: 40.0 }], rects: [], cell: 20.0, cols: 50, blocked: hill(),
         waves: move waves, weather: [], towers: [move gun, move cannon, move cryo, move laser, move rocket, move tesla, move flame, move arty, move flak, move radar, move rail, move generator, move miner, move hangar], enemies: [move man, move tank, move flyer, move medic, move guard, move boss],
     }, NORMAL)

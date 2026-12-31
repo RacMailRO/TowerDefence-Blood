@@ -31,6 +31,8 @@ const S_CRAFT: u32 = 147  // the drones of a hangar: plain, bomber, interceptor
 
 const PLAIN: f32 = 0.0
 const LIT: f32 = 1.0
+/// The print of a wheel or a track in the ground, which the daylight falls on.
+const PRINT: f32 = 0.4
 const SHADOW: f32 = 2.0
 /// Added to LIT it turns the gold of a model violet or red.
 const REPAINT: f32 = 0.1
@@ -94,12 +96,15 @@ fn enemy_size(kind: u32) -> f32 { if kind == 0 { 34.0 } else if kind == 1 { 62.0
 /// The length of a life bar says how much life it stands for.
 fn bar_size(w: World, kind: u32) -> f32 { std.f32.clamp(6.0 + 1.85 * std.f32.sqrt(w.level.enemies[kind.to_u64()].hp), 16.0, 124.0) }
 
+/// The model of every kind but the men, who have several.
+fn body_sprite(kind: u32) -> u32 { if kind == 1 { S_BUGGY } else if kind == 2 { S_TANK } else if kind < 9 { S_HELI + kind - 3 } else if kind < 13 { S_NEW + kind - 9 } else { S_NAVY + kind - 13 } }
+
 fn enemy(mut p: Pen, mut out: [f32], w: World, e: Enemy) {
     let cold = if e.stun > 0.0 && e.slow < 1.0 { Ink { r: 0.75, g: 1.25, b: 1.7, a: 1.0 } } else if e.slow < 1.0 { Ink { r: 0.62, g: 0.86, b: 1.25, a: 1.0 } } else { WHITE }
     let lift: f32 = if e.kind == 0 { 1.45 } else { 1.0 }   // men are tiny: lift them off the asphalt
     let ink = Ink { r: cold.r * lift + e.hit * 0.5, g: cold.g * lift + e.hit * 0.35, b: cold.b * lift + e.hit * 0.2, a: if e.veiled { 0.22 } else { 1.0 } }
     if e.kind > 12 { wake(mut p, mut out, w, e) }
-    let sprite = if e.kind == 0 { S_SOLDIER + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else if e.kind == 1 { S_BUGGY } else if e.kind == 2 { S_TANK } else if e.kind < 9 { S_HELI + e.kind - 3 } else if e.kind < 13 { S_NEW + e.kind - 9 } else { S_NAVY + e.kind - 13 }
+    let sprite = if e.kind == 0 { S_SOLDIER + (e.dist * 0.24 + e.id.to_f32() * 1.7).to_u32() % 6 } else { body_sprite(e.kind) }
     let size = enemy_size(e.kind)
     let air = w.level.enemies[e.kind.to_u64()].fly == 1
     // a shadow far from the body is what says "in the air"
@@ -194,6 +199,19 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
     for i in 0..w.fx.marks.len() {
         let m = w.fx.marks[i]
         p.put(mut out, S_SCORCH, m.x, m.y, m.size, m.size, m.rot, Ink { r: 0.03, g: 0.025, b: 0.02, a: m.a }, 0.0, PLAIN)
+    }
+    let dent = if w.level.ground == 3 { Ink { r: 0.16, g: 0.20, b: 0.29, a: 0.32 } } else if w.level.ground == 2 { Ink { r: 0.30, g: 0.17, b: 0.07, a: 0.24 } } else { Ink { r: 0.13, g: 0.08, b: 0.04, a: 0.30 } }
+    for i in 0..w.fx.tracks.len() {
+        let t = w.fx.tracks[i]
+        if t.age >= TRACK_LIFE { continue }
+        let (s, c) = std.f32.sin_cos(t.rot)
+        let ink = Ink { r: dent.r, g: dent.g, b: dent.b, a: dent.a * std.f32.min(2.0 - 2.0 * t.age / TRACK_LIFE, 1.0) }
+        for side in 0..2u32 { let off = (side.to_f32() - 0.5) * t.gauge; p.put(mut out, S_WHITE, t.x - s * off, t.y + c * off, TRACK_STEP, t.wide * 1.35, t.rot, ink, 0.0, PRINT) }
+    }
+    for i in 0..w.fx.wrecks.len() {
+        let q = w.fx.wrecks[i]
+        let a = std.f32.min((WRECK_LIFE - q.age) / 5.0, 1.0)
+        p.model(mut out, body_sprite(q.kind), q.x, q.y, enemy_size(q.kind) * 0.96, q.rot, 4.0, Ink { r: 0.46, g: 0.38, b: 0.33, a })
     }
     for i in 0..w.patches.len() { patch(mut p, mut out, w.patches[i], w.time) }
     route(mut p, mut out, w, false)

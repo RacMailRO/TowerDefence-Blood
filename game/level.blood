@@ -99,6 +99,8 @@ pub struct Level {
     /// The first is the main road, open from the start.
     pub routes: Vec<Route>
     pub tunnels: Vec<Tunnel>
+    /// What the road is made of, for the tracks it keeps: 0 hard, 1 earth, 2 sand, 3 snow.
+    pub ground: u32
     pub circles: Vec<Circle>
     pub rects: Vec<Rect>
     /// Cells too steep or too wet to build on, row by row: 1 = blocked. Written by art/plan.py.

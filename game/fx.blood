@@ -3,6 +3,11 @@ namespace td
 
 const MAX_PARTICLES: u64 = 2200
 const MAX_MARKS: u64 = 160
+const MAX_WRECKS: u64 = 36
+const MAX_TRACKS: u64 = 600
+/// Seconds that a wreck lies by the road, and that a track can be seen.
+pub const WRECK_LIFE: f32 = 26.0
+pub const TRACK_LIFE: f32 = 9.0
 
 @derive(Copy)
 pub struct Rng { pub s: u32 }
@@ -37,9 +42,17 @@ pub struct Particle {
 @derive(Copy)
 pub struct Mark { pub x: f32, pub y: f32, pub size: f32, pub rot: f32, pub a: f32 }
 
-pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, rng: Rng, next_mark: u64 }
+/// What is left of a vehicle. It slides from where it was hit to `(tx, ty)`, out of the way of the others.
+@derive(Copy)
+pub struct Wreck { pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub rot: f32, pub spin: f32, pub age: f32 }
 
-pub fn new_fx() -> Fx { Fx { parts: [], marks: [], rng: Rng { s: 90210 }, next_mark: 0 } }
+/// A stretch of road that a vehicle has just driven over.
+@derive(Copy)
+pub struct Track { pub x: f32, pub y: f32, pub rot: f32, pub gauge: f32, pub wide: f32, pub age: f32 }
+
+pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, pub wrecks: Vec<Wreck>, pub tracks: Vec<Track>, rng: Rng, next_mark: u64, next_track: u64 }
+
+pub fn new_fx() -> Fx { Fx { parts: [], marks: [], wrecks: [], tracks: [], rng: Rng { s: 90210 }, next_mark: 0, next_track: 0 } }
 
 fn blank(kind: u32, x: f32, y: f32, life: f32, from: f32, to: f32) -> Particle {
     Particle { kind, x, y, vx: 0.0, vy: 0.0, age: 0.0, life, from, to, rot: 0.0, spin: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
@@ -68,6 +81,62 @@ pub fn Fx.step(mut f: Fx, dt: f32) {
         f.parts[i] = p
         i += 1
     }
+}
+
+/// Leaves the burnt-out vehicle at the roadside. `push` is how far it slides across the road, along (nx, ny).
+pub fn Fx.wreck(mut f: Fx, kind: u32, x: f32, y: f32, angle: f32, nx: f32, ny: f32, push: f32) {
+    if f.wrecks.len() >= MAX_WRECKS { f.unwreck(0) }
+    let on = f.span(4.0, 26.0)   // it still rolls on a little
+    let (s, c) = std.f32.sin_cos(angle)
+    let spin = f.span(-0.55, 0.55)
+    let more = f.span(0.0, 14.0) * (if push < 0.0 { -1.0 } else { 1.0 })
+    f.wrecks.push(Wreck { kind, x, y, tx: x + nx * (push + more) + c * on, ty: y + ny * (push + more) + s * on, rot: angle, spin, age: 0.0 })
+}
+
+/// Takes one away; the order they are drawn in stays.
+fn Fx.unwreck(mut f: Fx, i: u64) {
+    for k in i + 1..f.wrecks.len() { f.wrecks[k - 1] = f.wrecks[k] }
+    f.wrecks.truncate(f.wrecks.len() - 1)
+}
+
+/// Wrecks burn, then smoke, then sink away; tracks fade.
+pub fn Fx.weather(mut f: Fx, dt: f32) {
+    let i: u64 = 0
+    while i < f.wrecks.len() {
+        let q = f.wrecks[i]
+        q.age += dt
+        if q.age >= WRECK_LIFE { f.unwreck(i); continue }
+        let pull = std.f32.min(5.0 * dt, 1.0)
+        q.x += (q.tx - q.x) * pull
+        q.y += (q.ty - q.y) * pull
+        if q.age < 1.0 { q.rot += q.spin * dt }
+        f.wrecks[i] = q
+        i += 1
+        let beat = q.age % 0.28
+        if beat < dt && q.age < 17.0 {
+            let thin = 1.0 - q.age / 17.0
+            let p = blank(P_SMOKE, q.x, q.y, 2.6, 20.0, 60.0 + 46.0 * thin)
+            p.vx = 26.0 + f.span(-6.0, 6.0)   // the wind takes it
+            p.vy = -20.0 + f.span(-6.0, 6.0)
+            p.rot = f.span(0.0, 6.28)
+            p.spin = f.span(-0.6, 0.6)
+            let shade = 0.15 + 0.12 * (1.0 - thin) + f.span(0.0, 0.05)
+            p.r = shade
+            p.g = shade
+            p.b = shade
+            p.a = 0.3 + 0.45 * thin
+            f.add(p)
+            if q.age < 6.0 { let ox = f.span(-9.0, 9.0); let oy = f.span(-9.0, 9.0); f.ember(q.x + ox, q.y + oy) }
+        }
+    }
+    for k in 0..f.tracks.len() { f.tracks[k].age += dt }
+}
+
+/// One stretch of tracks, `gauge` between its two lines.
+pub fn Fx.track(mut f: Fx, x: f32, y: f32, rot: f32, gauge: f32, wide: f32) {
+    let t = Track { x, y, rot, gauge, wide, age: 0.0 }
+    if f.tracks.len() < MAX_TRACKS { f.tracks.push(t) } else { f.tracks[f.next_track % MAX_TRACKS] = t }
+    f.next_track += 1
 }
 
 pub fn Fx.mark(mut f: Fx, x: f32, y: f32, size: f32, a: f32) {
