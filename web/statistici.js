@@ -1,7 +1,8 @@
 // The statistics panel: how fast the game runs, how much it works and what is on the map, with the last minute as two lines.
 // A browser never tells a page how busy the whole processor is, so "Procesor" is the share of time the game's own thread spends working.
 const SPAN = 60, make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const f = (n, d = 0) => n.toLocaleString("ro-RO", { minimumFractionDigits: d, maximumFractionDigits: d }), MB = 1048576;
+import { num } from "./numere.js";
+const f = (n, d = 0) => num(n, d, true), MB = 1048576;
 
 /** One line over the last minute. `lines` are the values worth a grid line, with their labels. */
 function chart(title, ink, { lines, floor, unit, digits }) {

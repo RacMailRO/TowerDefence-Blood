@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.24.1 (2026-12-31)
+
+- Numerele afișate au cel mult 2 zecimale. Durata unei îmbunătățiri apărea nerotunjită, de exemplu 6.300000190734863 s
+
 ## 0.24.0 (2026-12-31)
 
 - Vehiculele terestre distruse rămân ca epave la marginea drumului: ard, fumegă și dispar după aproximativ 26 de secunde
