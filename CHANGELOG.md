@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.36.1 (2026-12-31)
+
+- Publicarea trimite întâi pozele și abia la sfârșit lista de hărți, ca o hartă nouă să nu apară pe site fără poză
+
 ## 0.36.0 (2026-12-31)
 
 - Zece hărți noi, de la Pădurea ruginie la Ultima redută, din ce în ce mai grele, cu 22 până la 32 de valuri
