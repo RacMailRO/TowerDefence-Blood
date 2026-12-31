@@ -22,7 +22,7 @@ function settings() {
 }
 
 /** Pictures and fonts first, then code, then the list of maps, the page itself last: a new map shows up only once its pictures are there. */
-const rank = n => /^(harti|art|fonts)\//.test(n) ? 0 : n === "index.html" ? 3 : n.startsWith("date/") ? 2 : 1;
+const rank = n => /^(harti|art|decor|fonts)\//.test(n) ? 0 : n === "index.html" ? 3 : n.startsWith("date/") ? 2 : 1;
 /** Every file of the game with a fingerprint, in the order they are sent. */
 function files() {
   if (!fs.existsSync(path.join(dist, "index.html"))) throw new Stop("Nu găsesc dist/index.html.");

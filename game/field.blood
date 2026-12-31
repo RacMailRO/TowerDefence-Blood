@@ -62,6 +62,7 @@ pub fn open_field(w: World) -> Field {
             let x = (c.to_f32() + 0.5) * CELL
             let y = (r.to_f32() + 0.5) * CELL
             let shut = blocked_ground(w, x, y) || y < w.level.top || y > w.level.bottom   // no sneaking past where nothing can be built
+            if shut { for i in 0..w.ways.len() { if on_roads(w.ways[i]) && road_distance(w.ways[i].path, x, y) < w.level.road_half - 6.0 { shut = false } } }   // but over bridges, and in from the top and bottom, where the road goes
             for i in 0..w.level.circles.len() { if std.f32.hypot(w.level.circles[i].x - x, w.level.circles[i].y - y) < w.level.circles[i].r + ROOM { shut = true } }
             for i in 0..w.level.rects.len() { let q = w.level.rects[i]; if box_distance(x - q.x, y - q.y, q.rot, q.w * 0.5, q.h * 0.5) < ROOM { shut = true } }
             who.push(if shut { SOLID } else { FREE })

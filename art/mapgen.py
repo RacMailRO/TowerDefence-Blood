@@ -10,8 +10,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from terrain import Land, S, AFLOAT, ss
 from themes import THEMES
 OUT = sys.argv[2]; RX = int(sys.argv[3]); SPP = int(sys.argv[4]); os.makedirs(OUT, exist_ok=True)
-A = Land(sys.argv[1]); LV, W, H, TX, TY, R, rng, fbm = A.LV, A.W, A.H, A.TX, A.TY, A.R, A.rng, A.fbm; T = THEMES[A.theme]; RY = RX * H // W; random.seed(LV["seed"])
+A = Land(sys.argv[1]); LV, W, H, TX, TY, R, rng, fbm = A.LV, A.W, A.H, A.TX, A.TY, A.R, A.rng, A.fbm; T = dict(THEMES[A.theme]); RY = RX * H // W; random.seed(LV["seed"])
 A.idx, A.lat = A.idx.astype(np.int32), A.lat.astype(np.float32); xx, yy, d, idx, lat, wob, seg, arc, tang, shore = A.xx, A.yy, A.d, A.idx, A.lat, A.wob, A.seg, A.arc, A.tang, A.shore; AREA = W * H / (1920 * 1080)
+MODE = sys.argv[5] if len(sys.argv) > 5 else ""
+if MODE and "decor" in sys.argv[2]: T["fields"] = False   # a tile for the editor repeats, a patchwork of crops doesn't
 
 BIG = 3 * TX * TY   # bytes: arrays that cover the whole map
 def tidy(mark):
@@ -40,7 +42,7 @@ if T.get("green_shore"): c = mixc(c, (.13, .17, .05), G * ss(-130, -60, shore + 
 if T.get("ripples"):   # wind ripples in the sand, cracked clay in the hollows
     ph = (xx * .82 + yy * .57 + (fbm(6, 2) - .5) * 60 + (fbm(30, 2) - .5) * 9) / 9.5; rip = .5 + .5 * np.sin(ph * math.tau); q = ss(.42, .6, fbm(7, 3)) * (1 - G); hgt = hgt + rip * q * .22; c = c * (1 + (rip - .5) * q * .10)[..., None]
     ck0, _ = worley(1900, 9, 14); q = ss(.62, .72, fbm(5, 3)) * (1 - ss(.02, .2, A.slope)) * (1 - G); c = mixc(c, (.56, .44, .29), q * .55); c = mixc(c, (.20, .12, .06), q * (1 - ss(0, 3, ck0)) * .8); hgt = hgt - q * (1 - ss(0, 3, ck0)) * .5
-    c = c * (1 + .16 * (getattr(A, "crest", 0) - .4))[..., None]
+    c = c * (1 + .16 * (np.asarray(getattr(A, "crest", 0.)) - .4))[..., None]
 if T.get("snow"):   # drifts, bare earth and dead grass showing through
     ph = (xx * .5 + yy * .86 + (fbm(6, 3) - .5) * 330) / 46; hgt = hgt * .5 + (.5 + .5 * np.sin(ph * math.tau)) * ss(.3, .7, mid) * .3; q = ss(.76, .88, fbm(15, 5) * .8 + fine * .2); c = mixc(c, (.25, .215, .165), q * .8); hgt = hgt - q * .3
 field = np.zeros((TY, TX), np.float32)
@@ -214,7 +216,7 @@ if T.get("fields"):   # hedgerows between the fields
     for x, y in zip(hx[pick] / S, hy[pick] / S):
         if sample(slab, x, y) > .1 or sample(A.slope, x, y) > .6 or any(math.hypot(x - o["x"], y - o["y"]) < o["r"] for o in LV["circles"]): continue
         px_, py_ = P(x, y); q, cl = leaves(px_, py_, float(sample(A.E, x, y)) + .1, .6 + rng.random() * .6, 170, *T["bush"][0], .16, 4); bq.append(q); bc.append(cl)
-soup("bush", np.concatenate(bq), np.concatenate(bc))
+if bq: soup("bush", np.concatenate(bq), np.concatenate(bc))
 
 # rocks: displaced icospheres
 rk = paint("rock", T["rock"], .95, 0, .5, tuple(min(1, v * 1.5) for v in T["rock"]), 1.2, .6)
@@ -302,6 +304,13 @@ def tiled(path):
     r.use_border = r.use_crop_to_border = False; os.remove(f"{path}.part.png"); full.save(path)
 for bag in (globals(), A.__dict__):   # the painting arrays are no longer needed and take gigabytes on big maps
     for k in [k for k, v in bag.items() if isinstance(v, np.ndarray) and v.nbytes > 2e7]: del bag[k]
+if MODE == "piese":   # for the editor: props alone, with the shadows they throw on bare ground
+    for o in bpy.data.objects:
+        if o.name.startswith(("grass", "bush")): o.hide_render = True
+    g.is_shadow_catcher = True; s.render.film_transparent = True; tiled(f"{OUT}/piese.png"); g.hide_render = True
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o not in trees: o.visible_camera = False
+    tiled(f"{OUT}/coroane.png"); sys.exit()
 tiled(f"{OUT}/map.png")
 if len(sys.argv) <= 5:
     for o in bpy.data.objects:

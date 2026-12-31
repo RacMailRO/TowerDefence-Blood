@@ -1043,6 +1043,24 @@ fn meadow(kind: u32, count: u32) -> World {
     w
 }
 
+test "on open ground a river is crossed only where the road has its bridge" {
+    let w = meadow(0, 3)
+    let cols: u64 = 50
+    let rows: u64 = 30
+    w.level.cols = 50
+    w.level.blocked = Vec.filled<u32>(cols * rows, 0)
+    for r in 0..rows { for c in 24..26u64 { w.level.blocked[r * cols + c] = 1 } }
+    w.field = open_field(w)
+    survey_field(mut w)
+    let deck = cell_at(w.field, 500.0, 300.0)
+    let river = cell_at(w.field, 500.0, 480.0)
+    assert w.field.who[deck] == FREE && w.field.who[river] == SOLID
+    assert (w.ways[0].path.length - 1000.0).abs() < 60.0 && !site_free(w, 500.0, 300.0)
+    let _ = next_wave(mut w)
+    run(mut w, 60)
+    assert w.lives == 47
+}
+
 test "on open ground marchers walk round a weapon in their way" {
     let w = meadow(0, 3)
     let direct = w.ways[0].path.length
