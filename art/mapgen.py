@@ -72,15 +72,15 @@ if T.get("snow"): rockc = mixc(rockc, soil[1], ss(.52, .66, fbm(34, 4)))
 c = c * (1 - crag[..., None]) + rockc * crag[..., None]; G = G * (1 - crag); hgt = hgt + crag * (np.abs(fbm(50, 4) - .5) * 1.6 - .3)
 cr, _ = worley(900, 3); slab = np.zeros((TY, TX), np.float32)
 for r in LV["rects"]:
-    if r["k"] in ("hall", "block", "bunker", "farm", "barn", "adobe", "temple", "villa", "radar", "cabin"): slab = np.maximum(slab, A.rectmask(r, 34 if A.theme == "uzina" else 15, 5))
+    if r["k"] in ("hall", "block", "bunker", "farm", "barn", "adobe", "temple", "villa", "radar", "cabin", "port", "poarta", "zid", "quay"): slab = np.maximum(slab, A.rectmask(r, 34 if A.theme in ("uzina", "ruine") else 15, 5))
 conc = np.array(T["slab"], np.float32) * (0.75 + .5 * mid[..., None]); cm = slab * (1 - .55 * ss(.6, .8, fine)); c = c + (conc - c) * cm[..., None]; G = G * (1 - slab)
-if A.theme == "uzina": c = mixc(c, (.07, .06, .05), slab * (1 - ss(0, 2.2, cr))); hgt = hgt - slab * (1 - ss(0, 2.5, cr)) * .5
+if A.theme in ("uzina", "ruine"): c = mixc(c, (.07, .06, .05), slab * (1 - ss(0, 2.2, cr))); hgt = hgt - slab * (1 - ss(0, 2.5, cr)) * .5
 
 tidy("water")
 # water: colour by depth, foam along the shore
 if LV.get("water"):
     w = ss(-3, 2, shore); depth = ss(4, LV["water"].get("deep", 150), shore + (mid - .5) * 40); wc = np.array(T["shallow"], np.float32) * (1 - depth[..., None]) + np.array(T["deep"], np.float32) * depth[..., None]
-    if T.get("snow"):   # frozen over
+    if T.get("snow") and not T.get("thaw"):   # frozen over
         ice, _ = worley(110, 21, 60); ic2, _ = worley(420, 22, 40); wc = mixc(wc, (.70, .78, .84), (1 - ss(0, 3.2, ice)) * .85); wc = mixc(wc, (.55, .66, .74), (1 - ss(0, 1.8, ic2)) * .5); wc = mixc(wc, soil[1], ss(.52, .68, big * .4 + mid * .6) * .85); wave = ss(.5, .7, mid) * .5
     elif T.get("lava"):   # dark plates drifting on what glows between them, hottest in the middle
         pl, _ = worley(520, 21, 60); p2, _ = worley(2600, 22, 30); hot = 1 - ss(1, 13 + 10 * mid, pl); wc = mixc(wc, (.035, .022, .02), ss(3, 12, pl) * (1 - depth * .55) * .93); wc = mixc(wc, (1, .33, .03), (1 - ss(0, 5, p2)) * .35 + hot * .5); wc = mixc(wc, (1, .62, .13), hot ** 3 * (.35 + .5 * depth)); wave = ss(3, 12, pl) * .8
@@ -124,7 +124,7 @@ tidy("colour")
 srgb = np.clip(c, 0, 1); srgb = np.where(srgb < .0031308, srgb * 12.92, 1.055 * srgb ** (1 / 2.4) - .055)
 Image.fromarray((srgb * 255).astype(np.uint8)).save(f"{OUT}/ground.png")
 Image.fromarray((np.clip(hgt * .6 + .2, 0, 1) * 65535).astype(np.uint16)).save(f"{OUT}/height.png")
-Image.fromarray((ss(-3, 3, shore) * (1 - road) * (0 if T.get("snow") or T.get("lava") else 255)).astype(np.uint8)).resize((W // 4, H // 4), 1).save(f"{OUT}/water.png")   # where the page lets waves glint
+Image.fromarray((ss(-3, 3, shore) * (1 - road) * (0 if T.get("snow") and not T.get("thaw") or T.get("lava") else 255)).astype(np.uint8)).resize((W // 4, H // 4), 1).save(f"{OUT}/water.png")   # where the page lets waves glint
 if "ground" in sys.argv: sys.exit()
 spent_ = {"xx", "yy", "d", "idx", "lat", "wob", "mid", "fine", "grain", "big", "hgt", "srgb", "rc", "rockc", "wc", "pc", "along", "ruts", "verge", "peb", "tone", "_pp", "_pd", "_pi", "conc", "cm", "cr", "band", "wave", "caust", "wx", "depth", "wet", "crk", "ck", "ck0", "patch", "ph", "rip", "row", "rowx", "rowy", "u", "v", "iu", "iv", "edge", "ok", "kind", "stone", "hsh", "base", "fu", "fv", "vv", "seam", "pt", "tread", "dash", "q", "m", "n", "f"}
 for k_ in spent_: globals().pop(k_, None)   # the big maps need the memory for the scene
@@ -134,8 +134,9 @@ for k_ in ("xx", "yy", "d", "idx", "lat", "wob", "over"): delattr(A, k_)
 import bpy, bmesh, kit, props
 from kit import *
 reset(); props.shared(); M = props.M
+props.SNOWY[0] = bool(T.get("snow"))
 if A.theme == "vulcan": M["snow"] = props.mat("ash", (.10, .09, .085), .97, 0, .3, scale=2)
-if A.theme == "munte": M["snow"] = props.mat("moss", (.10, .15, .05), .95, 0, .5, edge=(.20, .25, .09), scale=4)   # what lies on the roofs
+if A.theme in ("munte", "toamna", "jungla", "mlastina"): M["snow"] = props.mat("moss", (.10, .15, .05), .95, 0, .5, edge=(.20, .25, .09), scale=4)   # what lies on the roofs
 def P(x, y): return x / 10, (H - y) / 10
 def sample(a, x, y): return A.at(a, x, y)
 step = 5; nx, ny = W // step + 1, H // step + 1; gx, gy = np.meshgrid(np.linspace(0, W, nx), np.linspace(0, H, ny)); jx, jy = np.clip((gx * S).astype(int), 0, TX - 1), np.clip((gy * S).astype(int), 0, TY - 1)
@@ -203,10 +204,10 @@ for i, t in enumerate(x for x in LV["circles"] if x["k"] in ("tree", "palm", "pi
             f = k / lay; n = int(15 - 8 * f); q, cl = fan(x, y, z0 + 1 + hi * f, np.arange(n) * math.tau / n + rng.random() * 6, .25, r * (1 - f) ** .85 * (.85 + .3 * rng.random(n)), .75 * (1 - f * .6), 1.0 * (1 - f * .5), 12, *PAL[0]); snowy = np.zeros((len(q), 1), bool) if not T.get("snow") else np.repeat(rng.random(len(q) // 4 + 1), 4)[:len(q), None] < .42 + .3 * f; parts.append((q, np.where(snowy, np.array([.66, .70, .77]) * (.85 + .2 * rng.random((len(q), 1))), cl)))
         trees.append(soup(f"tree{i}", np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])))
 bq, bc = [], []   # bushes hug walls and road edges
-for _ in range(int({"sat": 210, "desert": 260, "iarna": 170, "coasta": 230}.get(A.theme, 150) * AREA)):
+for _ in range(int({"sat": 210, "desert": 260, "iarna": 170, "coasta": 230, "jungla": 420, "mlastina": 300, "rosu": 230, "fiord": 170, "toamna": 190}.get(A.theme, 150) * AREA)):
     x, y = rng.random() * W, rng.random() * H
     if A.tree.query([x, y])[0] < R + 22 or sample(field, x, y) > .1 or sample(shore, x, y) > -45 or sample(slab, x, y) > .3 or sample(crag, x, y) > .3: continue
-    if sample(G, x, y) < .35 and not (A.theme in ("desert", "iarna") and rng.random() < .4): continue
+    if sample(G, x, y) < .35 and not (A.theme in ("desert", "iarna", "rosu", "fiord", "ruine") and rng.random() < .4): continue
     px_, py_ = P(x, y); q, cl = leaves(px_, py_, float(sample(A.E, x, y)) + .1, .6 + rng.random() * .9, 240, *T["bush"][int(rng.integers(0, len(T["bush"])))], .16, 5); bq.append(q); bc.append(cl)
 if T.get("fields"):   # hedgerows between the fields
     hy, hx = np.nonzero((hedge > .9)); pick = rng.choice(len(hx), int(420 * AREA))
@@ -244,6 +245,7 @@ for i in rng.choice(len(cx), min(len(cx), int(260 * AREA)), replace=False) if le
 # ---------- buildings ----------
 for r in LV["rects"]:
     if r["k"] in AFLOAT: kit.Z = -LV["water"].get("drop", 2.5) + (.6 if r["k"] == "boat" else 1.5)
+    elif r["k"] in ("port", "quay"): kit.Z = 0   # half on land, half in the water
     else: ground(r["x"], r["y"])
     props.RECTS[r["k"]](props.Site(*P(r["x"], r["y"]), -r["rot"], r["w"] / 10, r["h"] / 10, r), rng)
 for c_ in LV["circles"]:
@@ -281,7 +283,8 @@ for t in A.tunnels:   # portals: walls beside the last stretch of road, a facade
             for k in range(4): box(*at_(-24 - k * 30, l * (R + 20)), 0, 3.0, 1.3, 6.6 - k * 1.45, wall, an, .12)
             cyl(*at_(8, l * (R + 32)), 10.4, .55, .5, M["hazard"], 16)
 i = ati(*LV["gate"])   # gate the player defends
-for s in (-1, 1): x, y = along_(i, s * (R + 20)); box(x, y, 0, 4.2, 3.4, 9, wall, 0, .3); box(x, y, 9, 3, 2.3, .4, M["snow"] if T.get("snow") else metal, 0, .1); [box(x + d_, y, 9.4, .5, 2.2, .05, haz, .5) for d_ in (-.8, .3)]
+trees += props.ROOFED
+for s in () if any(r["k"] in ("port", "poarta") for r in LV["rects"]) else (-1, 1): x, y = along_(i, s * (R + 20)); box(x, y, 0, 4.2, 3.4, 9, wall, 0, .3); box(x, y, 9, 3, 2.3, .4, M["snow"] if T.get("snow") else metal, 0, .1); [box(x + d_, y, 9.4, .5, 2.2, .05, haz, .5) for d_ in (-.8, .3)]
 
 # ---------- renders ----------
 SUN = (math.radians(38), math.radians(142))   # light from upper left, shadows to lower right

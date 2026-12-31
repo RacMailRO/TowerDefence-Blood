@@ -7,6 +7,8 @@ export const ways = l => [{ path: l.path, wave: 1 }, ...(l.routes ?? []).map(r =
 export const lanes = l => [...ways(l).map(r => ({ ...r, air: 0 })), ...(l.air ?? []).map(r => ({ ...r, air: 1 })), ...(l.naval ?? []).map(r => ({ ...r, air: 2 }))];
 /** What `storms` in a level can say, wave by wave, in the order game/weather.blood numbers it. */
 const WEATHER = ["", "ceata", "ploaie", "nisip", "viscol", "cenusa"];
+/** What the road keeps tracks in: 1 earth, 2 sand, 3 snow. */
+const GROUND = { sat: 1, toamna: 1, mlastina: 1, jungla: 1, desert: 2, rosu: 2, iarna: 3, fiord: 3 };
 const AREA = [1, 4, 7, 8, 12], round10 = n => Math.round(n / 10) * 10;
 /** Levels 5 and 6 of each direction, worked out from its level 4: `n` is 1 or 2. They cost a lot and need no numbers of their own in balans.json. */
 function master(t, kind, v, n) {
@@ -31,7 +33,7 @@ export function levelJson(name) {
   const l = read(`${name}.json`), b = read("balans.json");
   let land = { cell: 20, cols: 0, blocked: "" }; try { land = read(`${name}.teren.json`); } catch { /* flat map */ }
   return {
-    w: l.w, h: l.h, seed: l.seed, money: l.money, lives: l.lives, road_half: l.road_half, top: l.top, bottom: l.bottom, hp_growth: l.hp_growth, armor_growth: l.armor_growth ?? b.armor_growth, pace: l.pace ?? 1, tunnels: (l.tunnels ?? []).map(([[x, y], [tx, ty]]) => ({ x, y, tx, ty })), ground: Math.max(0, ["", "sat", "desert", "iarna"].indexOf(l.theme)), par: l.par, silver: l.silver,
+    w: l.w, h: l.h, seed: l.seed, money: l.money, lives: l.lives, road_half: l.road_half, top: l.top, bottom: l.bottom, hp_growth: l.hp_growth, armor_growth: l.armor_growth ?? b.armor_growth, pace: l.pace ?? 1, tunnels: (l.tunnels ?? []).map(([[x, y], [tx, ty]]) => ({ x, y, tx, ty })), ground: GROUND[l.theme] ?? 0, par: l.par, silver: l.silver,
     routes: lanes(l).map(({ path, wave, air }) => ({ wave, air, px: path.map(p => p[0]), py: path.map(p => p[1]) })),
     cell: land.cell, cols: land.cols, blocked: [...land.blocked].map(Number),
     // a tree blocks its trunk area, not its whole crown

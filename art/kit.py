@@ -11,6 +11,7 @@ def clear_objects():
     for m in list(bpy.data.meshes):
         if m.users == 0: bpy.data.meshes.remove(m)
 
+COVER = None   # while this is a list, every new piece is added to it: what units drive or sail under
 Z = 0   # height of the ground under the thing being built
 
 def _add(bm, mat, loc=(0, 0, 0), rot=None, bevel=0, smooth=False):
@@ -22,7 +23,9 @@ def _add(bm, mat, loc=(0, 0, 0), rot=None, bevel=0, smooth=False):
     if rot is not None: o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = rot
     if bevel:
         m = o.modifiers.new("b", "BEVEL"); m.width = bevel; m.segments = 2; m.limit_method = 'ANGLE'
-    bpy.context.collection.objects.link(o); return o
+    bpy.context.collection.objects.link(o)
+    if COVER is not None: COVER.append(o)
+    return o
 
 def box(x, y, z, sx, sy, sz, mat, rot=0, bevel=0.04, tilt=0):
     """Box centred at x,y with its BOTTOM at z."""

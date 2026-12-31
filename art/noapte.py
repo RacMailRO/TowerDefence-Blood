@@ -101,6 +101,12 @@ def night(LV, D, posts, wins, roof):
         elif r["k"] == "kiosk": pool(r["x"], r["y"], 130, 46, .9, LAMP)
         elif r["k"] == "temple": [pool(r["x"] + (u * co - v * si) * .42, r["y"] + (u * si + v * co) * .42, 130, 26, 1.6, FIRE) for u, v in ((r["w"], r["h"]), (-r["w"], -r["h"]))]
         elif r["k"] == "hall": u, v = r["w"] * .22, r["h"] * .12; pool(r["x"] + u * co - v * si, r["y"] + u * si + v * co, 90, 30, 1.9, FIRE)
+        elif r["k"] in ("port", "poarta"):   # floodlights at the corners and at the way in, red lamps on the towers
+            at = lambda u, v: (r["x"] + u * r["w"] * co - v * r["h"] * si, r["y"] + u * r["w"] * si + v * r["h"] * co); big = r["k"] == "port"
+            for v in (-.42, 0, .42) if big else (-.3, .3): pool(*at(-.62 if big else -.9, v), 170, 46, 1.4, COOL)
+            for u, v in ((.1, .3), (.1, -.3)) if big else (): pool(*at(u, v), 130, 40, .8, COOL)
+            for u, v in ((-.48, -.47), (-.48, .47), (.48, -.47), (.48, .47)) if big else (): pool(*at(u, v), 60, 12, 2.2, (1., .10, .05))
+        elif r["k"] == "quay" and r["c"] in (0, 2): pool(r["x"], r["y"], 130, 30, 1.0, COOL)
         elif r["k"] == "boat": pool(r["x"], r["y"], 60, 12, .9, LAMP)
         elif r["k"] == "pier": [pool(r["x"] + s * r["w"] * .4 * co, r["y"] + s * r["w"] * .4 * si, 110, 24, 1.1, LAMP) for s in (-1, 1)]
     for c in LV["circles"]:
