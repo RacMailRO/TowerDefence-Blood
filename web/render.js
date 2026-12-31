@@ -1,21 +1,53 @@
 // WebGL2: the visible part of the map, one instanced draw per sprite layer, and the tree tops in between.
 const QUAD_VS = `#version 300 es
-uniform vec4 view; out vec2 uv; void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1); uv=mix(view.xy,view.zw,p); gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1); }`;
+uniform vec4 view; out vec2 uv, sc; void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1); sc=vec2(p.x,1.-p.y); uv=mix(view.xy,view.zw,p); gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1); }`;
+const LIT = `vec3 lit(sampler2D s, vec2 p){ vec3 l=texture(s,p).rgb*3.; float m=max(l.r,max(l.g,l.b)), over=max(m-1.05,0.); return l*(m-over+over/(1.+over*1.1))/max(m,1e-3); }   // many lights together don't burn the picture out
+`;
 const QUAD_FS = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D tex; out vec4 o; void main(){ o=texture(tex,uv); }`;
+precision highp float; in vec2 uv, sc; uniform sampler2D tex, light; out vec4 o;
+${LIT}void main(){ o=texture(tex,uv); if(o.a>0.) o.rgb*=lit(light,sc); }`;
+// What shines by itself at night: the brightest part of the picture of lamps and windows, over the ground.
+const SHINE_FS = `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D tex; uniform float lamps; out vec4 o; void main(){ vec3 c=texture(tex,uv).rgb; o=vec4(max(c*c*3.-1.25,0.)*vec3(.9,.72,.5)*lamps,0.); }`;
+// Light is added up in a small picture of its own, a third of its value so that it can go over white: daylight, then lamps, then whatever burns or flashes.
+const LAMPS_FS = `#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D tex; uniform float lamps; out vec4 o; void main(){ vec3 c=texture(tex,uv).rgb; o=vec4(c*c*lamps,0.); }`;
+// Every glowing sprite of the list lights what is around it. Sprites of mode 3 are nothing but light: a beam forward, or a pool.
+const GLOW_VS = `#version 300 es
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
+uniform vec4 view; uniform vec2 world; uniform float lamps, gain; out vec2 at; flat out vec2 core; flat out float reach; flat out vec3 ink; flat out int beam;
+void main(){
+  float id=c.x; bool only=c.w>2.5; vec2 size=vec2(a.z,c.y); float k=0.; beam=0;
+  if(only){ k=lamps; beam=id==63.?1:0; }
+  else if(c.w<.5&&c.z>.45) k=id==61.?1.1:id==64.?1.4:id==66.?.7:id==63.?.35:id==59.||id==60.?.4:0.;
+  if(!only) k*=gain;
+  k*=b.a; if(k<=.004){ gl_Position=vec4(2.,2.,2.,1.); at=core=vec2(0); reach=1.; ink=vec3(0); return; }
+  reach=only?min(size.x,size.y)*.5:(id==66.||id==63.?34.:70.)+min(size.x,size.y)*(id==66.?4.:1.7); core=only?vec2(0):id==61.||id==64.?vec2(0):size*.4; ink=min(b.rgb,vec3(1.3))*k;
+  vec2 half_=beam==1?size*.5:core+reach, p=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*half_; at=beam==1?p/half_:p;
+  float s=sin(a.w), q=cos(a.w); vec2 w=a.xy+vec2(p.x*q-p.y*s,p.x*s+p.y*q); vec2 v=(w/world-view.xy)/(view.zw-view.xy); gl_Position=vec4(v.x*2.-1.,1.-v.y*2.,0.,1.);
+}`;
+const GLOW_FS = `#version 300 es
+precision highp float; in vec2 at; flat in vec2 core; flat in float reach; flat in vec3 ink; flat in int beam; out vec4 o;
+void main(){
+  float a;
+  if(beam==1){ float f=at.x*.5+.5, wide=.10+.85*f; a=smoothstep(1.,.25,abs(at.y)/wide)*pow(1.-f,1.3)*smoothstep(0.,.06,f)*1.5; }
+  else { float d=1.-min(length(max(abs(at)-core,0.))/reach,1.); a=d*d; }
+  o=vec4(ink*a/3.,0.);
+}`;
 // The ground, with light moving over water. `time` 0 keeps it still.
 const LAND_FS = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D tex, water; uniform vec2 world; uniform float time; out vec4 o;
-float wave(vec2 p){ vec2 q=p*.021; float a=0.; for(int i=0;i<4;i++){ q+=vec2(sin(q.y*1.7+time*.55),cos(q.x*1.5-time*.45)); a+=sin(q.x+q.y); q*=1.22; } return a*.25; }
+precision highp float; in vec2 uv, sc; uniform sampler2D tex, water, light; uniform vec2 world; uniform float time; out vec4 o;
+${LIT}float wave(vec2 p){ vec2 q=p*.021; float a=0.; for(int i=0;i<4;i++){ q+=vec2(sin(q.y*1.7+time*.55),cos(q.x*1.5-time*.45)); a+=sin(q.x+q.y); q*=1.22; } return a*.25; }
 void main(){
   float w=texture(water,uv).r; vec2 p=uv*world;
-  if(w<.02||time==0.){ o=texture(tex,uv); return; }
+  vec3 l=lit(light,sc);
+  if(w<.02||time==0.){ o=vec4(texture(tex,uv).rgb*l,1.); return; }
   float a=wave(p), b=wave(p+vec2(5.,3.)); vec2 bend=vec2(a-b,b)*w*3.2/world;
-  o=texture(tex,uv+bend); o.rgb+=w*(vec3(.16,.20,.20)*smoothstep(.42,.95,a)-vec3(.02,.03,.03)*smoothstep(.3,-.6,a));
+  o=texture(tex,uv+bend); o.rgb+=w*(vec3(.16,.20,.20)*smoothstep(.42,.95,a)-vec3(.02,.03,.03)*smoothstep(.3,-.6,a)); o.rgb*=l;
 }`;
 // Weather in front of everything: 1 snow, 2 dust, 3 leaves. Layers of drifting cells, one speck in each.
 const SKY_FS = `#version 300 es
-precision highp float; in vec2 uv; uniform vec2 size, origin; uniform float time, zoom; uniform int kind; out vec4 o;
+precision highp float; in vec2 uv; uniform vec2 size, origin; uniform float time, zoom; uniform vec3 day; uniform int kind; out vec4 o;
 float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 void main(){
   vec2 px=uv*size; vec3 c=vec3(0); float al=0.;
@@ -30,11 +62,11 @@ void main(){
     else { float t=time*(1.+r*2.)+r*6.28; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*(f-at)*cell; g.y/=.35+.65*abs(sin(t*1.7)); a=smoothstep(1.15,.75,length(g/vec2(5.4,3.1)))*step(.5,r)*.95; c+=mix(vec3(.80,.32,.06),vec3(.93,.66,.12),r2)*a*(1.-al); }
     al+=a*(1.-al);
   }
-  o=vec4(c,al);
+  o=vec4(c*(kind==4?vec3(1.):day),al);
 }`;
 // The weather of a wave, over everything: 1 fog, 2 rain, 3 sandstorm, 4 blizzard, 5 falling ash. `force` fades it in and out, `flash` is lightning.
 const STORM_FS = `#version 300 es
-precision highp float; in vec2 uv; uniform vec2 size, origin; uniform float time, zoom, force, flash; uniform int kind; out vec4 o;
+precision highp float; in vec2 uv; uniform vec2 size, origin; uniform float time, zoom, force, flash; uniform vec3 day; uniform int kind; out vec4 o;
 float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 float cloud(vec2 p){ float a=0., k=.5; for(int i=0;i<4;i++){ a+=n(p)*k; p=p*2.03+7.; k*=.5; } return a; }
@@ -50,21 +82,23 @@ void main(){
   else if(kind==3){ float c=cloud(vec2(at.x/520.-time*.62,at.y/170.+sin(at.x/300.+time*.4)*.25)); s=over(s,vec3(.96,.82,.58),streak(px,vec2(900.,90.)*scale,vec2(15.,130.)*scale,.09,.45)*.38); s=over(s,vec3(.74,.53,.29),.26+.46*smoothstep(.25,.75,c)); }
   else if(kind==4){ float c=cloud(vec2(at.x/430.+time*.42,at.y/210.-time*.12)); s=over(s,vec3(1.),streak(px,vec2(-560.,330.)*scale,vec2(13.,34.)*scale,.16,.45)*.75); s=over(s,vec3(1.),streak(px+57.,vec2(-420.,300.)*scale,vec2(20.,40.)*scale,.15,.45)*.7); s=over(s,vec3(.86,.91,.96),.10+.40*smoothstep(.3,.75,c)); }
   else { float c=cloud(at/460.+vec2(time*.03,-time*.045)); s=over(s,vec3(.62,.58,.55),streak(px,vec2(-40.,95.)*scale,vec2(26.,10.)*scale,.13,.10)*.75); s=over(s,vec3(1.,.42,.10),streak(px+31.,vec2(50.,-120.)*scale,vec2(74.,12.)*scale,.028,.05)*.95); s=over(s,vec3(.13,.085,.075),.16+.38*smoothstep(.3,.75,c)); }
-  s=mix(s,vec4(.80,.87,1.,1.),flash*.42); o=s*force;
+  s.rgb*=day; s=mix(s,vec4(.80,.87,1.,1.),flash*.42); o=s*force;
 }`;
 const SPRITE_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
 uniform vec4 rects[160]; uniform vec2 world; uniform vec4 view;
-out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; out vec2 ground;
+out vec2 uv; out vec4 ink; flat out vec2 rot; flat out vec2 how; out vec2 ground, sc;
 void main(){
+  if(c.w>2.5){ gl_Position=vec4(2.,2.,2.,1.); return; }           // only light: see GLOW_VS
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec4 r=rects[int(c.x)]; uv=mix(r.xy,r.zw,q);
   rot=vec2(cos(a.w),sin(a.w)); vec2 d=(q-.5)*vec2(a.z,c.y); vec2 p=a.xy+vec2(d.x*rot.x-d.y*rot.y,d.x*rot.y+d.y*rot.x);
-  ink=b; how=c.zw; ground=p/world; vec2 s=(ground-view.xy)/(view.zw-view.xy); gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0,1);
+  ink=b; how=c.zw; if(c.w<.5&&c.z<.3&&(c.x==57.||c.x==58.||c.x==61.||c.x==65.||c.x==78.)) how.y=.3;   // smoke, foam and rotors take the light too
+  ground=p/world; vec2 s=(ground-view.xy)/(view.zw-view.xy); sc=vec2(s.x,1.-s.y); gl_Position=vec4(s.x*2.-1.,1.-s.y*2.,0,1);
 }`;
 const SPRITE_FS = `#version 300 es
-precision highp float; in vec2 uv; in vec4 ink; flat in vec2 rot; flat in vec2 how; in vec2 ground;
-uniform sampler2D atlas, normals, shade; out vec4 o;
-const vec3 SUN=vec3(-.622,-.485,.616);
+precision highp float; in vec2 uv; in vec4 ink; flat in vec2 rot; flat in vec2 how; in vec2 ground, sc;
+uniform sampler2D atlas, normals, shade, light; out vec4 o;
+${LIT}const vec3 SUN=vec3(-.622,-.485,.616);
 void main(){
   vec4 t=texture(atlas,uv);                       // premultiplied
   if(how.y>1.5){ o=vec4(0,0,0,t.a*ink.a); return; }
@@ -80,6 +114,7 @@ void main(){
     float sun=texture(shade,ground).r;
     c*=vec3(.50,.55,.64)+vec3(1.22,1.10,.92)*max(dot(n,SUN),0.)*mix(.12,1.,sun);
   }
+  if(how.y>.2) c*=lit(light,sc);
   c*=ink.a; float al=t.a*ink.a;
   o=vec4(min(c,vec3(1.5)),al*(1.-how.x));         // glow > 0 adds light instead of covering
 }`;
@@ -99,7 +134,7 @@ export async function createRenderer(canvas, art, maxFloats) {
   const vao = gl.createVertexArray(), empty = gl.createVertexArray(), buf = gl.createBuffer();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, maxFloats * 4, gl.DYNAMIC_DRAW);
   for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
-  const quad = program(gl, QUAD_VS, QUAD_FS), land = program(gl, QUAD_VS, LAND_FS), air = program(gl, QUAD_VS, SKY_FS), tempest = program(gl, QUAD_VS, STORM_FS), at = (p, n) => gl.getUniformLocation(p, n), spr = program(gl, SPRITE_VS, SPRITE_FS);
+  const quad = program(gl, QUAD_VS, QUAD_FS), land = program(gl, QUAD_VS, LAND_FS), air = program(gl, QUAD_VS, SKY_FS), tempest = program(gl, QUAD_VS, STORM_FS), at = (p, n) => gl.getUniformLocation(p, n), spr = program(gl, SPRITE_VS, SPRITE_FS), shine = program(gl, QUAD_VS, SHINE_FS), lampsOn = program(gl, QUAD_VS, LAMPS_FS), glow = program(gl, GLOW_VS, GLOW_FS);
   const most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const upload = async (src, alpha) => {
     let im = await image(src); const k = most / Math.max(im.width, im.height);
@@ -116,15 +151,18 @@ export async function createRenderer(canvas, art, maxFloats) {
   gl.useProgram(spr);
   gl.uniform4fv(gl.getUniformLocation(spr, "rects"), art.uv.uv.flatMap(([a, b, c, d]) => [a / art.uv.w, b / art.uv.h, c / art.uv.w, d / art.uv.h]));
   ["atlas", "normals", "shade"].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(spr, n), i + 1));
+  for (const p of [spr, quad, land]) { gl.useProgram(p); gl.uniform1i(at(p, "light"), 5); } for (const p of [shine, lampsOn]) { gl.useProgram(p); gl.uniform1i(at(p, "tex"), 6); }
+  const lightMap = gl.createTexture(), lightBox = gl.createFramebuffer(); let lw = 0, lh = 0;
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lightMap); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, normals);
   const quadView = gl.getUniformLocation(quad, "view"), sprView = gl.getUniformLocation(spr, "view"), sprWorld = gl.getUniformLocation(spr, "world");
   gl.useProgram(quad); gl.uniform1i(gl.getUniformLocation(quad, "tex"), 0); gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(land); gl.uniform1i(at(land, "tex"), 0); gl.uniform1i(at(land, "water"), 4); const landAt = ["view", "world", "time"].map(n => at(land, n)), airAt = ["view", "size", "origin", "time", "zoom", "kind"].map(n => at(air, n)), gale = ["view", "size", "origin", "time", "zoom", "kind", "force", "flash"].map(n => at(tempest, n));
+  gl.useProgram(land); gl.uniform1i(at(land, "tex"), 0); gl.uniform1i(at(land, "water"), 4); const landAt = ["view", "world", "time"].map(n => at(land, n)), airAt = ["view", "size", "origin", "time", "zoom", "kind", "day"].map(n => at(air, n)), gale = ["view", "size", "origin", "time", "zoom", "kind", "force", "flash", "day"].map(n => at(tempest, n)), glowAt = ["view", "world", "lamps", "gain"].map(n => at(glow, n)), lampsAt = ["view", "lamps"].map(n => at(lampsOn, n)), shineAt = ["view", "lamps"].map(n => at(shine, n));
   const full = (t, p = quad) => { gl.useProgram(p); gl.bindVertexArray(empty); gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; };
-  const some = (from, to) => {
+  const some = (from, to, p = spr) => {
     if (to <= from) return;
-    gl.useProgram(spr); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.useProgram(p); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     for (let i = 0; i < 3; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + i * 16);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from); calls++;
   };
@@ -136,24 +174,34 @@ export async function createRenderer(canvas, art, maxFloats) {
     set sharpness(v) { sharp = v; },
     /** Swaps in another map's pictures and frees the previous ones. */
     async setMap(pics, size, weather) {
-      const next = await Promise.all([upload(pics.map, false), upload(pics.canopy, true), upload(pics.shadow, false), upload(pics.water, false)]); sky = ["", "snow", "dust", "leaves", "ash"].indexOf(weather);
+      const next = await Promise.all([upload(pics.map, false), upload(pics.canopy, true), upload(pics.shadow, false), upload(pics.water, false), upload(pics.night, false)]); sky = ["", "snow", "dust", "leaves", "ash"].indexOf(weather);
       map.forEach(t => gl.deleteTexture(t)); map = next; world = size;
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, map[2]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, map[3]); gl.activeTexture(gl.TEXTURE0);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, map[2]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, map[3]); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, map[4]); gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(spr); gl.uniform2f(sprWorld, ...world);
     },
-    /** `time` 0 keeps everything still. `weather` is the storm of the wave and `flash` the light of a lightning, 0 to 1. */
-    draw(cam, list, under, all, time, weather = 0, flash = 0) {
+    /** `time` 0 keeps everything still. `weather` is the storm of the wave and `flash` the light of a lightning, 0 to 1. `day` is the colour of the daylight and `lamps` how far the lamps are on. */
+    draw(cam, list, under, all, time, weather = 0, flash = 0, day = [1, 1, 1], lamps = 0) {
       calls = 0;
       const k = Math.min(devicePixelRatio, 3840 / cam.w, sharp), w = Math.round(cam.w * k), h = Math.round(cam.h * k);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       const [x0, y0] = cam.toMap(0, 0), [x1, y1] = cam.toMap(cam.w, cam.h), v = [x0 / world[0], y0 / world[1], x1 / world[0], y1 / world[1]];
       gl.viewport(0, 0, w, h); gl.useProgram(quad); gl.uniform4f(quadView, ...v); gl.useProgram(spr); gl.uniform4f(sprView, ...v); gl.useProgram(land); gl.uniform4f(landAt[0], ...v); gl.uniform2f(landAt[1], ...world); gl.uniform1f(landAt[2], time % 3600);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, list.subarray(0, all * 12));
-      full(map[0], land); some(0, under); full(map[1]); some(under, all);
-      if (sky > 0 && time) { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
+      // the light first: a third as large as the screen is plenty
+      const a = Math.max(1, Math.ceil(w / 3)), b = Math.max(1, Math.ceil(h / 3)); gl.bindFramebuffer(gl.FRAMEBUFFER, lightBox);
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+      if (a !== lw || b !== lh) { lw = a; lh = b; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lightMap); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB10_A2, a, b, 0, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, null); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, lightMap, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
+      gl.viewport(0, 0, a, b); gl.clearColor(...day.map(c => (c + flash * .5 * (1 - c)) / 3), 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE);
+      if (lamps > 0) { gl.useProgram(lampsOn); gl.uniform4f(lampsAt[0], ...v); gl.uniform1f(lampsAt[1], lamps); full(map[4], lampsOn); }
+      gl.useProgram(glow); gl.uniform4f(glowAt[0], ...v); gl.uniform2f(glowAt[1], ...world); gl.uniform1f(glowAt[2], lamps); gl.uniform1f(glowAt[3], .5 + .5 * lamps); some(0, all, glow);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lightMap); gl.activeTexture(gl.TEXTURE0);
+      full(map[0], land); some(0, under); full(map[1]);
+      if (lamps > 0) { gl.useProgram(shine); gl.uniform4f(shineAt[0], ...v); gl.uniform1f(shineAt[1], lamps); full(map[4], shine); }
+      some(under, all);
+      if (sky > 0 && time) { gl.useProgram(air); gl.uniform4f(airAt[0], 0, 0, 1, 1); gl.uniform2f(airAt[1], cam.w, cam.h); gl.uniform2f(airAt[2], cam.x, cam.y); gl.uniform1f(airAt[3], time % 3600); gl.uniform1f(airAt[4], cam.zoom); gl.uniform1i(airAt[5], sky); gl.uniform3f(airAt[6], ...day); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
       const now = performance.now(), dt = Math.min((now - stormAt) / 1000, .1); stormAt = now;   // one storm clears before another gathers
       if (weather !== storm) { force = Math.max(0, force - dt / 1.5); if (!force) storm = weather; } else force = Math.min(1, force + dt / 2.5);
-      if (storm && force > 0) { gl.useProgram(tempest); gl.uniform4f(gale[0], 0, 0, 1, 1); gl.uniform2f(gale[1], cam.w, cam.h); gl.uniform2f(gale[2], x0, y0); gl.uniform1f(gale[3], (time || 20) % 600); gl.uniform1f(gale[4], cam.zoom); gl.uniform1i(gale[5], storm); gl.uniform1f(gale[6], force); gl.uniform1f(gale[7], flash); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
+      if (storm && force > 0) { gl.useProgram(tempest); gl.uniform4f(gale[0], 0, 0, 1, 1); gl.uniform2f(gale[1], cam.w, cam.h); gl.uniform2f(gale[2], x0, y0); gl.uniform1f(gale[3], (time || 20) % 600); gl.uniform1f(gale[4], cam.zoom); gl.uniform1i(gale[5], storm); gl.uniform1f(gale[6], force); gl.uniform1f(gale[7], flash); gl.uniform3f(gale[8], ...day); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); calls++; }
     },
   };
 }
