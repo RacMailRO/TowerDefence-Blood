@@ -2,6 +2,11 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.31.0 (2026-12-31)
+
+- Exploziile mari zguduie imaginea, mai slab dacă sunt departe. Se poate opri din Opțiuni
+- Solul de sub foc tremură ușor, ca prin aer încins
+
 ## 0.30.0 (2026-12-31)
 
 - Strâmtoarea: cele două râuri se termină într-un port fortificat, cu cheiuri, macara și heliport, iar drumul intră printr-o poartă

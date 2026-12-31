@@ -341,8 +341,16 @@ $("in").onclick = () => camera.zoomBy(1.35); $("out").onclick = () => camera.zoo
 
 // ---- options ----
 let trail = true; try { trail = localStorage.getItem("td-traseu") !== "start"; sound.dance = localStorage.getItem("td-stil") !== "orchestra"; } catch { /* default */ }
-const setting = (name, now, use) => document.querySelectorAll(`#${name} input`).forEach(r => { r.checked = r.value === now; r.onchange = () => { use(r.value); try { localStorage.setItem(name === "trail" ? "td-traseu" : "td-stil", r.value); } catch { /* this visit only */ } }; });
+const setting = (name, now, use) => document.querySelectorAll(`#${name} input`).forEach(r => { r.checked = r.value === now; r.onchange = () => { use(r.value); try { localStorage.setItem({ trail: "td-traseu", style: "td-stil", shake: "td-tremur" }[name], r.value); } catch { /* this visit only */ } }; });
 setting("trail", trail ? "tot" : "start", v => { trail = v === "tot"; if (handle) game.td_trail(handle, trail ? 1 : 0); }); setting("style", sound.dance ? "edm" : "orchestra", v => { sound.dance = v === "edm"; });
+/** Big blasts shake the picture, less from afar and not at all where the system asks for calm. */
+let shaky = true; try { shaky = localStorage.getItem("td-tremur") !== "nu"; } catch { /* default */ } setting("shake", shaky ? "da" : "nu", v => { shaky = v === "da"; });
+let jolt = 0; const shaken = Object.create(camera);
+function shake(now, dt) {
+  jolt *= Math.exp(-dt * 7); if (jolt < .15) jolt = 0;
+  if (game.td_jolt(handle, smallPtr, 3) && shaky && !calm.matches) { const [k, x, y] = floats(smallPtr, 3), [px, py] = camera.toScreen(x, y), off = Math.hypot(Math.max(-px, 0, px - camera.w), Math.max(-py, 0, py - camera.h)); jolt = Math.max(jolt, Math.min(Math.max(k - .75, 0) * 8, 11) * Math.min(1, .45 + camera.zoom * .5) * Math.max(0, 1 - off / 500)); }
+  const sx = jolt * Math.sin(now * .071) + jolt * .4 * Math.sin(now * .173), sy = jolt * Math.sin(now * .089 + 1.3); shaken.toMap = (a, b) => camera.toMap(a + sx, b + sy); return jolt ? shaken : camera;
+}
 let halted = false;
 function options() { halted = playing && !over && !paused && !$("menu").open; if (halted) setPaused(true); $("maps").hidden = !playing || $("menu").open; $("options").showModal(); }
 $("options-open").onclick = $("to-options").onclick = options; $("options-close").onclick = () => $("options").close(); $("options").onclose = () => { if (halted) setPaused(false); halted = false; };
@@ -650,7 +658,7 @@ function frame(now) {
     const began = performance.now(); if (n) game.td_step(handle, n); const moved = performance.now();
     hear();
     const c = game.td_draw(handle, listPtr, LIST) >>> 0;
-    renderer.draw(camera, floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000, sky, storm.flash(now, sky, paused || over || calm.matches), ...light()); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
+    renderer.draw(shake(now, dt), floats(listPtr, LIST), c & 0xffff, c >>> 16, calm.matches ? 0 : now / 1000, sky, storm.flash(now, sky, paused || over || calm.matches), ...light()); hud(); showPowers(); drawMini(now); if (now - savedAt > 5000 && !paused) keep();
     drawn = c >>> 16; stats.frame(now, moved - began, performance.now() - moved);
   } catch (err) {   // after a trap the module refuses calls: a fresh one is the only way on
     playing = false; console.error(err); finish("Jocul s-a oprit", kept() ? "A apărut o eroare internă. Din „Alege altă hartă” poți continua de la ultima salvare." : "A apărut o eroare internă. Partida trebuie începută din nou.", "Începe din nou");
