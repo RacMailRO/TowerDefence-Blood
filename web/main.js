@@ -8,20 +8,20 @@ import { installed, offerInstall } from "./install.js";
 const $ = id => document.getElementById(id);
 // `at` is the weapon's number in game/arms.blood; the shop shows them in this order, cheapest first.
 const TURRETS = [
-  { at: 0, pic: "mg", name: "Mitralieră", hint: "Trage repede. Slabă contra blindajului. Doar ținte terestre.", ways: [["Rotativă", "Cu cât trage mai mult, cu atât trage mai repede."], ["Calibru greu", "Gloanțe grele care trec prin blindaj, rază mare."], ["Gloanțe incendiare", "Ținta arde câteva secunde, iar focul trece de blindaj."]] },
-  { at: 2, pic: "cryo", name: "Criogen", hint: "Încetinește tot ce e în rază, pe sol și în aer. Nu produce daune.", ways: [["Îngheț total", "La fiecare al treilea puls oprește inamicii pe loc."], ["Ger casant", "Inamicii răciți primesc mai multe daune de la toate armele."], ["Câmp de gheață", "Lasă gheață pe drum, care încetinește tot ce calcă pe ea."]] },
+  { at: 0, pic: "mg", name: "Mitralieră", hint: "Trage repede. Slabă contra blindajului. Lovește pe sol și pe apă, nu în aer.", ways: [["Rotativă", "Cu cât trage mai mult, cu atât trage mai repede."], ["Calibru greu", "Gloanțe grele care trec prin blindaj, rază mare."], ["Gloanțe incendiare", "Ținta arde câteva secunde, iar focul trece de blindaj."]] },
+  { at: 2, pic: "cryo", name: "Criogen", hint: "Încetinește tot ce e în rază, pe sol, pe apă și în aer. Nu produce daune.", ways: [["Îngheț total", "La fiecare al treilea puls oprește inamicii pe loc."], ["Ger casant", "Inamicii răciți primesc mai multe daune de la toate armele."], ["Câmp de gheață", "Lasă gheață pe drum, care încetinește tot ce calcă pe ea."]] },
   { at: 8, pic: "flak", name: "Antiaeriană", hint: "Schije care lovesc doar avioane, elicoptere și drone. Nu trage la sol.", ways: [["Tir rapid", "Multe proiectile mici. Curăță roiurile de drone."], ["Calibru mare", "Explozii largi și grele. Pentru elicoptere și Vulturul."], ["Proiectile ghidate", "Rachete care urmăresc aeronavele mari. Daune duble și mai mult la boși."]] },
-  { at: 6, pic: "flame", name: "Aruncător de flăcări", short: "Flăcări", hint: "Rază mică. Arde grupuri întregi. Doar ținte terestre.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."], ["Gaz toxic", "Trece și de blindaj, și de scut."]] },
+  { at: 6, pic: "flame", name: "Aruncător de flăcări", short: "Flăcări", hint: "Rază mică. Arde grupuri întregi. Lovește pe sol și pe apă, nu în aer.", ways: [["Napalm", "Lasă drumul în flăcări câteva secunde."], ["Flacără albastră", "Topește definitiv blindajul."], ["Gaz toxic", "Trece și de blindaj, și de scut."]] },
   { at: 3, pic: "laser", name: "Laser", hint: "Rază continuă, tot mai puternică pe aceeași țintă. Două lasere apropiate se întăresc.", ways: [["Rază focalizată", "Se încălzește mult mai tare. Pentru tancuri."], ["Prismă", "Se împarte pe mai multe ținte deodată."], ["Pulsuri", "Lovituri rare și grele, de foarte departe."]] },
-  { at: 1, pic: "cannon", name: "Tun", hint: "Lovește greu și în jurul țintei. Doar ținte terestre.", ways: [["Perforant", "Proiectilul trece prin blindaj și lovește și ce e în spate."], ["Obuz de șoc", "Explozie mare care oprește inamicii o clipă."], ["Mitralii", "Aproape de drum, lovește tot ce e într-un con larg."]] },
+  { at: 1, pic: "cannon", name: "Tun", hint: "Lovește greu și în jurul țintei. Lovește pe sol și pe apă, nu în aer.", ways: [["Perforant", "Proiectilul trece prin blindaj și lovește și ce e în spate."], ["Obuz de șoc", "Explozie mare care oprește inamicii o clipă."], ["Mitralii", "Aproape de drum, lovește tot ce e într-un con larg."]] },
   { at: 5, pic: "tesla", name: "Tesla", hint: "Fulgerul sare de la un inamic la altul. Bun contra scuturilor. Două Tesla apropiate se leagă și lovesc mai tare.", ways: [["Lanț lung", "Sare la mult mai mulți inamici."], ["Supraîncărcare", "Mai puține salturi, dar fiecare oprește ținta."], ["Descărcare", "Lovește deodată tot ce e în rază."]] },
-  { at: 4, pic: "rocket", name: "Rachete", hint: "Salvă care își caută singură țintele, pe sol și în aer.", ways: [["Roi", "Multe rachete mici, fiecare cu ținta ei."], ["Rachetă grea", "Lovitură uriașă în cel mai puternic inamic."], ["Croazieră", "Rachete puține, dar bat mai departe decât orice altceva."]] },
-  { at: 7, pic: "arty", name: "Artilerie", hint: "Bate foarte departe, dar nu aproape. Doar ținte terestre.", ways: [["Baraj", "Trei obuze pe salvă, pe o zonă largă."], ["Bombă grea", "Un singur obuz cu explozie uriașă."], ["Mine", "Lasă mine pe drum, în fața inamicilor."]] },
+  { at: 4, pic: "rocket", name: "Rachete", hint: "Salvă care își caută singură țintele, pe sol, pe apă și în aer.", ways: [["Roi", "Multe rachete mici, fiecare cu ținta ei."], ["Rachetă grea", "Lovitură uriașă în cel mai puternic inamic."], ["Croazieră", "Rachete puține, dar bat mai departe decât orice altceva."]] },
+  { at: 7, pic: "arty", name: "Artilerie", hint: "Bate foarte departe, dar nu aproape. Lovește pe sol și pe apă, nu în aer.", ways: [["Baraj", "Trei obuze pe salvă, pe o zonă largă."], ["Bombă grea", "Un singur obuz cu explozie uriașă."], ["Mine", "Lasă mine pe drum, în fața inamicilor."]] },
   { at: 9, pic: "radar", name: "Radar", hint: "Nu trage. Mărește raza turelelor din jur și dă de gol inamicii ascunși.", ways: [["Supraveghere", "Ajunge mai departe și mărește raza mult mai mult."], ["Dirijarea focului", "Turelele din jur lovesc și mai tare."], ["Contrabruiaj", "Turelele din jur trag mai repede și nu mai pot fi bruiate."]] },
-  { at: 12, pic: "miner", name: "Mine", hint: "Pune mine pe drumul din raza ei, și între valuri. Doar ținte terestre.", ways: [["Antitanc", "Mine puține și grele, care trec prin blindaj."], ["Câmp dens", "Multe mine mici, puse repede la loc."], ["Electromagnetice", "Explozia oprește pe loc tot ce prinde."]] },
+  { at: 12, pic: "miner", name: "Mine", hint: "Pune mine pe drumul din raza ei, și între valuri. Lovește pe sol și pe apă, nu în aer.", ways: [["Antitanc", "Mine puține și grele, care trec prin blindaj."], ["Câmp dens", "Multe mine mici, puse repede la loc."], ["Electromagnetice", "Explozia oprește pe loc tot ce prinde."]] },
   { at: 11, pic: "generator", name: "Generator", hint: "Nu trage. Turelele din raza lui trag mai repede.", ways: [["Supraalimentare", "Rază mai mare și viteză de tragere mult mai mare pentru vecini."], ["Atelier", "Construcția și îmbunătățirile din jur merg mult mai repede."], ["Vistierie", "Aduce bani cât timp sunt inamici pe hartă."]] },
-  { at: 13, pic: "hangar", name: "Hangar cu drone", short: "Hangar", hint: "Dronele lui zboară la inamicii din rază, pe sol și în aer, și îi urmăresc.", ways: [["Roi", "Tot mai multe drone mici, fiecare cu ținta ei."], ["Bombardiere", "Drone lente care lasă bombe. Doar ținte terestre."], ["Interceptoare", "Drone foarte rapide. Caută întâi aeronavele și le lovesc dublu."]] },
-  { at: 10, pic: "rail", name: "Tun electromagnetic", short: "Tun magnetic", hint: "Bate departe și străpunge tot ce e pe linie, pe sol și în aer. Trage rar.", ways: [["Străpungere", "Lovitură uriașă, care ignoră blindajul, de foarte departe."], ["Condensatori", "Trage de două ori mai des."], ["Supratensiune", "Oprește pe loc tot ce atinge."]] },
+  { at: 13, pic: "hangar", name: "Hangar cu drone", short: "Hangar", hint: "Dronele lui zboară la inamicii din rază, pe sol, pe apă și în aer, și îi urmăresc.", ways: [["Roi", "Tot mai multe drone mici, fiecare cu ținta ei."], ["Bombardiere", "Drone lente care lasă bombe. Lovește pe sol și pe apă, nu în aer."], ["Interceptoare", "Drone foarte rapide. Caută întâi aeronavele și le lovesc dublu."]] },
+  { at: 10, pic: "rail", name: "Tun electromagnetic", short: "Tun magnetic", hint: "Bate departe și străpunge tot ce e pe linie, pe sol, pe apă și în aer. Trage rar.", ways: [["Străpungere", "Lovitură uriașă, care ignoră blindajul, de foarte departe."], ["Condensatori", "Trage de două ori mai des."], ["Supratensiune", "Oprește pe loc tot ce atinge."]] },
 ];
 // In the order of `enemies` in levels/balans.json.
 const ENEMIES = [
@@ -42,7 +42,7 @@ const ENEMIES = [
   { name: "Portavionul", tip: "Boss pe apă. Lansează drone. Pune și antiaeriene lângă mal." },
 ];
 const isBoss = k => k >= 6 && k <= 8 || k === 16, INSANE = 3;
-const HITS = ["terestru", "terestru", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru și aerian", "terestru", "terestru", "aerian", "nimic", "terestru și aerian", "nimic", "terestru", "terestru și aerian"], AIRBORNE = [3, 8, 9], AFLOAT = [13, 14, 15, 16];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly and which swim
+const HITS = ["terestru și naval", "terestru și naval", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru, naval și aerian", "terestru și naval", "terestru și naval", "aerian", "nimic", "terestru, naval și aerian", "nimic", "terestru și naval", "terestru, naval și aerian"], AIRBORNE = [3, 8, 9], AFLOAT = [13, 14, 15, 16];   // what each weapon hits: see hits_air and hits_ground in game/arms.blood; which enemies fly and which swim
 const KEYS = "123456789qergy", wayOf = v => v < 2 ? 0 : v < 8 ? v >> 1 : (v - 6) >> 1, TOP = 5, nextOf = (level, way) => level === 1 ? 2 * way : level === 3 ? 2 * way + 6 : level < 2 ? level + 1 : 2 * way + (level < 4 ? level - 1 : level + 3);   // the variants as numbered in game/sim.blood
 const weapon = at => TURRETS.find(t => t.at === at);
 const HUD = 48, SMALL = 64, RADAR = 700 * 3, LIST = 8000 * 12, SPEEDS = [1, 2, 4], STEP = 1 / 60, SYNTH = 44100 * 7;
@@ -202,7 +202,7 @@ $("other").onclick = () => { $("end").close(); menu(); };
 $("shop").append(...TURRETS.map((t, i) => {
   const b = document.createElement("button"), img = new Image(), n = document.createElement("span"), c = document.createElement("span");
   img.src = `art/shop-${t.pic}.webp`; img.alt = ""; n.className = "name"; n.textContent = t.short ?? t.name; c.className = "cost"; c.textContent = DATA.towers[t.at].cost[0];
-  b.dataset.reach = HITS[t.at]; b.title = `${t.name}. ${t.hint} Tasta ${KEYS[i].toUpperCase()}`; b.dataset.key = KEYS[i].toUpperCase(); b.append(img, n, c); b.onclick = () => pick(placing === i ? -1 : i); return b;
+  b.dataset.reach = HITS[t.at]; const marks = document.createElement("span"); marks.className = "marks"; marks.append(...["terestru", "naval", "aerian"].filter(m => HITS[t.at].includes(m)).map(m => { const i = document.createElement("i"); i.dataset.on = m; return i; })); b.title = `${t.name}. ${t.hint} Tasta ${KEYS[i].toUpperCase()}`; b.dataset.key = KEYS[i].toUpperCase(); b.append(img, n, c, marks); b.onclick = () => pick(placing === i ? -1 : i); return b;
 }));
 const shop = [...$("shop").children];
 
@@ -218,7 +218,7 @@ let aim = null;   // touch: where the turret waits for its button
 const ghost = () => { const at = aim ? aim : mouse && !drag?.moved ? camera.toMap(...mouse) : [-500, -500]; game.td_ghost(handle, placing < 0 ? 99 : TURRETS[placing].at, ...at); };
 
 // ---- the powers, which charge while waves run ----
-const POWERS = [["Lovitură aeriană", "Șapte bombe de-a lungul drumului. Doar ținte terestre."], ["Înghețare", "Oprește tot ce e pe hartă 3 secunde, boșii mai puțin."], ["Reparația bazei", "Dă înapoi două vieți. Nu ajută la medalie."]], powers = [...$("powers").children]; let striking = false;
+const POWERS = [["Lovitură aeriană", "Șapte bombe de-a lungul drumului. Lovește pe sol și pe apă, nu în aer."], ["Înghețare", "Oprește tot ce e pe hartă 3 secunde, boșii mai puțin."], ["Reparația bazei", "Dă înapoi două vieți. Nu ajută la medalie."]], powers = [...$("powers").children]; let striking = false;
 function aimStrike(on) { striking = on; game.td_aim(handle, on && !touch ? 1 : 0); powers[0].setAttribute("aria-pressed", on); $("view").classList.toggle("placing", on || placing >= 0); }
 function power(i, at = [0, 0]) {
   sound.start(); if (!playing || over) return;
@@ -367,7 +367,7 @@ function facts(kind, d, v, f) {
   if (kind === 12) out.push(["Daune", f(d.damage[v])], ["Mine pe drum", f(d.power[v])], ["O mină la", f(d.interval[v], 1) + " s"], ["Explozie", f(d.splash[v])]);
   if (kind === 13) out.push([way === 2 ? "Daune pe bombă" : "Daune", f(d.damage[v])], ["Drone", f(d.power[v])], way === 2 ? ["Bombă la", f(d.interval[v], 1) + " s"] : ["Focuri pe secundă, fiecare", rate], ...(way === 2 ? [["Explozie", f(d.splash[v])]] : way === 3 ? [["Daune la aeronave", "x2"]] : []));
   if (d.stun[v] && kind !== 2 && kind !== 9 && kind !== 11) out.push(["Oprește ținta", f(d.stun[v], 2) + " s"]);
-  return [...out, ...pierce, ["Rază", f(d.range[v])], ...(kind === 9 || kind === 11 ? [] : [["Lovește", kind === 13 && way === 2 ? "terestru" : HITS[kind]]])];
+  return [...out, ...pierce, ["Rază", f(d.range[v])], ...(kind === 9 || kind === 11 ? [] : [["Lovește", kind === 13 && way === 2 ? "terestru și naval" : HITS[kind]]])];
 }
 
 // ---- whom the selected turret goes for first ----
