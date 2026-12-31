@@ -5,6 +5,8 @@ const MAX_PARTICLES: u64 = 2200
 const MAX_MARKS: u64 = 160
 const MAX_WRECKS: u64 = 36
 const MAX_TRACKS: u64 = 600
+const MAX_BITS: u64 = 180
+const GRAVITY: f32 = 640.0
 /// Seconds that a wreck lies by the road, and that a track can be seen.
 pub const WRECK_LIFE: f32 = 26.0
 pub const TRACK_LIFE: f32 = 9.0
@@ -32,6 +34,9 @@ pub const P_FLASH: u32 = 6
 pub const P_DUST: u32 = 7
 pub const P_BLUE: u32 = 8
 pub const P_GAS: u32 = 9
+/// Dust in the colour of the ground, and a glowing speck that the wind carries off.
+pub const P_DIRT: u32 = 10
+pub const P_CINDER: u32 = 11
 
 @derive(Copy)
 pub struct Particle {
@@ -42,17 +47,22 @@ pub struct Particle {
 @derive(Copy)
 pub struct Mark { pub x: f32, pub y: f32, pub size: f32, pub rot: f32, pub a: f32 }
 
-/// What is left of a vehicle. It slides from where it was hit to `(tx, ty)`, out of the way of the others.
+/// What is left of a vehicle. The blast throws it `z` high and off the road, where it skids to a stop. `holes` picks how it is torn.
 @derive(Copy)
-pub struct Wreck { pub kind: u32, pub x: f32, pub y: f32, pub tx: f32, pub ty: f32, pub rot: f32, pub spin: f32, pub age: f32 }
+pub struct Wreck { pub kind: u32, pub x: f32, pub y: f32, pub vx: f32, pub vy: f32, pub z: f32, pub vz: f32, pub rot: f32, pub spin: f32, pub age: f32, pub holes: u32, pub slid: f32 }
+
+/// A piece torn off a vehicle: `cell` is the part of its picture that it shows, 1 to 16 for a sixteenth, 21 to 24 for a quarter.
+@derive(Copy)
+pub struct Bit { pub kind: u32, pub cell: u32, pub size: f32, pub x: f32, pub y: f32, pub vx: f32, pub vy: f32, pub z: f32, pub vz: f32, pub rot: f32, pub spin: f32, pub age: f32, pub life: f32, pub hot: f32 }
 
 /// A stretch of road that a vehicle has just driven over.
 @derive(Copy)
 pub struct Track { pub x: f32, pub y: f32, pub rot: f32, pub gauge: f32, pub wide: f32, pub age: f32 }
 
-pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, pub wrecks: Vec<Wreck>, pub tracks: Vec<Track>, rng: Rng, next_mark: u64, next_track: u64 }
+pub struct Fx { pub parts: Vec<Particle>, pub marks: Vec<Mark>, pub wrecks: Vec<Wreck>, pub tracks: Vec<Track>, pub bits: Vec<Bit>, ground: u32, rng: Rng, next_mark: u64, next_track: u64 }
 
-pub fn new_fx() -> Fx { Fx { parts: [], marks: [], wrecks: [], tracks: [], rng: Rng { s: 90210 }, next_mark: 0, next_track: 0 } }
+/// `ground` is what the road is made of, as in Level.
+pub fn new_fx(ground: u32) -> Fx { Fx { parts: [], marks: [], wrecks: [], tracks: [], bits: [], ground, rng: Rng { s: 90210 }, next_mark: 0, next_track: 0 } }
 
 fn blank(kind: u32, x: f32, y: f32, life: f32, from: f32, to: f32) -> Particle {
     Particle { kind, x, y, vx: 0.0, vy: 0.0, age: 0.0, life, from, to, rot: 0.0, spin: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
@@ -74,7 +84,8 @@ pub fn Fx.step(mut f: Fx, dt: f32) {
         }
         p.x += p.vx * dt
         p.y += p.vy * dt
-        let drag = 1.0 - 2.2 * dt
+        if p.age < 0.0 { p.x -= p.vx * dt; p.y -= p.vy * dt; f.parts[i] = p; i += 1; continue }   // it has yet to go off
+        let drag = 1.0 - (if p.kind == P_CINDER { 0.5 } else { 2.2 }) * dt
         p.vx *= drag
         p.vy *= drag
         p.rot += p.spin * dt
@@ -83,14 +94,42 @@ pub fn Fx.step(mut f: Fx, dt: f32) {
     }
 }
 
-/// Leaves the burnt-out vehicle at the roadside. `push` is how far it slides across the road, along (nx, ny).
-pub fn Fx.wreck(mut f: Fx, kind: u32, x: f32, y: f32, angle: f32, nx: f32, ny: f32, push: f32) {
+/// Throws the burnt-out vehicle off the road. (nx, ny) points across the road, `lane` is how far along it the vehicle drives and `edge` where the road ends.
+/// No two go the same way: some flip through the air, some only slew round, one in five ends up on the far side.
+pub fn Fx.wreck(mut f: Fx, kind: u32, x: f32, y: f32, angle: f32, nx: f32, ny: f32, edge: f32, lane: f32) {
     if f.wrecks.len() >= MAX_WRECKS { f.unwreck(0) }
-    let on = f.span(4.0, 26.0)   // it still rolls on a little
+    let heavy = kind == 2 || kind == 6 || kind == 7
+    let near: f32 = if lane < 0.0 { -1.0 } else { 1.0 }
+    let side = if f.rng.next() < 0.2 { -near } else { near }
+    let across = side * (edge + f.span(-16.0, if heavy { 26.0 } else { 62.0 })) - lane
+    let on = f.span(-28.0, if heavy { 60.0 } else { 120.0 })
+    let vz = if heavy { f.span(0.0, 70.0) } else if f.rng.next() < 0.65 { f.span(110.0, 270.0) } else { f.span(20.0, 90.0) }
+    let far = 1.0 / (2.6 * vz / GRAVITY + 1.0 / SKID)   // how fast it has to leave to come to rest there
     let (s, c) = std.f32.sin_cos(angle)
-    let spin = f.span(-0.55, 0.55)
-    let more = f.span(0.0, 14.0) * (if push < 0.0 { -1.0 } else { 1.0 })
-    f.wrecks.push(Wreck { kind, x, y, tx: x + nx * (push + more) + c * on, ty: y + ny * (push + more) + s * on, rot: angle, spin, age: 0.0 })
+    let turn = if heavy { f.span(0.4, 2.0) } else { f.span(1.5, 8.5) }
+    let spin = if f.rng.next() < 0.5 { -turn } else { turn }
+    let holes = 31 + (f.rng.next() * 7.99).to_u32()
+    f.wrecks.push(Wreck { kind, x, y, vx: (nx * across + c * on) * far, vy: (ny * across + s * on) * far, z: 0.0, vz, rot: angle, spin, age: 0.0, holes, slid: 0.0 })
+    f.shatter(kind, x, y, if heavy { 9 } else { 6 }, 0.0, if heavy { 1.2 } else { 1.0 })
+}
+
+/// Tears `n` pieces off a vehicle and throws them about, from `z` above the ground.
+pub fn Fx.shatter(mut f: Fx, kind: u32, x: f32, y: f32, n: u32, z: f32, force: f32) {
+    let lean = f.span(0.0, 6.28)   // the blast has a side it favours
+    for i in 0..n {
+        if f.bits.len() >= MAX_BITS { return }
+        let big = i < 2 && f.rng.next() < 0.6
+        let cell = if big { 21 + (f.rng.next() * 3.99).to_u32() } else { 5 + (f.rng.next() * 7.99).to_u32() }   // the two middle rows: the corners of the picture are empty
+        let (s, c) = std.f32.sin_cos(lean + f.span(-2.4, 2.4) * f.span(0.3, 1.3))
+        let v = f.span(35.0, 235.0) * force * (if big { 0.55 } else { 1.0 })
+        let vz = f.span(70.0, 330.0) * (if big { 0.6 } else { 1.0 })
+        let spin = f.span(-14.0, 14.0)
+        let life = f.span(9.0, 22.0)
+        let size = f.span(0.75, 1.25)
+        let hot = f.span(0.2, 1.0)
+        let rot = f.span(0.0, 6.28)
+        f.bits.push(Bit { kind, cell, size, x: x + c * 8.0, y: y + s * 8.0, vx: c * v, vy: s * v, z, vz, rot, spin, age: 0.0, life, hot })
+    }
 }
 
 /// Takes one away; the order they are drawn in stays.
@@ -99,37 +138,143 @@ fn Fx.unwreck(mut f: Fx, i: u64) {
     f.wrecks.truncate(f.wrecks.len() - 1)
 }
 
-/// Wrecks burn, then smoke, then sink away; tracks fade.
+/// How fast what slides over the ground loses its speed, per second.
+const SKID: f32 = 3.2
+
+/// What was thrown flies, bounces and skids to a stop. Wrecks burn, then smoke, then sink away; tracks fade.
 pub fn Fx.weather(mut f: Fx, dt: f32) {
     let i: u64 = 0
     while i < f.wrecks.len() {
         let q = f.wrecks[i]
         q.age += dt
         if q.age >= WRECK_LIFE { f.unwreck(i); continue }
-        let pull = std.f32.min(5.0 * dt, 1.0)
-        q.x += (q.tx - q.x) * pull
-        q.y += (q.ty - q.y) * pull
-        if q.age < 1.0 { q.rot += q.spin * dt }
+        let flying = q.z > 0.0 || q.vz > 0.0
+        q.x += q.vx * dt
+        q.y += q.vy * dt
+        q.rot += q.spin * dt
+        let speed = std.f32.hypot(q.vx, q.vy)
+        if flying {
+            q.vz -= GRAVITY * dt
+            q.z += q.vz * dt
+            if q.z <= 0.0 {   // it comes down hard, and light ones bounce once more
+                let hard = -q.vz
+                q.z = 0.0
+                q.vz = if hard > 120.0 { hard * 0.3 } else { 0.0 }
+                q.spin *= f.span(-0.5, 0.7)
+                if hard > 60.0 { f.thud(q.x, q.y, std.f32.min(hard / 200.0, 1.2)) }
+            }
+        } else {
+            let hold = 1.0 - SKID * dt
+            q.vx *= hold
+            q.vy *= hold
+            q.spin *= hold
+            if speed > 26.0 {
+                q.slid += speed * dt
+                if q.slid > TRACE {
+                    q.slid -= TRACE
+                    f.track(q.x, q.y, std.f32.atan2(q.vy, q.vx), 22.0, 9.0)
+                    f.earth(q.x, q.y, 1, 24.0 + speed * 0.25, 0.9, 0.5)
+                    if f.rng.next() < 0.5 { f.puff(P_SPARK, q.x, q.y, 190.0, 0.3, 8.0, 3.0, 1.0, 1.0) }
+                }
+            }
+        }
         f.wrecks[i] = q
         i += 1
         let beat = q.age % 0.28
         if beat < dt && q.age < 17.0 {
             let thin = 1.0 - q.age / 17.0
-            let p = blank(P_SMOKE, q.x, q.y, 2.6, 20.0, 60.0 + 46.0 * thin)
-            p.vx = 26.0 + f.span(-6.0, 6.0)   // the wind takes it
-            p.vy = -20.0 + f.span(-6.0, 6.0)
+            let ox = f.span(-8.0, 8.0)
+            let oy = f.span(-8.0, 8.0)
+            let wide = f.span(0.7, 1.35)
+            let p = blank(P_SMOKE, q.x + ox, q.y + oy, f.span(1.9, 3.2), 18.0 * wide, (52.0 + 50.0 * thin) * wide)
+            p.vx = 26.0 + f.span(-11.0, 11.0)   // the wind takes it
+            p.vy = -20.0 + f.span(-9.0, 9.0)
             p.rot = f.span(0.0, 6.28)
-            p.spin = f.span(-0.6, 0.6)
-            let shade = 0.15 + 0.12 * (1.0 - thin) + f.span(0.0, 0.05)
+            p.spin = f.span(-0.9, 0.9)
+            let shade = 0.13 + 0.16 * (1.0 - thin) + f.span(0.0, 0.07)
             p.r = shade
             p.g = shade
             p.b = shade
-            p.a = 0.3 + 0.45 * thin
+            p.a = (0.25 + 0.45 * thin) * f.span(0.7, 1.1)
             f.add(p)
-            if q.age < 6.0 { let ox = f.span(-9.0, 9.0); let oy = f.span(-9.0, 9.0); f.ember(q.x + ox, q.y + oy) }
+            if q.age < 9.0 { f.ember(q.x + oy, q.y + ox) }
+            if q.age < 12.0 && f.rng.next() < 0.45 { f.cinder(q.x + ox, q.y + oy) }
+            if q.age > 0.8 && q.age < 7.0 && f.rng.next() < 0.035 { f.blast(q.x + ox, q.y + oy, 0.34); f.shatter(q.kind, q.x, q.y, 2, 0.0, 0.8) }   // ammunition or fuel goes up
         }
     }
-    for k in 0..f.tracks.len() { f.tracks[k].age += dt }
+    let k: u64 = 0
+    while k < f.bits.len() {
+        let b = f.bits[k]
+        b.age += dt
+        if b.age >= b.life {
+            let last = f.bits.len() - 1
+            f.bits[k] = f.bits[last]
+            f.bits.truncate(last)
+            continue
+        }
+        if b.z > 0.0 || b.vz > 0.0 {
+            b.x += b.vx * dt
+            b.y += b.vy * dt
+            b.rot += b.spin * dt
+            b.vz -= GRAVITY * dt
+            b.z += b.vz * dt
+            if b.hot > 0.55 && f.rng.next() < 9.0 * dt { let shade = f.span(0.14, 0.3); f.puff(P_SMOKE, b.x, b.y - b.z * 0.5, 5.0, 0.6, 6.0, 17.0, shade, 0.5) }
+            if b.z <= 0.0 {
+                let hard = -b.vz
+                b.z = 0.0
+                b.vz = if hard > 90.0 { hard * f.span(0.2, 0.42) } else { 0.0 }
+                b.vx *= f.span(0.25, 0.65)
+                b.vy *= f.span(0.25, 0.65)
+                b.spin *= f.span(-0.7, 0.6)
+                if hard > 90.0 { f.earth(b.x, b.y, 2, 26.0, 0.4, 0.5) }
+            }
+        }
+        f.bits[k] = b
+        k += 1
+    }
+    for t in 0..f.tracks.len() { f.tracks[t].age += dt }
+}
+
+/// How far something skids for each stretch of the trace it leaves.
+const TRACE: f32 = 15.0
+
+/// `n` puffs of what the ground is made of, `k` wide, thrown up to `speed`.
+fn Fx.earth(mut f: Fx, x: f32, y: f32, n: u32, speed: f32, k: f32, a: f32) {
+    let (r, g, b): (f32, f32, f32) = if f.ground == 1 { (0.50, 0.38, 0.25) } else if f.ground == 2 { (0.74, 0.55, 0.36) } else if f.ground == 3 { (0.86, 0.90, 0.97) } else { (0.44, 0.41, 0.37) }
+    for _i in 0..n {
+        let (s, c) = std.f32.sin_cos(f.span(0.0, 6.28))
+        let v = f.span(0.35, 1.0) * speed
+        let wide = f.span(0.6, 1.4) * k
+        let p = blank(P_DIRT, x + c * 7.0, y + s * 7.0, f.span(0.6, 1.5), 13.0 * wide, 54.0 * wide)
+        let tone = f.span(0.8, 1.12)
+        p.vx = c * v + 8.0
+        p.vy = s * v - 6.0
+        p.rot = f.span(0.0, 6.28)
+        p.spin = f.span(-1.0, 1.0)
+        p.r = r * tone
+        p.g = g * tone
+        p.b = b * tone
+        p.a = a * f.span(0.6, 1.0)
+        f.add(p)
+    }
+}
+
+/// Something heavy hits the ground.
+fn Fx.thud(mut f: Fx, x: f32, y: f32, k: f32) {
+    f.earth(x, y, 6, 95.0 * k, 1.0, 0.6)
+    for _i in 0..4u32 { f.puff(P_SPARK, x, y, 230.0 * k, 0.35, 9.0, 3.0, 1.0, 1.0) }
+    f.mark(x, y, 44.0, 0.16)
+}
+
+/// A speck of something burning, up and away on the wind.
+fn Fx.cinder(mut f: Fx, x: f32, y: f32) {
+    let p = blank(P_CINDER, x, y, f.span(0.9, 2.6), f.span(3.0, 7.5), 2.0)
+    p.vx = 30.0 + f.span(-22.0, 34.0)
+    p.vy = -26.0 + f.span(-30.0, 16.0)
+    p.rot = f.span(0.0, 6.28)
+    p.spin = f.span(-5.0, 5.0)
+    p.r = f.span(0.5, 1.0)
+    f.add(p)
 }
 
 /// One stretch of tracks, `gauge` between its two lines.
@@ -160,15 +305,61 @@ fn Fx.puff(mut f: Fx, kind: u32, x: f32, y: f32, speed: f32, life: f32, from: f3
     f.add(p)
 }
 
+/// No two are alike: each leans its own way, some are mostly fire and some mostly smoke, and the parts of one don't go off at the same instant.
 pub fn Fx.blast(mut f: Fx, x: f32, y: f32, k: f32) {
-    let glow = blank(P_GLOW, x, y, 0.28, 190.0 * k, 260.0 * k)
-    glow.g = 0.62
+    let size = k * f.span(0.85, 1.18)
+    let lean = f.span(0.0, 6.28)
+    let bias = f.span(0.0, 0.75)
+    let fiery = f.span(0.6, 1.4)
+    let (ls, lc) = std.f32.sin_cos(lean)
+    let glow = blank(P_GLOW, x, y, 0.22 + 0.12 * fiery, 190.0 * size, 270.0 * size)
+    glow.g = 0.5 + 0.2 * fiery
     glow.b = 0.25
     f.add(glow)
-    for _i in 0..9u32 { let shade = f.span(0.10, 0.26); f.puff(P_SMOKE, x, y, 60.0 * k, 1.5, 34.0 * k, 105.0 * k, shade, 0.62) }
-    for _i in 0..13u32 { f.puff(P_FIRE, x, y, 105.0 * k, 0.52, 30.0 * k, 78.0 * k, 1.0, 1.0) }
-    for _i in 0..10u32 { f.puff(P_SPARK, x, y, 420.0 * k, 0.45, 11.0, 4.0, 1.0, 1.0) }
-    f.mark(x, y, 74.0 * k, 0.3)
+    let star = blank(P_FLASH, x, y, 0.08, 120.0 * size, 170.0 * size)
+    star.rot = lean
+    star.g = 0.9
+    star.b = 0.7
+    f.add(star)
+    f.earth(x, y, (5.0 + 5.0 * size).to_u32(), 175.0 * size, 1.1 * size, 0.55)
+    let fires = (12.0 * fiery).to_u32()
+    for i in 0..fires {
+        let a = f.span(0.0, 6.28)
+        let v = f.span(12.0, 120.0) * size
+        let wide = f.span(0.45, 1.35) * size
+        let (s, c) = std.f32.sin_cos(a)
+        let p = blank(P_FIRE, x + c * 9.0 * size, y + s * 9.0 * size, f.span(0.28, 0.75), 30.0 * wide, 78.0 * wide)
+        p.vx = c * v + lc * bias * 110.0 * size
+        p.vy = s * v + ls * bias * 110.0 * size
+        p.rot = f.span(0.0, 6.28)
+        p.spin = f.span(-2.4, 2.4)
+        p.r = f.span(0.72, 1.2)   // how hot it starts
+        if i > 3 { p.age = -f.span(0.0, 0.16) }
+        f.add(p)
+    }
+    let smokes = (11.0 * (2.0 - fiery)).to_u32()
+    for _i in 0..smokes {
+        let (s, c) = std.f32.sin_cos(f.span(0.0, 6.28))
+        let v = f.span(8.0, 66.0) * size
+        let wide = f.span(0.6, 1.3) * size
+        let shade = f.span(0.09, 0.30)
+        let p = blank(P_SMOKE, x + c * 10.0 * size, y + s * 10.0 * size, f.span(1.0, 2.5), 32.0 * wide, 108.0 * wide)
+        p.vx = c * v + lc * bias * 60.0 * size + 9.0
+        p.vy = s * v + ls * bias * 60.0 * size - 8.0
+        p.rot = f.span(0.0, 6.28)
+        p.spin = f.span(-1.3, 1.3)
+        p.r = shade
+        p.g = shade
+        p.b = shade
+        p.a = f.span(0.4, 0.7)
+        p.age = -f.span(0.0, 0.22)
+        f.add(p)
+    }
+    for _i in 0..11u32 { let v = f.span(160.0, 560.0) * size; let long = f.span(6.0, 15.0); let life = f.span(0.25, 0.7); f.puff(P_SPARK, x, y, v, life, long, 3.0, 1.0, 1.0) }
+    let cinders = (5.0 * size * fiery).to_u32()
+    for _i in 0..cinders { let ox = f.span(-20.0, 20.0) * size; let oy = f.span(-20.0, 20.0) * size; f.cinder(x + ox, y + oy) }
+    f.mark(x, y, f.span(58.0, 88.0) * size, 0.3)
+    for _i in 0..3u32 { let far = f.span(26.0, 62.0) * size; let (s, c) = std.f32.sin_cos(lean + f.span(-1.3, 1.3)); let wide = f.span(8.0, 22.0) * size; f.mark(x + c * far, y + s * far, wide, 0.26) }
 }
 
 pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32, afloat: bool) {
@@ -176,7 +367,7 @@ pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32, afloat: bool) {
     if kind == 0 {
         for _i in 0..5u32 { f.puff(P_DUST, x, y, 30.0, 0.7, 9.0, 26.0, 0.42, 0.55) }
         f.mark(x, y, 20.0, 0.45)
-    } else if kind == 9 { f.blast(x, y, 0.4) } else if kind >= 6 && kind <= 8 {   // a boss goes up in a string of blasts
+    } else if kind == 9 { f.blast(x, y, 0.4); f.shatter(kind, x, y, 3, 50.0, 0.7) } else if kind >= 6 && kind <= 8 {   // a boss goes up in a string of blasts
         f.blast(x, y, 2.0)
         for _i in 0..5u32 {
             let nx = f.span(-60.0, 60.0)
@@ -184,7 +375,11 @@ pub fn Fx.death(mut f: Fx, kind: u32, x: f32, y: f32, afloat: bool) {
             f.blast(x + nx, y + ny, 1.1)
         }
         f.ring(x, y, 200.0, 1.0, 0.7, 0.3)
-    } else if kind != 2 { f.blast(x, y, 0.85) } else {
+        if kind == 8 { f.shatter(kind, x, y, 16, 90.0, 1.5) }
+    } else if kind != 2 {
+        f.blast(x, y, 0.85)
+        if kind == 3 { f.shatter(kind, x, y, 9, 70.0, 1.0) }
+    } else {
         f.blast(x, y, 1.35)
         let nx = f.span(-16.0, 16.0)
         let ny = f.span(-16.0, 16.0)

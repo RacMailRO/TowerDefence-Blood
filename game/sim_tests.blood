@@ -48,6 +48,22 @@ test "a vehicle leaves a wreck and tracks, a man neither, and both go away" {
     assert m.fx.wrecks.is_empty() && m.fx.tracks.is_empty()
 }
 
+test "no two wrecks are thrown alike, pieces fly off, and all of it clears the road" {
+    let w = arena(one(1, 6))
+    let _ = next_wave(mut w)
+    run(mut w, 9)
+    let n = w.enemies.len()
+    assert n > 1
+    for i in 0..n { w.enemies[i].hp = 0.0 }
+    step(mut w)
+    assert w.fx.wrecks.len() == n && w.fx.bits.len() > n
+    assert w.fx.wrecks[0].spin != w.fx.wrecks[1].spin && w.fx.wrecks[0].vy != w.fx.wrecks[1].vy
+    run(mut w, 5)
+    for i in 0..n { assert (w.fx.wrecks[i].y - 300.0).abs() > w.level.road_half - 25.0 && w.fx.wrecks[i].z == 0.0 }
+    run(mut w, 23)
+    assert w.fx.wrecks.is_empty() && w.fx.bits.is_empty()
+}
+
 fn arena(move waves: Vec<Vec<Group>>) -> World {
     let gun = arm(100, 200.0, 10.0, 0.1)
     gun.damage = all([10.0, 20.0, 30.0, 40.0, 30.0, 40.0, 30.0, 40.0])

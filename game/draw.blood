@@ -208,15 +208,12 @@ pub fn draw(w: World, mut out: [f32]) -> (u32, u32) {
         let ink = Ink { r: dent.r, g: dent.g, b: dent.b, a: dent.a * std.f32.min(2.0 - 2.0 * t.age / TRACK_LIFE, 1.0) }
         for side in 0..2u32 { let off = (side.to_f32() - 0.5) * t.gauge; p.put(mut out, S_WHITE, t.x - s * off, t.y + c * off, TRACK_STEP, t.wide * 1.35, t.rot, ink, 0.0, PRINT) }
     }
-    for i in 0..w.fx.wrecks.len() {
-        let q = w.fx.wrecks[i]
-        let a = std.f32.min((WRECK_LIFE - q.age) / 5.0, 1.0)
-        p.model(mut out, body_sprite(q.kind), q.x, q.y, enemy_size(q.kind) * 0.96, q.rot, 4.0, Ink { r: 0.46, g: 0.38, b: 0.33, a })
-    }
+    debris(mut p, mut out, w, false)
     for i in 0..w.patches.len() { patch(mut p, mut out, w.patches[i], w.time) }
     route(mut p, mut out, w, false)
     bases(mut p, mut out, w, false)
     for i in 0..w.enemies.len() { if w.level.enemies[w.enemies[i].kind.to_u64()].fly != 1 { enemy(mut p, mut out, w, w.enemies[i]) } }
+    debris(mut p, mut out, w, true)
     heads(mut p, mut out, w, false)
     for i in 0..w.shells.len() {
         let s = w.shells[i]
@@ -493,7 +490,38 @@ fn range_ring(mut p: Pen, mut out: [f32], x: f32, y: f32, range: f32, ok: bool) 
     p.put(mut out, S_CIRCLE, x, y, range * 2.0, range * 2.0, 0.0, ink, 0.0, PLAIN)
 }
 
+/// Added to a sprite number it says which part of the picture to show: see SPRITE_VS in web/render.js.
+const PART: u32 = 200
+
+/// Wrecks and the pieces of them, those in the air apart from those on the ground.
+fn debris(mut p: Pen, mut out: [f32], w: World, flying: bool) {
+    for i in 0..w.fx.bits.len() {
+        let b = w.fx.bits[i]
+        if (b.z > 0.0) != flying { continue }
+        let part: f32 = if b.cell > 20 { 0.5 } else { 0.25 }
+        let size = enemy_size(b.kind) * part * b.size * (1.0 + b.z / 320.0)
+        let a = std.f32.min((b.life - b.age) / 3.0, 1.0)
+        let heat = b.hot * std.f32.max(1.0 - b.age / 5.0, 0.0)
+        let up = 2.0 + b.z * 0.55
+        let id = body_sprite(b.kind) + PART * b.cell
+        p.put(mut out, id, b.x + up * 0.6, b.y + up * 0.5, size, size, b.rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.45 * a }, 0.0, SHADOW)
+        p.put(mut out, id, b.x, b.y - up, size, size, b.rot, Ink { r: 0.52, g: 0.46, b: 0.42, a }, heat, LIT)
+    }
+    for i in 0..w.fx.wrecks.len() {
+        let q = w.fx.wrecks[i]
+        if (q.z > 0.0) != flying { continue }
+        let a = std.f32.min((WRECK_LIFE - q.age) / 5.0, 1.0)
+        let size = enemy_size(q.kind) * 0.96 * (1.0 + q.z / 420.0)
+        let up = 3.0 + q.z * 0.5
+        let burn = std.f32.max(1.0 - q.age / 13.0, 0.0) * (0.72 + 0.2 * (w.time * 7.0 + q.x).sin() + 0.12 * (w.time * 17.0 + q.y).sin())
+        let id = body_sprite(q.kind) + PART * q.holes
+        p.put(mut out, id, q.x + up, q.y + up * 0.8, size, size, q.rot, Ink { r: 0.0, g: 0.0, b: 0.0, a: 0.5 * a }, 0.0, SHADOW)
+        p.put(mut out, id, q.x, q.y - q.z * 0.35, size, size, q.rot, Ink { r: 0.46, g: 0.39, b: 0.34, a }, burn, LIT)
+    }
+}
+
 fn particle(mut p: Pen, mut out: [f32], q: Particle, i: u64) {
+    if q.age < 0.0 { return }
     let t = q.age / q.life
     let fade = 1.0 - t
     let size = q.from + (q.to - q.from) * (1.0 - fade * fade)
@@ -502,9 +530,16 @@ fn particle(mut p: Pen, mut out: [f32], q: Particle, i: u64) {
     if q.kind == P_SMOKE || q.kind == P_DUST {
         let warm: f32 = if q.kind == P_DUST { 0.78 } else { 1.0 }
         let grow = std.f32.min(t * 8.0, 1.0)
-        p.put(mut out, S_SMOKE + odd, q.x, q.y, size, size, q.rot, Ink { r: q.r, g: q.g * (0.5 + 0.5 * warm), b: q.b * warm, a: q.a * fade * grow }, 0.0, PLAIN)
+        let lit: f32 = if q.kind == P_SMOKE && q.r < 0.31 && q.to > 60.0 { std.f32.max(1.0 - q.age * 2.6, 0.0) * 0.42 } else { 0.0 }   // the fire shows through fresh smoke
+        p.put(mut out, S_SMOKE + odd, q.x, q.y, size, size, q.rot, Ink { r: q.r + lit, g: q.g * (0.5 + 0.5 * warm) + lit * 0.42, b: q.b * warm + lit * 0.08, a: q.a * fade * grow }, 0.0, PLAIN)
+    } else if q.kind == P_DIRT {
+        p.put(mut out, S_SMOKE + odd, q.x, q.y, size, size, q.rot, Ink { r: q.r, g: q.g, b: q.b, a: q.a * fade * std.f32.min(t * 10.0, 1.0) }, 0.0, PLAIN)
+    } else if q.kind == P_CINDER {
+        let live = q.r * fade * (0.65 + 0.35 * (q.age * 19.0 + q.rot).sin())   // it flares and dies away: yellow, orange, dull red
+        let wide = q.from * (0.5 + 0.5 * fade)
+        p.put(mut out, S_GLOW, q.x, q.y, wide * 1.5, wide, q.rot, Ink { r: 0.35 + 0.75 * live, g: 0.08 + 0.75 * live * live, b: 0.03 + 0.3 * live * live * live, a: std.f32.min(fade * 2.0, 1.0) }, 0.5, PLAIN)
     } else if q.kind == P_FIRE {
-        let hot = Ink { r: 1.0, g: 0.95 * fade * fade + 0.18, b: 0.55 * fade * fade * fade, a: std.f32.min(fade * 1.6, 1.0) }
+        let hot = Ink { r: 1.0, g: (0.95 * fade * fade + 0.18) * q.r, b: 0.0, a: std.f32.min(fade * 1.6, 1.0) }
         p.put(mut out, S_FIRE + odd, q.x, q.y, size, size, q.rot, hot, 0.75, PLAIN)
     } else if q.kind == P_BLUE {
         p.put(mut out, S_FIRE + odd, q.x, q.y, size, size, q.rot, Ink { r: 0.25 + 0.6 * fade * fade * fade, g: 0.5 + 0.4 * fade * fade, b: 1.0, a: std.f32.min(fade * 1.5, 1.0) }, 0.85, PLAIN)
@@ -513,7 +548,8 @@ fn particle(mut p: Pen, mut out: [f32], q: Particle, i: u64) {
     } else if q.kind == P_GLOW { p.put(mut out, S_GLOW, q.x, q.y, size, size, 0.0, ink, 1.0, PLAIN) }
     else if q.kind == P_SPARK {
         let rot = std.f32.atan2(q.vy, q.vx)
-        p.put(mut out, S_STREAK, q.x, q.y, size * 1.6, size * 0.35, rot, Ink { r: 1.0, g: 0.75, b: 0.35, a: fade }, 0.9, PLAIN)
+        let long = size + std.f32.hypot(q.vx, q.vy) * 0.045
+        p.put(mut out, S_STREAK, q.x, q.y, long, size * 0.3, rot, Ink { r: 1.0, g: 0.25 + 0.65 * fade, b: 0.05 + 0.5 * fade * fade, a: std.f32.min(fade * 1.5, 1.0) }, 0.9, PLAIN)
     } else if q.kind == P_RING { p.put(mut out, S_RING, q.x, q.y, size, size, 0.0, ink, 0.8, PLAIN) }
     else if q.kind == P_TRACER { p.put(mut out, S_STREAK, q.x, q.y, size, 4.0, q.rot, ink, 0.9, PLAIN) }
     else { p.put(mut out, S_FLASH, q.x, q.y, size, size, q.rot, ink, 1.0, PLAIN) }
