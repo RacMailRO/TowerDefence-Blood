@@ -20,7 +20,7 @@ const MENDED: u32 = 2
 pub struct Plane { pub x: f32, pub y: f32, pub angle: f32, pub left: f32 }
 
 /// Seconds a power takes to charge.
-pub fn charge_time(which: u32) -> f32 { if which == STRIKE { 55.0 } else if which == FREEZE { 70.0 } else { 100.0 } }
+pub fn charge_time(which: u32) -> f32 { if which == STRIKE { 75.0 } else if which == FREEZE { 100.0 } else { 140.0 } }
 
 /// Every match starts with half the charging done.
 pub fn first_charge() -> Vec<f32> { [charge_time(STRIKE) * 0.5, charge_time(FREEZE) * 0.5, charge_time(MEND) * 0.5] }

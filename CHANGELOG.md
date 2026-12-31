@@ -2,6 +2,10 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.16.1 (2026-12-31)
+
+- Abilitățile se încarcă mai rar: lovitura aeriană la 75 s, înghețarea la 100 s, reparația la 140 s. Cu timpii vechi, partidele jucate automat pe Greu deveneau prea ușoare.
+
 ## 0.16.0 (2026-12-31)
 
 - Turela aleasă poate fi pusă să lovească întâi primul inamic de pe drum, cel mai puternic, cel mai apropiat, cel mai slab sau aeronavele. Tasta O trece prin variante, iar pe Automat arma alege singură.
