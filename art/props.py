@@ -252,7 +252,7 @@ def port(s, rng):
         for u in (-1, 1):
             for v in (-1, 1): s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), 0 if v else 0, 2.9, tall + 3, a, 40, .2); s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), tall + 3, 3.2, .8, r, 40, .15); s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), tall + 3.8, 1.5, .5, M["metal"], 24, .1); s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), tall + 4.3, .4, .5, mat("beacon", (.75, .05, .03), .4), 14, .05)
         if SNOWY[0]:
-            for _ in range(16): u, v = (rng.random() - .5) * w * .8, (rng.random() - .5) * h * .8; s.box(u, v, z - .02, 2 + rng.random() * 4, 2 + rng.random() * 4, .16, sn, rng.random() * 3, .07)
+            for k in range(24): u, v = (rng.random() - .5) * w * .8, (rng.random() - .5) * h * .8; s.cyl(u, v, z - .02, .9 + rng.random() * 1.7, .14 + k * .012, sn, 26, .07)   # each a little thicker: tops at one height come out black
 SNOWY = [False]
 def quay(s, rng):
     a, r = conc(); w, h, c = s.w, s.h, s.r["c"]; s.box(0, 0, -3, w, h, 3.9, a, 0, .12); s.box(0, h * .3, .9, w * .98, .5, .06, mat("mark", (.62, .56, .40), .8, 0, .5), 0, 0)   # v < 0 is the land side of the edge... the water lies at -v

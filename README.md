@@ -62,7 +62,8 @@ Jocul se potrivește singur: butoane pentru deget, imagini mai mici și mai puț
 - Două turnuri Tesla aflate în rază se leagă: fiecare lovește cu 25% mai tare și sare la încă un inamic. Laserele fac la fel, cu 20%. Contează cel mult două legături de turelă.
 - Dificultatea schimbă viața și viteza inamicilor, banii și pauza dintre valuri. Pe Normal vin cu un sfert mai multe valuri decât pe Ușor, pe Greu cu jumătate, iar valul final al hărții rămâne ultimul. Fiecare dificultate are recordul și medalia ei.
 - Insane nu se termină: după valurile hărții vin altele, tot mai grele, până cade baza. Se păstrează câte valuri ai rezistat. Bronz pentru toate valurile hărții, argint de la o dată și jumătate, aur de la de două ori.
-- Hărțile 2-6 și 11-20 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 73% și 121% din drumul principal. Inamicii se împart între ele.
+- Hărțile 2-6 și 10-20 au mai multe drumuri pe sol, care se deschid pe parcurs. Au lungimi apropiate, între 73% și 121% din drumul principal. Inamicii se împart între ele.
+- Hărțile 10-20 măsoară 4800 pe 2700, iar un drum are acolo între 5600 și 8800. Pe aceeași hartă drumurile diferă cu cel mult 12%, iar traseele aeriene au lungimi apropiate.
 - Pe „Ultima redută” baza stă în mijlocul hărții și este atacată din toate părțile.
 - Ce zboară are traseele lui, peste orice, din alte margini ale hărții. Poți construi sub ele. Unele valuri sunt doar aeriene, altele doar terestre, altele combinate.
 - Pe hărțile „Strâmtoarea”, „Fiordul înghețat”, „Arhipelagul furtunilor” și „Ultima redută” vin și nave, pe una sau două rute pe apă. Ce lovește la sol lovește și navele, iar minele se așază și pe apă. În nivel, rutele lor stau în `naval`, lângă `air`.
@@ -175,6 +176,6 @@ python art/pack.py out/sprites dist harta1=out/harta1 harta2=out/harta2 harta3=o
 python art/harti.py dist harta7=out/harta7                   # doar comprimă o hartă, fără turele și inamici
 ```
 
-Dacă schimbi drumul sau decorul unei hărți, refă și imaginea ei.
+Dacă schimbi drumul sau decorul unei hărți, refă și imaginea ei. Dacă muți drumurile, mărește și `drawn` din nivel, ca o partidă începută pe drumurile vechi să nu mai fie continuată.
 Fonturile Saira sunt sub licența OFL, din `web/fonts/`.
 - `node tools/note.mjs` măsoară fiecare armă împotriva fiecărui inamic, la aceiași bani, și scrie notele din ghid în `levels/note.json`. Rulează-l după ce schimbi echilibrul.

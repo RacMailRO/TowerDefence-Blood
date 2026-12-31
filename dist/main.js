@@ -117,14 +117,15 @@ const rows = (el, list) => el.replaceChildren(...list.flatMap(([a, b, hot]) => {
 
 // ---- the match under way, kept in this browser so it can go on after the page was closed ----
 const SAVED = "td-partida", ROOM = 2 << 20; let savedAt = 0;
-const kept = () => { try { const k = JSON.parse(localStorage.getItem(SAVED)); return k?.data && MAPS.some(m => m.id === k.map) && k.hard in HARD ? k : null; } catch { return null; } };
+// a map whose roads were laid out again has a higher `drawn`: a match from before no longer fits it
+const kept = () => { try { const k = JSON.parse(localStorage.getItem(SAVED)); return k?.data && MAPS.some(m => m.id === k.map && (m.drawn ?? 1) === (k.drawn ?? 1)) && k.hard in HARD ? k : null; } catch { return null; } };
 const forget = () => { try { localStorage.removeItem(SAVED); } catch { /* nothing was kept */ } };
 /** An unfinished match gives way to a new one only when that one's first wave starts. */
 function keep() {
   if (!playing || over || lost) return; const s = floats(hudPtr, HUD), wave = s[2]; if (s[4] !== 1) return; savedAt = performance.now();
   try {
     savePtr ||= game.blood_alloc(ROOM, 16) >>> 0; const n = game.td_save(handle, savePtr, ROOM); if (!n) return;
-    localStorage.setItem(SAVED, JSON.stringify({ map: HERE.id, hard: playedAt, tour, free, redone, id: marks.id, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
+    localStorage.setItem(SAVED, JSON.stringify({ map: HERE.id, drawn: HERE.drawn, hard: playedAt, tour, free, redone, id: marks.id, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
   } catch (err) { console.warn("Partida nu s-a putut salva", err); }
 }
 function restore(k) { const b = new TextEncoder().encode(k.data), p = game.blood_alloc(b.length, 16) >>> 0; new Uint8Array(game.memory.buffer, p, b.length).set(b); const ok = game.td_restore(handle, p, b.length); game.blood_free(p, b.length); return !!ok; }
