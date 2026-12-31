@@ -75,6 +75,8 @@ async function open() {
 /** Wave `n`, from 1: how many of each kind. In the endless mode the module makes up the ones past the map's own. */
 function wavePlan(n) { const sum = new Map(), c = game.td_plan(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 2); for (let i = 0; i < c; i++) sum.set(f[i * 2], (sum.get(f[i * 2]) ?? 0) + f[i * 2 + 1]); return sum; }
 function entriesOf(n) { const c = game.td_entries(handle, n, smallPtr, SMALL), f = floats(smallPtr, c * 3); return Array.from({ length: c }, (_, i) => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]]); }
+/** What the wind can't bend: houses, and the rock over tunnels. */
+const rigid = l => [...l.rects, ...(l.tunnels || []).map(t => ({ x: (t.x + t.tx) / 2, y: (t.y + t.ty) / 2, w: Math.hypot(t.tx - t.x, t.ty - t.y) + 60, h: l.road_half * 2 + 130, rot: Math.atan2(t.ty - t.y, t.tx - t.x) }))];
 /** What wave `n` sends along each of the level's routes: 0 nothing, 1 ground, 2 air, 3 a boss, 4 water. */
 function waysOf(n) { const c = game.td_ways(handle, n, smallPtr, SMALL); return [...floats(smallPtr, c)]; }
 const floats = (p, n) => new Float32Array(game.memory.buffer, p, n);   // memory can grow, so never keep a view
@@ -82,7 +84,7 @@ const floats = (p, n) => new Float32Array(game.memory.buffer, p, n);   // memory
 const view = $("view"), camera = createCamera(view), size = touch ? "-mic" : "", makeRenderer = () => createRenderer(view, { atlas: `art/atlas${size}.webp`, normals: `art/normals${size}.webp`, uv: DATA.atlas }, LIST);
 let renderer = await makeRenderer(), lost = false;
 view.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });   // phones take the graphics away from a page in the background
-view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(MAPS[current].id), [LEVEL.w, LEVEL.h], MAPS[current].weather); lost = false; } catch (err) { console.error(err); location.reload(); } });
+view.addEventListener("webglcontextrestored", async () => { try { renderer = await makeRenderer(); renderer.sharpness = touch ? SHARP[sharp] : 9; if (LEVEL) await renderer.setMap(pictures(MAPS[current].id), [LEVEL.w, LEVEL.h], MAPS[current].weather, rigid(LEVEL)); lost = false; } catch (err) { console.error(err); location.reload(); } });
 let lab, labPtr;   // the sounds come from their own instance, so its scratch memory never touches a match
 const sound = createSound((kind, take, rate) => { const n = lab.td_synth(kind, take, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); }, (kind, rate) => { const n = lab.td_voice(kind, rate, labPtr, SYNTH); return new Float32Array(lab.memory.buffer, labPtr, n).slice(); });
 lab = await fresh(); labPtr = lab.blood_alloc(SYNTH * 4, 16) >>> 0;
@@ -153,7 +155,7 @@ const stars = (n, of = 3) => { const s = document.createElement("span"); s.class
 async function choose(i, difficulty = hard, own = mode === "campanie", from = null) {
   sound.start(); $("menu").close(); playing = false; over = false; playedAt = difficulty; tour = own;
   try {
-    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather); BASE = level; LEVEL = level; current = i; }
+    if (current !== i) { say("Se încarcă harta…"); const [level] = await Promise.all([load(`date/${MAPS[i].id}.json`).then(r => r.json())]); await renderer.setMap(pictures(MAPS[i].id), [level.w, level.h], MAPS[i].weather, rigid(level)); BASE = level; LEVEL = level; current = i; }
     sound.begin();
     LEVEL = tour ? campaign.equip(BASE) : BASE;
     await open();
