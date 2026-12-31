@@ -20,12 +20,13 @@ float h(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return frac
 void main(){
   vec2 px=uv*size; vec3 c=vec3(0); float al=0.;
   for(int i=0;i<3;i++){
-    float d=1.+float(i)*.55, cell=(kind==1?92.:kind==2?150.:330.)*(.7+.3*zoom)*d/1.4;
-    vec2 v=kind==1?vec2(26.,62.):kind==2?vec2(210.,26.):vec2(34.,40.);
+    float d=1.+float(i)*.55, cell=(kind==1?92.:kind==2?150.:kind==4?120.:330.)*(.7+.3*zoom)*d/1.4;
+    vec2 v=kind==1?vec2(26.,62.):kind==2?vec2(210.,26.):kind==4?vec2(30.,24.):vec2(34.,40.);
     vec2 q=(px*(kind==1?1.:.9)+origin*zoom*(.75+.12*d)-v*time*d)/cell; q.x+=sin(time*.5+q.y*1.3+float(i)*2.)*.16; vec2 id=floor(q), f=fract(q)-.5; float r=h(id+float(i)*17.), r2=h(id+float(i)*17.+41.);
     vec2 at=(vec2(r,r2)-.5)*.6; float a;
     if(kind==1){ float s=(1.6+2.2*r)*d*.75/cell; a=smoothstep(s,s*.25,length(f-at))*.85; c+=vec3(1.)*a*(1.-al); }
     else if(kind==2){ vec2 g=(f-at)*vec2(.16,1.); a=smoothstep(.012,.002,length(g))*.30*step(.45,r); c+=vec3(.93,.78,.55)*a*(1.-al); }
+    else if(kind==4){ bool hot=r2>.8; float s=(hot?1.5:1.4+2.*r)*d*.75/cell; a=smoothstep(s,s*.3,length(f-at))*(hot?.55+.45*sin(time*5.+r*40.):.5); c+=(hot?vec3(1.,.48,.10):vec3(.30,.28,.27))*a*(1.-al); }
     else { float t=time*(1.+r*2.)+r*6.28; vec2 g=mat2(cos(t),-sin(t),sin(t),cos(t))*(f-at)*cell; g.y/=.35+.65*abs(sin(t*1.7)); a=smoothstep(1.15,.75,length(g/vec2(5.4,3.1)))*step(.5,r)*.95; c+=mix(vec3(.80,.32,.06),vec3(.93,.66,.12),r2)*a*(1.-al); }
     al+=a*(1.-al);
   }
@@ -115,7 +116,7 @@ export async function createRenderer(canvas, art, maxFloats) {
     set sharpness(v) { sharp = v; },
     /** Swaps in another map's pictures and frees the previous ones. */
     async setMap(pics, size, weather) {
-      const next = await Promise.all([upload(pics.map, false), upload(pics.canopy, true), upload(pics.shadow, false), upload(pics.water, false)]); sky = ["", "snow", "dust", "leaves"].indexOf(weather);
+      const next = await Promise.all([upload(pics.map, false), upload(pics.canopy, true), upload(pics.shadow, false), upload(pics.water, false)]); sky = ["", "snow", "dust", "leaves", "ash"].indexOf(weather);
       map.forEach(t => gl.deleteTexture(t)); map = next; world = size;
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, map[2]); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, map[3]); gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(spr); gl.uniform2f(sprWorld, ...world);

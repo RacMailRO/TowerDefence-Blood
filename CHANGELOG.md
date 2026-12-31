@@ -2,6 +2,13 @@
 
 Fiecare commit de pe `main` are versiunea lui. Numerele urmează [SemVer](https://semver.org/lang/ro/): ultima cifră pentru reparații, cea din mijloc pentru funcții noi, prima pentru schimbări mari. Se scrie cu `node tools/versiune.mjs`.
 
+## 0.17.0 (2026-12-31)
+
+- Când crește acțiunea, muzica trece la EDM: tobă pe fiecare timp, bas, arpegii, acorduri și o temă, cu o creștere înainte de fiecare izbucnire. Când lupta e mică rămâne orchestra.
+- Meniu de opțiuni (tasta P): volumul muzicii și al efectelor separat, muzica de luptă EDM sau orchestră, cât timp se vede traseul valului.
+- Săgețile de la intrări sunt mai mici, iar traseul valului rămâne discret pe hartă și după ce valul a pornit.
+- O partidă pierdută se poate relua de la oricare dintre valurile jucate. O victorie după reluare aduce cel mult bronz.
+
 ## 0.16.1 (2026-12-31)
 
 - Abilitățile se încarcă mai rar: lovitura aeriană la 75 s, înghețarea la 100 s, reparația la 140 s. Cu timpii vechi, partidele jucate automat pe Greu deveneau prea ușoare.

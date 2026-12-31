@@ -259,6 +259,12 @@ pub struct World {
     pub spawned: Vec<u32>
     /// Seconds until the next wave starts by itself; negative while one is still arriving.
     pub countdown: f32
+    /// Seconds of rest before the countdown starts, after a match was taken up again from a wave.
+    pub rest: f32
+    /// The match as it stood just before the last wave set off.
+    pub mark: str
+    /// The ways of a wave stay marked, faintly, until its last enemy is gone.
+    pub trail: bool
     pub kills: u32
     /// Seconds since the first wave was called.
     pub clock: f32
@@ -301,7 +307,7 @@ pub fn new_world(move level: Level, difficulty: u32) -> World {
     let seed = level.seed
     let w = World {
         level: move level, ways: move ways, rules, difficulty, endless: difficulty == INSANE, free: false, tested: false, enemies: [], towers: [], shells: [], rays: [], patches: [], crafts: [], planes: [], tally: [], by: 0, charge: first_charge(), mended: 0, aiming: false, fx: new_fx(), sounds: [],
-        money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, kills: 0, clock: 0.0, points: 0, time: 0.0,
+        money, lives, state: READY, wave: 0, wave_time: 0.0, plan: [], spawned: [], countdown: -1.0, rest: 0.0, mark: "", trail: true, kills: 0, clock: 0.0, points: 0, time: 0.0,
         next_id: 0, rng: Rng { s: seed + 1 }, selected: NONE, ghost: NONE, ghost_x: 0.0, ghost_y: 0.0, scout: false, all_use: [], first_use: [],
     }
     survey(mut w)
@@ -519,6 +525,8 @@ pub fn can_call(w: World) -> bool {
 
 pub fn next_wave(mut w: World) -> bool {
     if !can_call(w) { return false }
+    w.mark = save(w)
+    w.rest = 0.0
     w.money += early_bonus(w)
     w.points += early_bonus(w) * 5
     w.wave += 1
@@ -644,6 +652,7 @@ fn step_waves(mut w: World) {
         if w.enemies.is_empty() && w.lives > 0 { w.state = WON; hear(mut w, SND_WON, 0.0, 0.0) }
         return
     }
+    if w.rest > 0.0 { w.rest -= DT; return }
     if w.countdown < 0.0 { w.countdown = WAVE_BREAK * w.rules.rest }
     if w.enemies.is_empty() { w.countdown = std.f32.min(w.countdown, 8.0) }
     w.countdown -= DT
