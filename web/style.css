@@ -27,7 +27,6 @@ button:disabled { cursor: default; }
 
 #tools { top: 0; right: 0; display: flex; align-items: stretch; border-width: 0 0 .12em .12em; border-radius: 0 0 0 .5em; }
 #tools > * { padding: .35em .8em; font-weight: 700; } #tools > * + * { border-left: .1em solid var(--ink); }
-#tools label { display: flex; align-items: center; gap: .5em; } #tools input { width: 4.2em; accent-color: var(--amber); }
 #tools button:hover:not(:disabled) { background: #ffffff14; } #tools button:disabled { color: #8a8462; }
 #out, #in { min-width: 2.3em; font-size: 1.1em; }
 
@@ -102,7 +101,7 @@ button:disabled { cursor: default; }
 #toast.on { opacity: 1; }
 #tools button[aria-pressed=true] { background: var(--sand); color: var(--ink); }
 #from, .from { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: .2em; pointer-events: none; font-weight: 700; }
-.here svg { display: none; } #from[hidden], .from[hidden] { display: none; } #from svg, .from svg { width: 4.4em; height: 4.4em; fill: #ffa829; stroke: #15170e; stroke-width: 1.4; } [data-what="2"] svg { fill: #52c7ff !important; } [data-what="3"] svg { fill: #ff3329 !important; } #from span, .from span { background: #15170ee0; padding: .1em .6em; border-radius: .3em; white-space: nowrap; }
+.here svg { display: none; } #from[hidden], .from[hidden] { display: none; } #from svg, .from svg { width: 2.9em; height: 2.9em; fill: #ffa829; stroke: #15170e; stroke-width: 1.4; } [data-what="2"] svg { fill: #52c7ff !important; } [data-what="3"] svg { fill: #ff3329 !important; } #from span, .from span { background: #15170ee0; padding: .1em .6em; border-radius: .3em; white-space: nowrap; }
 
 dialog { margin: auto; border: .15em solid var(--ink); border-radius: .5em; padding: 2em 3em; text-align: center; color: var(--sand); background: linear-gradient(#454b2f, #2e321d); box-shadow: inset 0 .1em 0 var(--edge), 0 1em 4em #000c; }
 dialog::backdrop { background: #0d0e09a0; }
@@ -116,6 +115,10 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 #end-stats { display: grid; grid-template-columns: auto auto; justify-content: center; gap: .15em 1.6em; text-align: left; font-size: 1.2em; margin-bottom: 1.4em; }
 #end-stats dt { color: #cdc394; } #end-stats dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 #end-stats .new { color: var(--amber); }
+#options .levels { display: grid; grid-template-columns: auto 14em 3.6em; align-items: center; gap: .5em 1em; justify-content: center; font-size: 1.2em; font-weight: 700; margin-bottom: 1.2em; } .levels label { text-align: left; } .levels input { width: 100%; height: 2em; accent-color: var(--amber); } .levels output { text-align: right; font-variant-numeric: tabular-nums; color: var(--amber); }
+#options fieldset { margin-bottom: 1.2em; }
+#redo { display: flex; justify-content: center; align-items: center; gap: .6em; font-size: 1.15em; margin-bottom: 1em; } #redo[hidden] { display: none; } #redo label { color: #cdc394; }
+#redo select, #redo button { font: inherit; font-weight: 700; border: 0; border-radius: .25em; padding: .45em .7em; min-height: 2.4em; } #redo select { background: var(--olive-deep); color: var(--sand); min-width: 0; } #redo button { background: var(--amber); color: var(--ink); }
 /* The report: one bar for each turret, all measured against the best one. */
 #end-body { display: flex; justify-content: center; align-items: flex-start; gap: 1.2em 3em; margin-bottom: 1.4em; } #end-body #end-stats { margin-bottom: 0; flex: none; white-space: nowrap; } #end:has(#work:not([hidden])) { padding: 1.2em 2.4em 1.6em; } #end:has(#work:not([hidden])) #end-medal { font-size: 3.4em; }
 #work { flex: 0 1 28em; width: 28em; min-width: 0; text-align: left; } #work[hidden] { display: none; }
@@ -137,7 +140,7 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 #resume { display: flex; gap: .2em .8em; flex-wrap: wrap; justify-content: center; align-items: baseline; margin: 0 auto .7em !important; } #resume[hidden] { display: none; } #resume span { font-weight: 500; font-size: .85em; }
 #menu-top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2em 2.5em; margin-bottom: .5em; } #menu-top .pick { margin: 0; }
 #purse { display: flex; justify-content: center; align-items: center; gap: 1em; } #purse[hidden] { display: none; } #purse b { color: var(--amber); font-size: 1.25em; }
-#purse button, #to-guide { padding: .3em 1.1em; border-radius: .25em; font-weight: 700; background: var(--olive-deep); } #purse button:hover, #to-guide:hover { background: #1b1e11; } #purse .ready { background: var(--amber); color: var(--ink); } #purse .ready:hover { background: #ffbd5e; }
+#purse button, :is(#to-guide, #to-options) { padding: .3em 1.1em; border-radius: .25em; font-weight: 700; background: var(--olive-deep); } #purse button:hover, :is(#to-guide, #to-options):hover { background: #1b1e11; } #purse .ready { background: var(--amber); color: var(--ink); } #purse .ready:hover { background: #ffbd5e; }
 .stars { color: var(--amber); letter-spacing: .05em; } .stars i { font-style: normal; color: #6f7350; }
 #list button:disabled { cursor: not-allowed; } #list button:disabled:hover { border-color: var(--ink); } #list button:disabled img { filter: grayscale(1) brightness(.45); } #list button:disabled b { color: #a49d76; }
 #list { display: flex; flex-wrap: wrap; gap: .8em; justify-content: center; max-width: 56em; }
@@ -179,20 +182,19 @@ dialog > button.quiet { background: var(--olive-deep); color: var(--sand); margi
 #offer { max-width: 34em; } #offer img { border-radius: 20px; } #offer h1 { font-size: 1.9em; margin-top: .3em; } #offer-steps { text-align: left; width: fit-content; margin: 0 auto 1em; padding-left: 1.4em; font-size: 1.15em; line-height: 1.5; }
 
 /* Touch: no hover, no zoom buttons, the turret waits for a button before it is built. */
-.tiny, #mute, #hush { display: none; } #full[hidden] { display: none; }
+.tiny { display: none; } #full[hidden] { display: none; }
 button, label { touch-action: manipulation; }
 #place { position: absolute; left: 50%; bottom: 8em; translate: -50%; display: flex; gap: .5em; } #place[hidden] { display: none; }
 #place button { min-height: 48px; padding: .4em 1.3em; border: .12em solid var(--ink); border-radius: .4em; font-weight: 700; background: var(--olive); box-shadow: 0 .25em .9em #0009; white-space: nowrap; } #place #drop { background: var(--amber); color: var(--ink); }
 @media (pointer: coarse) {
   html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .wide, #out, #in { display: none; } .tiny { display: inline; }
-  #tools > button, #controls button { min-width: 44px !important; } #tools > *, #controls button, #panel button, #hard label, .pick label, #purse button, #to-guide, #upgrades button, #guide-close, dialog > button { min-height: 44px; } #hard label, .pick label { display: inline-flex; align-items: center; }
+  #tools > button, #controls button { min-width: 44px !important; } #tools > *, #controls button, #panel button, #hard label, .pick label, #purse button, #to-guide, #to-options, #upgrades button, #guide-close, dialog > button { min-height: 44px; } #hard label, .pick label { display: inline-flex; align-items: center; }
   #shop button::before { content: none; }
 }
 /* Phones, lying or standing. The same tests as `small` in main.js. */
 @media (pointer: coarse) and (max-height: 540px), (pointer: coarse) and (max-width: 700px) {
   #stage { --u: 13px; --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
-  #tools label { display: none; } #mute, #hush { display: block; } #tools :is(#mute, #hush)[aria-pressed=true] { background: none; color: inherit; } :is(#mute, #hush)[aria-pressed=false] { color: #a49d76; text-decoration: line-through; }
   #tools { right: var(--r); top: var(--t); } #tools > * { padding: .2em .75em; }
   #status { top: var(--t); left: calc(var(--l) + 10.3em); translate: none; } #status p:last-child span { display: none; } #status p { min-width: 0; padding: .3em .7em; gap: .35em; } #status b { font-size: 1.25em; }
   #mini-box { width: 10em; } #mini-box[data-at=ss] { left: var(--l); top: var(--t); } #mini-box button { min-height: 44px; min-width: 44px; opacity: .85; }

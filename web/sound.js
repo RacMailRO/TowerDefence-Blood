@@ -30,7 +30,9 @@ export function createSound(synth, voice) {
     get music() { return score; },
     set music(v) { score = v; try { localStorage.setItem("td-muzica", v); } catch { /* not saved */ } },
     /** Every frame: how tense the match is, 0 to 1, and whether it stands still. */
-    play_on(tension, hush) { if (this.running) music?.tick(tension, hush, score); },
+    play_on(tension, hush) { if (this.running) music?.tick(tension, hush, score, this.dance); },
+    /** False keeps the orchestra playing through the heavy fighting. */
+    dance: true,
     get beat() { return music ? [music.level, music.tempo] : [0, 0]; },
     tune(i) { tune = i; music?.tune(i); },
     get running() { return ctx?.state === "running"; },

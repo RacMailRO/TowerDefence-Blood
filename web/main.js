@@ -1,7 +1,7 @@
 import { WORKSHOP, createCampaign } from "./campanie.js"; import { createGuide } from "./ghid.js";
 import { createRenderer } from "./render.js";
 import { createCamera } from "./camera.js";
-import { createSound, S } from "./sound.js";
+import { createSound, S } from "./sound.js"; import { marks } from "./repere.js";
 import { createStats } from "./statistici.js";
 import { installed, offerInstall } from "./install.js";
 
@@ -89,6 +89,7 @@ let results = {}; try { results = JSON.parse(localStorage.getItem(KEY)) ?? {}; }
 /** Merges a finished match into the map's best and says what was beaten. */
 function record(id, m) {
   const o = results[id] ?? { score: 0, medal: 0, lives: 0, time: 0, wins: 0, plays: 0 }, first = !o.plays;
+  if (m.redone) { results[id] = { ...o, medal: Math.max(o.medal, m.medal), plays: o.plays + 1 }; try { localStorage.setItem(KEY, JSON.stringify(results)); } catch { /* this match only */ } return {}; }   // a match with a second try opens the next map, but beats no record
   const news = { score: m.score > o.score && !first, wave: m.wave > (o.wave ?? 0) && !first, time: m.won && o.wins > 0 && m.time < o.time };
   results[id] = { score: Math.max(o.score, m.score), medal: Math.max(o.medal, m.medal), lives: Math.max(o.lives, m.won ? m.lives : 0), wave: Math.max(o.wave ?? 0, m.wave), time: m.won ? (o.wins ? Math.min(o.time, m.time) : m.time) : o.time, wins: o.wins + m.won, plays: o.plays + 1 };
   try { localStorage.setItem(KEY, JSON.stringify(results)); } catch { /* this match only */ }
@@ -106,11 +107,23 @@ function keep() {
   if (!playing || over || lost) return; const s = floats(hudPtr, HUD), wave = s[2]; if (s[4] !== 1) return; savedAt = performance.now();
   try {
     savePtr ||= game.blood_alloc(ROOM, 16) >>> 0; const n = game.td_save(handle, savePtr, ROOM); if (!n) return;
-    localStorage.setItem(SAVED, JSON.stringify({ map: MAPS[current].id, hard: playedAt, tour, free, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
+    localStorage.setItem(SAVED, JSON.stringify({ map: MAPS[current].id, hard: playedAt, tour, free, redone, id: marks.id, wave, data: new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)) }));
   } catch (err) { console.warn("Partida nu s-a putut salva", err); }
 }
 function restore(k) { const b = new TextEncoder().encode(k.data), p = game.blood_alloc(b.length, 16) >>> 0; new Uint8Array(game.memory.buffer, p, b.length).set(b); const ok = game.td_restore(handle, p, b.length); game.blood_free(p, b.length); return !!ok; }
 addEventListener("pagehide", keep);
+/** Keeps how things stood before the wave that has just set off. */
+let marked = 0, redone = false;   // redone: this match went back to an earlier wave
+function mark(wave) {
+  if (wave === marked) return; marked = wave; if (!playing || !wave) return;
+  savePtr ||= game.blood_alloc(ROOM, 16) >>> 0; const n = game.td_mark(handle, savePtr, ROOM); if (n) marks.put(wave, new TextDecoder().decode(new Uint8Array(game.memory.buffer, savePtr, n)));
+}
+/** After a defeat: the waves the match can go on from, the last one first. */
+function offerRedo(lost) {
+  const all = [...marks.at].sort((a, b) => b[0] - a[0]); $("redo").hidden = !lost || !all.length; if ($("redo").hidden) return;
+  $("redo-wave").replaceChildren(...all.map(([n, data]) => { const k = JSON.parse(data); return new Option(`valul ${n}: ${k.lives} ${k.lives === 1 ? "viață" : "vieți"}, ${count(k.money)} bani`, n); }));
+}
+$("redo-go").onclick = () => { const n = +$("redo-wave").value, data = marks.at.get(n); $("end").close(); marks.cut(n); choose(current, playedAt, tour, { data, free, redone: true, id: marks.id, from: n }); };
 
 // ---- maps ----
 $("list").append(...MAPS.map((l, i) => {
@@ -134,10 +147,12 @@ async function choose(i, difficulty = hard, own = mode === "campanie", from = nu
     await open();
   } catch (err) { console.error(err); over = true; current = -1; finish("Harta nu s-a încărcat", "Verifică dacă serverul mai rulează, apoi alege din nou harta.", "Încearcă din nou"); $("again").onclick = () => { $("end").close(); again(i); }; return; }
   hud(); camera.open(LEVEL.w, LEVEL.h, entry[0], entry[1]); smallMap();
-  const back = from && restore(from); setFree(!!back && from.free); told = "";
+  if (!from) marks.begin(); else if (!from.from) await marks.find(from.id);
+  const back = from && restore(from); redone = !!back && !!from.redone; marked = floats(hudPtr, HUD)[2]; if (back) { game.td_hud(handle, hudPtr, HUD); marked = floats(hudPtr, HUD)[2]; } else if (from) marks.begin();
+  if (back && from.from) game.td_regroup(handle, 20); game.td_trail(handle, trail ? 1 : 0); setFree(!!back && from.free); told = "";
   aimStrike(false); pick(-1); setPaused(!!back); owed = 0; playing = true; hud(); savedAt = performance.now();
   if (from && !back) forget();
-  say(back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
+  say(back && from.from ? `Înapoi la valul ${from.from}. Schimbă apărarea, apoi apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : back ? `Partida continuă de unde ai rămas. Apasă ${touch ? "Continuă" : "Continuă sau Spațiu"}.` : from ? "Partida salvată nu se mai potrivește cu harta, așa că începe una nouă." : "Săgețile arată toate traseele. Pune turelele lângă ele.", 6000); awake();
 }
 const again = (i = current) => { $("again").onclick = () => { $("end").close(); again(); }; choose(i, playedAt, tour); };
 function showResults() {
@@ -148,6 +163,7 @@ function showResults() {
     else if (mode === "campanie") el.replaceChildren(stars(campaign.medal(l.id, hard)), ` ${HARD[hard]}, ${campaign.mapStars(l.id)} din 12 pe hartă`);
     else if (!o) el.textContent = hard === INSANE ? "Nejucată. Valuri fără sfârșit" : "Nejucată";
     else if (hard === INSANE) el.replaceChildren(...(o.medal ? [disc(o.medal), " "] : []), `Ai rezistat ${o.wave} valuri, record ${count(o.score)} puncte`);
+    else if (!o.wins && o.medal) el.replaceChildren(disc(o.medal), " Bronz, câștigată după reluare");
     else if (!o.wins) el.textContent = `Fără medalie, record ${count(o.score)} puncte`;
     else el.replaceChildren(disc(o.medal), ` ${MEDALS[o.medal][1]}, record ${count(o.score)} puncte, ${o.lives} vieți, ${clock(o.time)}`);
   });
@@ -266,22 +282,28 @@ view.oncontextmenu = e => e.preventDefault();
 view.addEventListener("wheel", e => { e.preventDefault(); const px = e.deltaY * [1, 33, 400][e.deltaMode]; camera.zoomBy(Math.exp(-Math.max(-240, Math.min(240, px)) * .0016), ...spot(e)); }, { passive: false });
 $("in").onclick = () => camera.zoomBy(1.35); $("out").onclick = () => camera.zoomBy(1 / 1.35);
 
+// ---- options ----
+let trail = true; try { trail = localStorage.getItem("td-traseu") !== "start"; sound.dance = localStorage.getItem("td-stil") !== "orchestra"; } catch { /* default */ }
+const setting = (name, now, use) => document.querySelectorAll(`#${name} input`).forEach(r => { r.checked = r.value === now; r.onchange = () => { use(r.value); try { localStorage.setItem(name === "trail" ? "td-traseu" : "td-stil", r.value); } catch { /* this visit only */ } }; });
+setting("trail", trail ? "tot" : "start", v => { trail = v === "tot"; if (handle) game.td_trail(handle, trail ? 1 : 0); }); setting("style", sound.dance ? "edm" : "orchestra", v => { sound.dance = v === "edm"; });
+let halted = false;
+function options() { halted = playing && !over && !paused && !$("menu").open; if (halted) setPaused(true); $("options").showModal(); }
+$("options-open").onclick = $("to-options").onclick = options; $("options-close").onclick = () => $("options").close(); $("options").onclose = () => { if (halted) setPaused(false); halted = false; };
 $("volume").value = sound.volume; $("music").value = sound.music; let before = [sound.volume || .7, sound.music || .6];
-$("music").oninput = e => { sound.start(); sound.music = +e.target.value; showMute(); };
-$("volume").oninput = e => { sound.start(); sound.volume = +e.target.value; showMute(); };
-/** The M key silences both or brings both back; on a phone each has a button. */
-function mute(what = "both") {
-  sound.start(); const fx = what !== "music", tune = what !== "fx", on = fx && sound.volume || tune && sound.music;
-  if (on) { if (fx && sound.volume) before[0] = sound.volume; if (tune && sound.music) before[1] = sound.music; }
-  if (fx) sound.volume = on ? 0 : before[0]; if (tune) sound.music = on ? 0 : before[1];
-  $("volume").value = sound.volume; $("music").value = sound.music; showMute(); say(`${what === "both" ? "Sunet" : tune ? "Muzică" : "Efecte"}: ${on ? "oprit" : "pornit"}`.replace(/(Muzică: opri|Muzică: porni)t/, "$1tă").replace(/Efecte: (opri|porni)t/, "Efecte: $1te"));
+$("music").oninput = e => { sound.start(); sound.music = +e.target.value; showLevels(); };
+$("volume").oninput = e => { sound.start(); sound.volume = +e.target.value; showLevels(); }; $("volume").onchange = () => sound.play(S.cannon);
+const showLevels = () => { for (const [id, v] of [["music", sound.music], ["volume", sound.volume]]) { $(id).value = v; text($(`${id}-now`), v ? `${Math.round(v * 100)}%` : "oprit"); } }; showLevels();
+/** The M key silences both or brings both back. */
+function mute() {
+  sound.start(); const on = sound.volume || sound.music;
+  if (on) { if (sound.volume) before[0] = sound.volume; if (sound.music) before[1] = sound.music; }
+  sound.volume = on ? 0 : before[0]; sound.music = on ? 0 : before[1]; showLevels(); say(`Sunet ${on ? "oprit" : "pornit"}`);
 }
 
 function setPaused(v) { if (v && !paused) keep(); paused = v; $("pause").setAttribute("aria-pressed", v); text($("pause"), v ? "Continuă" : "Pauză"); awake(); }
 // Phones: keep the screen on during a match, and offer the whole screen where the browser can give it.
 let lock = null;
 async function awake() { const on = playing && !paused && !over && !document.hidden; try { if (on && !lock) { lock = await navigator.wakeLock?.request("screen") ?? null; lock?.addEventListener("release", () => { lock = null; }); } else if (!on && lock) await lock.release(); } catch { lock = null; } }
-$("mute").onclick = () => mute("fx"); $("hush").onclick = () => mute("music"); const showMute = () => { $("mute").setAttribute("aria-pressed", sound.volume > 0); $("hush").setAttribute("aria-pressed", sound.music > 0); }; showMute();
 $("full").hidden = !touch || !document.fullscreenEnabled || installed();
 $("full").onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); await screen.orientation?.lock?.("landscape"); } } catch { /* the phone keeps its own orientation */ } };
 document.addEventListener("fullscreenchange", () => text($("full"), document.fullscreenElement ? "Micșorează" : "Ecran complet"));
@@ -300,13 +322,13 @@ $("end").oncancel = e => e.preventDefault();
 const ARROWS = { arrowleft: [1, 0], arrowright: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1], a: [1, 0], d: [-1, 0], w: [0, 1], s: [0, -1] }, held = new Set();
 addEventListener("keyup", e => held.delete(e.key.toLowerCase())); addEventListener("blur", () => held.clear());
 addEventListener("keydown", e => {
-  if (!playing || over || $("menu").open || $("guide").open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!playing || over || $("menu").open || $("guide").open || $("options").open || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), i = KEYS.indexOf(k);
   if (ARROWS[k] && e.target.type !== "range") { e.preventDefault(); held.add(k); return; }
   if (k === "+" || k === "=") return camera.zoomBy(1.2);
   if (k === "-") return camera.zoomBy(1 / 1.2);
   if (e.repeat) return;
-  if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "i") showStats(); else if (k === "b") $("mini-show").click();
+  if (k === "m") mute(); else if (k === "t") $("test").click(); else if (k === "0") camera.whole(); else if (k === "h") $("help").click(); else if (k === "i") showStats(); else if (k === "p") options(); else if (k === "b") $("mini-show").click();
   else if (i >= 0) pick(placing === i ? -1 : i);
   else if ("jkl".includes(k)) power("jkl".indexOf(k));
   else if (k === "escape") { aimStrike(false); pick(-1); game.td_select(handle, -999, -999); }
@@ -317,7 +339,7 @@ addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { held.clear(); fingers.clear(); drag = null; if (document.hidden && playing && !over) { setPaused(true); keep(); } });
 
-function finish(title, body, button) { over = true; $("onward").hidden = true; $("again").classList.remove("quiet"); $("end-medal").replaceChildren(); $("end-stats").replaceChildren(); $("work").hidden = true; text($("end-title"), title); text($("end-text"), body); text($("again"), button); if (!$("end").open) $("end").showModal(); }
+function finish(title, body, button) { over = true; $("onward").hidden = true; $("again").classList.remove("quiet"); $("end-medal").replaceChildren(); $("end-stats").replaceChildren(); $("work").hidden = $("redo").hidden = true; text($("end-title"), title); text($("end-text"), body); text($("again"), button); if (!$("end").open) $("end").showModal(); }
 
 /** The numbers worth comparing for a weapon at one variant. */
 function facts(kind, d, v, f) {
@@ -372,6 +394,7 @@ function report() {
 
 function hud() {
   game.td_hud(handle, hudPtr, HUD); const s = [...floats(hudPtr, HUD)]; entry = [s[28], s[29]];
+  mark(s[2]);
   const endless = playedAt === INSANE, [money, lives, wave, waves, state, countdown, , kills, canCall, bonus] = s;
   text($("money"), free ? "∞" : String(money)); text($("wave"), endless ? String(wave) : `${wave}/${waves}`); text($("lives"), String(lives)); text($("score"), count(s[23])); $("lives").classList.toggle("low", lives <= 5);
   shop.forEach((b, i) => b.classList.toggle("poor", !free && money < LEVEL.towers[TURRETS[i].at].cost[0]));
@@ -408,8 +431,9 @@ function hud() {
   }
   if (!over && state >= 2) {
     forget();
-    const won = state === 2, score = s[23], medal = s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(MAPS[current].id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested ? {} : record(id, { won, score, medal, lives, time, wave: held });
-    finish(won ? "Baza a rezistat" : "Baza a căzut", tested ? "Partidă de test cu bani nelimitați: nu intră la recorduri și medalii." : won ? (all ? "Medalie de aur: nu ai pierdut nicio viață." : `Medalie de ${MEDALS[medal][1].toLowerCase()}. Pentru ${medal === 1 ? `argint păstrează cel puțin ${LEVEL.silver} vieți` : "aur nu pierde nicio viață"}.`) : `Ai ajuns la valul ${wave} din ${waves}.`, won ? "Joacă din nou" : "Încearcă din nou");
+    const won = state === 2, score = s[23], medal = redone ? (endless ? 0 : Math.min(s[24], 1)) : s[24], time = s[25], tested = s[27] > 0, id = (tour ? "c:" : "") + slot(MAPS[current].id, playedAt), had = campaign.stars(), wasOpen = MAPS.map((_, i) => campaign.open(i)), all = lives >= LEVEL.lives, held = Math.max(wave - 1, 0), own = LEVEL.waves.length, news = tested || (redone && !medal) ? {} : record(id, { redone, won, score, medal, lives, time, wave: held });
+    finish(won ? "Baza a rezistat" : "Baza a căzut", tested ? "Partidă de test cu bani nelimitați: nu intră la recorduri și medalii." : won && redone ? "Medalie de bronz: partida a fost reluată de la un val, deci nu intră la recorduri." : won ? (all ? "Medalie de aur: nu ai pierdut nicio viață." : `Medalie de ${MEDALS[medal][1].toLowerCase()}. Pentru ${medal === 1 ? `argint păstrează cel puțin ${LEVEL.silver} vieți` : "aur nu pierde nicio viață"}.`) : `Ai ajuns la valul ${wave} din ${waves}.`, won ? "Joacă din nou" : "Încearcă din nou");
+    offerRedo(!won);
     if (endless && !tested) {
       const next = medal === 3 ? "" : medal === 2 ? ` Pentru aur rezistă ${own * 2} valuri.` : medal === 1 ? ` Pentru argint rezistă ${own + Math.floor(own / 2)}.` : ` Pentru bronz rezistă ${own}.`;
       text($("end-title"), held === 1 ? "Ai rezistat un val" : `Ai rezistat ${held} valuri`); text($("end-text"), `Baza a căzut în valul ${wave}.${next}`);

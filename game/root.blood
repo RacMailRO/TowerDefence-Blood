@@ -401,6 +401,34 @@ pub fn td_restore(h: u64, data: [u8]) -> bool {
     restore(mut w, data)
 }
 
+/// The match as it stood before the last wave, in the same form as `td_save`.
+@export("td_mark")
+pub fn td_mark(h: u64, mut out: [u8]) -> u32 {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return 0 }
+    defer { std.hot.box_put<World>(h, move w) }
+    let b = std.bytes.of_str(w.mark)
+    if b.len() > out.len() { return 0 }
+    for i in 0..b.len() { out[i] = b[i] }
+    b.len().to_u32()
+}
+
+/// After going back to a wave: time to change the defence before the countdown starts.
+@export("td_regroup")
+pub fn td_regroup(h: u64, seconds: f32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    w.countdown = -1.0
+    w.rest = seconds
+}
+
+/// 1 keeps the ways of a wave marked, faintly, while it lasts.
+@export("td_trail")
+pub fn td_trail(h: u64, on: u32) {
+    let .Some(w) = std.hot.try_box_take<World>(h) else { return }
+    defer { std.hot.box_put<World>(h, move w) }
+    w.trail = on == 1
+}
+
 /// The build keeps only what its entry reaches, so this names every export once.
 @export("td_root")
 pub fn root(flag: u32) -> u32 {
@@ -410,6 +438,9 @@ pub fn root(flag: u32) -> u32 {
         let h = td_open(b, 1)
         td_free(h, 0)
         let _ = td_save(h, mut b)
+        let _ = td_mark(h, mut b)
+        td_regroup(h, 0.0)
+        td_trail(h, 0)
         let _ = td_power(h, 0, 0.0, 0.0)
         let _ = td_charge(h, mut f)
         td_aim(h, 0)

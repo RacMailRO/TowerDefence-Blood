@@ -1,8 +1,8 @@
-/// The orchestra: one note of each instrument, computed when the page loads. web/music.js plays them higher and lower and puts them together.
+/// The orchestra, and the machines that take over when the fighting gets heavy: one note of each instrument, computed when the page loads. web/music.js plays them higher and lower and puts them together.
 /// All of them sound a D, so that the browser only has to change their speed.
 namespace td
 
-pub const VOICES: u32 = 11
+pub const VOICES: u32 = 20
 
 /// Several bows or horns on the same note, never quite together.
 fn section(t: f32, hz: f32, wide: f32) -> f32 {
@@ -28,6 +28,15 @@ fn length_of(kind: u32) -> f32 {
         8 => 3.4
         9 => 3.0
         10 => 0.5
+        11 => 0.42
+        12 => 0.5
+        13 => 1.3
+        14 => 0.55
+        15 => 2.0
+        16 => 0.4
+        17 => 0.16
+        18 => 3.8
+        19 => 2.2
         _ => 0.0
     }
 }
@@ -63,6 +72,32 @@ pub fn voice(kind: u32, rate: f32, mut out: [f32]) -> u32 {
             9 => {   // a cymbal rolled backwards, up to a downbeat
                 let _ = a.run(noise, 2600.0 + 3800.0 * t / whole, 0.5, rate)
                 a.band * (t / whole) * (t / whole) * (t / whole) * rise(whole - t, 0.05)
+            }
+            11 => grit(thump(t, 260.0, 48.0, 0.022, 0.2) * 1.9 + noise * decay(t, 0.003) * 0.5, 2.2) * rise(whole - t, 0.05)   // club kick
+            12 => grit(a.run(saw(t * 36.71) + saw(t * 73.42 * 1.004) * 0.9 + saw(t * 73.42 * 0.996) * 0.9, 240.0 + 2600.0 * decay(t, 0.09), 0.45, rate) + tone(t * 36.71) * 0.9, 1.5) * rise(t, 0.003) * rise(whole - t, 0.08)   // saw bass, D1 and D2
+            13 => a.run(section(t, 293.66, 0.0046) + section(t, 587.33, 0.004) * 0.35, 6200.0, 0.6, rate) * rise(t, 0.004) * decay(t, 0.75) * rise(whole - t, 0.2)   // a wall of saws, D4
+            14 => a.run(saw(t * 293.66) + saw(t * 294.9) * 0.7 + saw(t * 146.83) * 0.5, 500.0 + 6000.0 * decay(t, 0.055), 0.35, rate) * rise(t, 0.002) * decay(t, 0.17)   // pluck, D4
+            15 => {   // lead, D4, leaning into the note
+                let p = t + 0.0009 * std.f32.sin(t * 34.0) * rise(t - 0.18, 0.3) / 6.0
+                a.run(section(p, 293.66, 0.0022) + saw(p * 587.33) * 0.32 + saw(p * 146.83) * 0.25, 4600.0, 0.55, rate) * rise(t, 0.008) * rise(whole - t, 0.5)
+            }
+            16 => {   // clap: a few hands, not quite together
+                let _ = a.run(noise, 1500.0, 0.55, rate)
+                let hands = if t < 0.011 { decay(t, 0.005) } else if t < 0.023 { decay(t - 0.011, 0.005) } else { decay(t - 0.023, 0.085) }
+                grit((a.band * 1.2 + noise * 0.15) * hands, 1.8)
+            }
+            17 => {   // open hat
+                let _ = a.run(noise, 7000.0, 0.3, rate)
+                (noise - a.low) * rise(t, 0.001) * decay(t, 0.05)
+            }
+            18 => {   // what rises before the drop
+                let up = t / whole
+                let _ = a.run(noise, 500.0 + 6200.0 * up * up, 0.35, rate)
+                (a.band * 0.9 + b.run(saw(t * (110.0 + 90.0 * up * t)) + saw(t * (111.3 + 90.0 * up * t)), 700.0 + 5000.0 * up, 0.6, rate) * 0.3) * up * up * rise(whole - t, 0.02)
+            }
+            19 => {   // crash
+                let _ = a.run(noise, 4200.0, 0.4, rate)
+                (noise - a.low * 0.8) * rise(t, 0.002) * (decay(t, 0.5) * 0.8 + decay(t, 0.05) * 0.5)
             }
             _ => a.run(section(t, 293.66, 0.004), 1900.0, 0.8, rate) * rise(t, 0.03) * rise(whole - t, 0.18) * (0.7 + 0.3 * std.f32.sin(t * 82.0))   // violins, D4, trembling
         }
