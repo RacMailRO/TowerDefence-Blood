@@ -221,5 +221,72 @@ def pier(s, rng):
     for i in range(int(s.w / 4)):
         for q in (-1, 1): s.rod((-s.w / 2 + 1 + i * 4, q * s.h * .5, -2.5), (-s.w / 2 + 1 + i * 4, q * s.h * .5, 1.3), .26, M["wood"], seg=10)
 def wood3(rng): i = int(rng.integers(0, 3)); return mat(f"plank{i}", ((.30, .21, .125), (.36, .26, .16), (.25, .17, .10))[i], .9, 0, .4, scale=2)
-RECTS = {f.__name__: f for f in (block, hall, cont, bunker, wreck, farm, barn, hay, tractor, adobe, temple, tent, logs, cabin, radar, villa, kiosk, boat, pier)}
-ROUND = {f.__name__: f for f in (tank, silo, cactus, umbrella, light)}
+
+# ---- the base: a port with a roof for the ships, quays, a gate over the road, walls. w runs along the way in ----
+ROOFED = []   # goes into the tree-top picture, over the units
+class roofed:
+    def __enter__(s): kit.COVER = ROOFED
+    def __exit__(s, *_): kit.COVER = None
+def conc(): return mat("bunkerwall", (.33, .33, .31), .92, 0, .5, edge=(.50, .49, .45), scale=.5, dirt=.6), mat("bunkerroof", (.25, .255, .24), .95, 0, .4, edge=(.42, .42, .39), scale=.35, dirt=.7)
+def stripes(s, u, v, z, su, n, step, along=False):
+    for k in range(n): q = (k - (n - 1) / 2) * step; s.box(u + (q if along else 0), v + (0 if along else q), z, step * .98 if along else su, su if along else step * .98, .1, M["hazard"] if k % 2 else M["dark"], 0, 0)
+def gun(s, u, v, z, turn):
+    a, r = conc(); s.cyl(u, v, z, 2.3, .8, a, 32, .15); s.cyl(u, v, z + .8, 1.75, .1, M["dark"], 32, .02); q = Site(*s.at(u, v), s.a + turn, 1, 1, None); g = mat("armygreen", (.13, .16, .09), .7, .2, .6)
+    q.box(-.2, 0, z + .9, 1.7, 1.5, 1.0, g, 0, .2)
+    for k in (-1, 1): q.rod((.4, k * .4, z + 1.6), (3.4, k * .4, z + 2.1), .14, M["metal"], seg=10); q.rod((2.7, k * .4, z + 1.98), (3.5, k * .4, z + 2.12), .22, M["dark"], seg=10)
+def port(s, rng):
+    w, h = s.w, s.h; a, r = conc(); both = s.r["c"] == 1; sn = M["snow"]; tall = 7
+    for q in (-1, 1): s.box(0, q * (h / 2 - 1.3), -2, w, 2.6, tall + 2, a, 0, .2)
+    if not both: s.box(w / 2 - 1.2, 0, -2, 2.4, h - 1, tall + 2, a, 0, .2)
+    with roofed():
+        s.box(0, 0, tall, w + .6, h + .6, 1.3, a, 0, .3); s.box(.4 if not both else 0, 0, tall + 1.3, w * .84, h * .84, .9, r, 0, .35); z = tall + 2.2
+        for k in range(6): s.box(-w * .34 + k * w * .136, 0, z, .7, h * .8, .35, a, 0, .1)
+        for e in ((-1, 1) if both else (-1,)): stripes(s, e * (w / 2 - .5), 0, tall + 1.3, .9, 14, h / 14); s.box(e * (w / 2 - 1.5), 0, tall + 1.3, .7, h * .96, .8, a, 0, .1)
+        s.cyl(w * .16, 0, z + .1, 4.6, .4, r, 48, .1); torus(*s.at(w * .16, 0), z + .52, 3.9, .16, mat("mark", (.62, .56, .40), .8, 0, .5), 48, 6)   # helicopter deck
+        for q, L in ((-.95, 0), (.95, 0)): s.box(w * .16 + q, 0, z + .5, .4, 2.8, .06, mat("mark", (.62, .56, .40)), 0, 0)
+        s.box(w * .16, 0, z + .5, 1.6, .4, .06, mat("mark", (.62, .56, .40)), 0, 0)
+        gun(s, -w * .33, h * .27, z, math.pi * .85); gun(s, -w * .33, -h * .27, z, math.pi * 1.15); 
+        s.box(-w * .30, 0, z, 3.4, 4.6, 2.6, a, 0, .2); s.box(-w * .30, 0, z + 2.6, 3.8, 5, .4, r, 0, .12); s.box(-w * .30 - 1.75, 0, z + 1.4, .1, 3.8, .7, M["glass"], 0, 0); s.rod((-w * .27, .8, z + 3), (-w * .27, .8, z + 8), .1, M["metal"]); s.box(-w * .31, -1.2, z + 3, 1.2, 1.2, .5, M["metal"], .4, .1); s.rod((-w * .31 - .9, -2, z + 4.1), (-w * .31 + .9, -.4, z + 4.1), .22, M["metal"], seg=10)
+        for i in range(3): s.box(w * .36, (i - 1) * 3.1 + h * .2, z, 2, 2, 1.1, M["metal"], 0, .12); s.cyl(w * .36, (i - 1) * 3.1 + h * .2, z + 1.1, .72, .12, M["dark"], 20, .02)
+        for i in range(4): s.box(w * .37, -h * .12 - i * 2.1, z, 1.7, 1.3, .9, mat("crate", (.17, .19, .10), .85, 0, .4), rng.normal(0, .12), .06)
+        for u in (-1, 1):
+            for v in (-1, 1): s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), 0 if v else 0, 2.9, tall + 3, a, 40, .2); s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), tall + 3, 3.2, .8, r, 40, .15); s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), tall + 3.8, 1.5, .5, M["metal"], 24, .1); s.cyl(u * (w / 2 - .6), v * (h / 2 - .6), tall + 4.3, .4, .5, mat("beacon", (.75, .05, .03), .4), 14, .05)
+        if SNOWY[0]:
+            for _ in range(16): u, v = (rng.random() - .5) * w * .8, (rng.random() - .5) * h * .8; s.box(u, v, z - .02, 2 + rng.random() * 4, 2 + rng.random() * 4, .16, sn, rng.random() * 3, .07)
+SNOWY = [False]
+def quay(s, rng):
+    a, r = conc(); w, h, c = s.w, s.h, s.r["c"]; s.box(0, 0, -3, w, h, 3.9, a, 0, .12); s.box(0, h * .3, .9, w * .98, .5, .06, mat("mark", (.62, .56, .40), .8, 0, .5), 0, 0)   # v < 0 is the land side of the edge... the water lies at -v
+    for u in (-w * .3, w * .3): s.cyl(u, h * .40, .9, .3, .6, M["metal"], 16, .06); s.cyl(u, h * .40, 1.5, .45, .16, M["metal"], 16, .04)
+    for u in (-w * .15, w * .15): torus(*s.at(u, h * .5 + .15), -.3, .6, .24, M["dark"], 20, 8)
+    if c == 1: s.box(0, -h * .1, .9, w * .7, 2.1, 2.1, M["c0"], .06, .06); s.box(-.2, -h * .1, 3.0, w * .4, 2.0, 1.9, M["c1"], -.05, .06)
+    elif c == 2:   # a crane that reaches over the water
+        y = mat("craneyellow", (.62, .36, .04), .6, .1, .5); s.box(0, -h * .1, .9, 2.8, 2.8, 1, M["metal"], 0, .1); s.box(0, -h * .1, 1.9, 1.3, 1.3, 7, y, 0, .06)
+        with roofed():
+            s.box(0, -h * .1, 8.9, 2, 2.2, 1.6, y, 0, .12); s.box(0, h * .1 + 4.2, 10.0, .24, 11, .24, y, 0, 0); 
+            for q in (-1, 1): s.rod((q * .5, -h * .1, 9.2), (q * .16, h * .1 + 9.6, 9.8), .14, y, seg=8)
+            for k in range(6): s.rod((-.45 + k * .05, 1.2 + k * 1.5, 9.4), (.45 - k * .05, 1.9 + k * 1.5, 9.5), .08, y, seg=6)
+            s.box(0, -h * .1 - 2.2, 9.1, 1.8, 1.8, 1.4, M["dark"], 0, .1); s.box(0, h * .1 + 9.4, 9.2, .7, .7, .7, M["metal"], 0, .08)
+    elif c == 3:
+        for i in range(5): s.box(-w * .3 + i * 1.0, -h * .15 + rng.normal(0, .2), .9, .9, .9, .8 + (i % 2) * .6, mat("crate", (.17, .19, .10), .85, 0, .4), rng.normal(0, .1), .05)
+        for i in range(3): s.cyl(w * .2 + (i % 2) * .9, -h * .2 + i * .55, .9, .45, 1.2, M["rusty"], 18, .05)
+def poarta(s, rng):
+    w, h = s.w, s.h; a, r = conc(); tall = 8
+    for q in (-1, 1):
+        s.box(0, q * (h / 2 - 1.7), 0, w + 1, 3.4, tall + 2, a, 0, .25); s.box(0, q * (h / 2 - 1.7), tall + 2, w + 1.6, 4, .7, r, 0, .15); s.box(0, q * (h / 2 - 1.7), tall + 2.7, 1.8, 1.8, .9, M["metal"], 0, .15); s.rod((0, q * (h / 2 - 1.7), tall + 3.3), (-3, q * (h / 2 - 1.7), tall + 3.5), .16, M["metal"], seg=10)
+        for k in range(3): s.box(-w / 2 - 1.2, q * (h / 2 - 1.7) + (k - 1) * 1.25, 0, 1, 1.15, .7, mat("sandbag", (.36, .30, .19), .95, 0, .3), rng.normal(0, .1), .25)
+    with roofed():
+        s.box(0, 0, tall, w, h - 6.4, 1.2, a, 0, .15); s.box(0, 0, tall + 1.2, w - 1.8, h - 6.6, .12, r, 0, 0)
+        for e in (-1, 1): s.box(e * (w / 2 - .35), 0, tall + 1.2, .6, h - 6.4, .7, a, 0, .08); stripes(s, e * (w / 2 - .35), 0, tall + 1.9, .62, 9, (h - 6.6) / 9)
+        if SNOWY[0]: s.box(.3, 1, tall + 1.3, w * .5, h * .3, .2, M["snow"], .1, .08)
+def zid(s, rng):
+    a, r = conc(); w, h = s.w, s.h; s.box(0, 0, -1, w + .05, h, 5.4, a, 0, .1); s.box(0, 0, 4.4, w, h * .5, .06, r, 0, 0)
+    for q in (-1, 1):
+        for k in range(3): s.box(-w / 3 + k * w / 3, q * (h / 2 - .25), 4.4, w / 5, .5, .7, a, 0, .06)
+    if SNOWY[0]: s.box(rng.normal(0, .5), 0, 4.45, w * .6, h * .5, .2, M["snow"], 0, .08)
+    s.rod((-w / 2, 0, 5.6), (w / 2, 0, 5.6), .06, M["metal"], seg=6)
+def turn(x, y, r, rng):
+    a, f = conc(); cyl(x, y, -1, r, 8.4, a, 40, .2); cyl(x, y, 7.4, r * 1.1, .7, f, 40, .12); cyl(x, y, 8.1, r * .55, .7, M["metal"], 24, .12); t = rng.random() * 6
+    rod((x, y, 8.6), (x + math.cos(t) * r * 1.25, y + math.sin(t) * r * 1.25, 8.9), .16, M["metal"], seg=10)
+    for k in range(8): b = k * math.tau / 8; box(x + math.cos(b) * r * .98, y + math.sin(b) * r * .98, 8.1, .5, .9, .6, a, b, .06)
+RECTS = {f.__name__: f for f in (block, hall, cont, bunker, wreck, farm, barn, hay, tractor, adobe, temple, tent, logs, cabin, radar, villa, kiosk, boat, pier, port, quay, poarta, zid)}
+ROUND = {f.__name__: f for f in (tank, silo, cactus, umbrella, light, turn)}
